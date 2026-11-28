@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.21.2](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.21.1...v1.21.2) (2026-11-28)
+
+
+### Bug Fixes
+
+* **run:** handle ignored nested repositories without commits ([#754](https://github.com/thellmwhisperer/agentic-team-member/issues/754)) ([1df3e26](https://github.com/thellmwhisperer/agentic-team-member/commit/1df3e26fbd9110d27d9ac628423aa5a7021a2d06))
+
 ## [1.21.1](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.21.0...v1.21.1) (2026-11-19)
 
 
