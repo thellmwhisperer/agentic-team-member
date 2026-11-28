@@ -52,7 +52,7 @@ func readTest(clone, test string) ([]byte, error) {
 }
 
 // before records every file in clone, ignored or not, as the agent finds it, for reset and, as refs/atm-before,
-// for unmade, those of an ignored repository nested in it, which whole sees as one, as refs/atm-before of
+// for unmade, those of an ignored repository nested in it via nestedTree as refs/atm-before of
 // .git/atm-nested, and the path of every file and directory in it, those of a nested repository too, for unmade.
 func before(clone string) error {
 	tree, err := whole(clone)
@@ -160,7 +160,7 @@ func putBackNested(clone string) error {
 }
 
 // nestedTree records in .git/atm-nested the files, all but .git, of each ignored repository nested in clone,
-// which whole sees as one gitlink, and is their tree. ponytail: a repository nested in one of them stays a
+// and is their tree. ponytail: a repository nested in one of them stays a
 // gitlink; recurse if a cache ever nests them.
 func nestedTree(clone string) (string, error) {
 	out, err := git(clone, "ls-files", "-z", "--others", "--ignored", "--exclude-standard")
@@ -325,25 +325,44 @@ func row(live func(map[string]any), name string, fn func() error) (s span, err e
 	return s, err
 }
 
-// every runs git in clone on .git/atm-files, a repository of its own that keeps every file of the working tree,
-// the ones git ignores too, which the clone's write-tree never sees. It reads big files, every one above a
+// every runs git in clone on .git/atm-files, whole's separate repository. It reads big files, every one above a
 // byte, in chunks: macOS kills git for mapping a binary that ran and whose signature, like slopslint's, is bad.
 func every(clone string, args ...string) (string, error) {
 	return git(clone, append([]string{"-c", "core.bigFileThreshold=1",
 		"--git-dir=.git/atm-files", "--work-tree=."}, args...)...)
 }
 
-// whole records every file in clone, ignored or not, as reset knows them, byte for byte: no line ending is
-// converted, whatever core.autocrlf or .gitattributes say. It is their tree.
+// whole records clone's files, ignored or not, byte for byte: no line ending is converted, whatever
+// core.autocrlf or .gitattributes say. Nested repositories with a commit are gitlinks; ignored ones without
+// a commit are excluded. nestedTree records their contents separately. whole returns the resulting tree.
 func whole(clone string) (string, error) {
 	err := store(clone, "atm-files")
 	if err == nil {
-		_, err = every(clone, "add", "-A", "-f", ".")
+		err = addEvery(clone)
 	}
 	if err != nil {
 		return "", err
 	}
 	return every(clone, "write-tree")
+}
+
+// addEvery stages whole's files, excluding ignored nested repositories with no commit because Git refuses
+// a gitlink with nothing to point at: a download that failed leaves one.
+func addEvery(clone string) error {
+	out, err := git(clone, "ls-files", "-z", "--others", "--ignored", "--exclude-standard")
+	args := []string{"add", "-A", "-f", "--", "."}
+	for _, p := range strings.Split(out, "\x00") {
+		if err != nil || !strings.HasSuffix(p, "/") { // a nested repository is listed as dir/
+			continue
+		}
+		if _, e := git(clone, "--git-dir="+p+".git", "rev-parse", "--verify", "-q", "HEAD"); e != nil {
+			args = append(args, ":(exclude,literal)"+strings.TrimSuffix(p, "/"))
+		}
+	}
+	if err == nil {
+		_, err = every(clone, args...)
+	}
+	return err
 }
 
 // store makes .git/name in clone a bare repository that converts no line ending of the files it records.
