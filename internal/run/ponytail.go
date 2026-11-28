@@ -553,6 +553,9 @@ func restore(clone, tree string) error {
 	if err == nil {
 		_, err = git(clone, "reset", "-q")
 	}
+	if err == nil {
+		err = unmade(clone)
+	}
 	return err
 }
 

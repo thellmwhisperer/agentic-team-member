@@ -16,10 +16,14 @@ import (
 func TestRunPassesWithAnEmptyNestedRepository(t *testing.T) {
 	builtATM(t) // before repo moves HOME, where go build would fill a module cache
 	kept := strings.Replace(cut, `"issue_sentence": ""`, `"issue_sentence": "Retry once."`, 1)
+	const changed = "echo changed > .tmp/llama.cpp/f; rm .tmp/llama.cpp/g; echo new > .tmp/llama.cpp/new; "
 	for _, c := range []struct{ name, work, report, commit string }{
 		{"no finding", "", "", "chore: Retry on timeout\n"},
 		{"cut kept", "echo fixed > a.txt", kept, "ponytail: 1 cuts\n"},
 		{"cut undone", "echo broken > a.txt", cut, "chore: Retry on timeout\n"},
+		{"nested files changed without a cut", changed, "", "chore: Retry on timeout\n"},
+		{"cut kept with nested changes", changed + "echo fixed > a.txt", kept, "ponytail: 1 cuts\n"},
+		{"cut undone with nested changes", changed + "echo broken > a.txt", cut, "chore: Retry on timeout\n"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			out := filepath.Join(t.TempDir(), "delivered")
@@ -27,9 +31,11 @@ func TestRunPassesWithAnEmptyNestedRepository(t *testing.T) {
 			t.Setenv("FAKE_AGENT_WORK", "printf 'fixed\\nextra\\nmore\\n' > a.txt"+fixTest)
 			t.Setenv("FAKE_PONYTAIL_WORK", c.work)
 			t.Setenv("FAKE_PONYTAIL_REPORT", c.report)
-			check := `test -d .tmp/llama.cpp || { git init -q .tmp/llama.cpp && echo partial > .tmp/llama.cpp/f; }` +
+			check := `test -d .tmp/llama.cpp || { git init -q .tmp/llama.cpp && echo partial > .tmp/llama.cpp/f && ` +
+				`printf "old\r\n\000\377\n" > .tmp/llama.cpp/g && cp -R .tmp/llama.cpp "$ATM_TEST_OUT.before"; }` +
 				` && sh a_test.sh`
-			atm := atmSet(atmSet(atmYAML, "test", check), "delivery", `{ git log -1 --format=%s; `+
+			atm := atmSet(atmSet(atmYAML, "test", check), "delivery", `diff -r "$ATM_TEST_OUT.before" .tmp/llama.cpp && `+
+				`{ git log -1 --format=%s; `+
 				`ls -A .tmp/llama.cpp; cat .tmp/llama.cpp/f; `+
 				`git --git-dir=.tmp/llama.cpp/.git rev-parse -q --verify HEAD || echo no commit; } > "$ATM_TEST_OUT"`)
 			top := gitT(t, repo(t, "https://example.com/owner/repo.git", atm), "rev-parse", "--show-toplevel")
@@ -47,12 +53,12 @@ func TestRunPassesWithAnEmptyNestedRepository(t *testing.T) {
 			// A decision would be the operator answering the run past a failed step.
 			rep := readReport(t, filepath.Join(runDir(top, runs[0].Run), "report.json"))
 			if n := reportNode(t, rep, "ponytail"); runs[0].Outcome != "passed" || rep["decisions"] != nil ||
-				n["kept"] != (c.name == "cut kept") {
+				n["kept"] != strings.HasPrefix(c.name, "cut kept") {
 				t.Fatalf("want the run passed with no decision and the cut kept %t, got %s, %v, %v",
-					c.name == "cut kept", runs[0].Outcome, rep["decisions"], n)
+					strings.HasPrefix(c.name, "cut kept"), runs[0].Outcome, rep["decisions"], n)
 			}
 			b, err := os.ReadFile(out)
-			if want := c.commit + ".git\nf\npartial\nno commit\n"; err != nil || string(b) != want {
+			if want := c.commit + ".git\nf\ng\npartial\nno commit\n"; err != nil || string(b) != want {
 				t.Fatalf("want delivery to see %q, got %q, %v", want, b, err)
 			}
 		})
