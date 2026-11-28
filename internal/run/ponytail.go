@@ -543,8 +543,8 @@ func sweep(clone, tree string) error {
 	return err
 }
 
-// restore brings clone's working tree back to tree, whole's, new files gone, the ignored ones too, and its
-// index to HEAD.
+// restore brings clone's working tree back to whole's tree and its index to HEAD, then uses unmade to
+// restore ignored content from before's records, including nested files absent from whole's tree.
 func restore(clone, tree string) error {
 	err := addEvery(clone)
 	if err == nil {

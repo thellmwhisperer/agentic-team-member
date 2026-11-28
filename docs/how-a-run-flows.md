@@ -324,7 +324,8 @@ the run's diff and the reported test it must not change, with the bundled `ponyt
 an existing helper, in the diff's files. The required
 report format is in the [ponytail brief](../internal/run/brief-ponytail.md.tmpl).
 
-ATM snapshots the whole clone first, then judges the cut per file. It rejects
+ATM snapshots the clone first, including the contents of ignored nested
+repositories even when they have no commit, then judges the cut per file. It rejects
 a file when a finding naming it has no `issue_sentence` key, or the cut adds it,
 deletes a non-test file, or changes it outside the run's diff. The sentence a
 finding quotes is recorded and decides nothing.
@@ -343,8 +344,10 @@ and checks again, while the failure names one. A failure that names none, with a
 ATM puts back each remaining file alone, once, and keeps the first remainder
 that passes. The kept remainder must still report a finding and lower the net
 added lines. At most twice the cut files, plus one, repeated checks. If any of these
-requirements fails, ATM restores the whole clone byte for byte and discards
-the entire cut.
+requirements fails, ATM restores the files from before the cut and discards
+the entire cut. This also applies when the agent reports no findings.
+Restoring ignored content follows the same [cleanup rules as Checks](#checks),
+using the snapshot from before the slop detector's agent started.
 
 A kept cut is its own commit, `ponytail: <n> cuts`, one line per surviving finding,
 after a unit commit, with one slopslint tombstone per surviving finding under
