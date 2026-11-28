@@ -546,12 +546,13 @@ func sweep(clone, tree string) error {
 // restore brings clone's working tree back to tree, whole's, new files gone, the ignored ones too, and its
 // index to HEAD.
 func restore(clone, tree string) error {
-	for _, args := range [][]string{{"add", "-A", "-f", "."}, {"read-tree", "-u", "--reset", tree}} {
-		if _, err := every(clone, args...); err != nil {
-			return err
-		}
+	err := addEvery(clone)
+	if err == nil {
+		_, err = every(clone, "read-tree", "-u", "--reset", tree)
 	}
-	_, err := git(clone, "reset", "-q")
+	if err == nil {
+		_, err = git(clone, "reset", "-q")
+	}
 	return err
 }
 

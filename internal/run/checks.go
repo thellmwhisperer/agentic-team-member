@@ -338,12 +338,31 @@ func every(clone string, args ...string) (string, error) {
 func whole(clone string) (string, error) {
 	err := store(clone, "atm-files")
 	if err == nil {
-		_, err = every(clone, "add", "-A", "-f", ".")
+		err = addEvery(clone)
 	}
 	if err != nil {
 		return "", err
 	}
 	return every(clone, "write-tree")
+}
+
+// addEvery adds every file in clone to .git/atm-files but those of an ignored nested repository with no commit,
+// which git refuses as a gitlink with nothing to point at: a download that failed leaves one.
+func addEvery(clone string) error {
+	out, err := git(clone, "ls-files", "-z", "--others", "--ignored", "--exclude-standard")
+	args := []string{"add", "-A", "-f", "--", "."}
+	for _, p := range strings.Split(out, "\x00") {
+		if err != nil || !strings.HasSuffix(p, "/") { // a nested repository is listed as dir/
+			continue
+		}
+		if _, e := git(clone, "--git-dir="+p+".git", "rev-parse", "--verify", "-q", "HEAD"); e != nil {
+			args = append(args, ":(exclude,literal)"+strings.TrimSuffix(p, "/"))
+		}
+	}
+	if err == nil {
+		_, err = every(clone, args...)
+	}
+	return err
 }
 
 // store makes .git/name in clone a bare repository that converts no line ending of the files it records.
