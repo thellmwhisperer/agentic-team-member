@@ -89,10 +89,10 @@ For Hermes's ACP invocation and completion rules, see
 | Harness | Command | Reads the brief |
 |---------|---------|-----------------|
 | `claude` | `claude -p --setting-sources project --strict-mcp-config --thinking-display summarized`, tools `Read,Edit,Write,Bash,Glob,Grep,Skill` only; `--harness-arg`s follow this default | on stdin |
-| `codex` | `codex exec`, which still loads your skills | as its last argument |
-| `opencode` | `opencode --standalone run --auto --format json`, in the clone; model and effort use `-m provider/model#variant` | as its last argument |
+| `codex` | `codex exec`, which still loads your skills | on stdin, through a final `-` argument |
+| `opencode` | `opencode --standalone run --auto --format json`, in the clone; model and effort use `-m provider/model#variant` | on stdin |
 | `pi` | `pi --mode rpc --no-extensions --no-skills --no-prompt-templates --no-context-files` | as the `prompt` command on its stdin |
-| `cursor` | `cursor-agent -p --output-format stream-json --trust --force --workspace <clone>`, then `--model <model>` when set and any `--harness-arg`s | as its last argument |
+| `cursor` | `cursor-agent -p --output-format stream-json --trust --force --workspace <clone>`, then `--model <model>` when set and any `--harness-arg`s | on stdin |
 
 For `claude`, ATM sets `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` for every
 agent call, including the slop detector. It overrides
