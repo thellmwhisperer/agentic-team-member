@@ -573,7 +573,10 @@ func wrapMarkdown(text string, width int) string {
 		if start < 0 {
 			return ansi.Hardwrap(text, width, true)
 		}
-		line = plain[offset:offset+start] + line
+		if skipped := plain[offset : offset+start]; offset == 0 || strings.Contains(skipped, "\n") ||
+			ansi.StringWidth(skipped+line) <= width {
+			line = skipped + line
+		}
 		offset += start + len(visible)
 		if ansi.StringWidth(line) > width {
 			wrapped = append(wrapped, strings.Split(ansi.Hardwrap(line, width, true), "\n")...)
