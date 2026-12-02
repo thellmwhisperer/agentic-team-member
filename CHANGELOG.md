@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.23.0](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.22.0...v1.23.0) (2026-12-02)
+
+
+### Features
+
+* **run:** read briefs, system prompt and skills from files installed beside atm ([#761](https://github.com/thellmwhisperer/agentic-team-member/issues/761)) ([8fe9cc9](https://github.com/thellmwhisperer/agentic-team-member/commit/8fe9cc976251fe50c7d198ee92b4e737db335bcb))
+
 ## [1.22.0](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.21.2...v1.22.0) (2026-12-02)
 
 
