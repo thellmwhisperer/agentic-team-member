@@ -134,7 +134,8 @@ func installSandboxTestATM(t *testing.T) (bin, defaults string) {
 	dir := t.TempDir()
 	archive := "atm-v1.0.0-" + runtime.GOOS + "-" + runtime.GOARCH + ".tar.gz"
 	path := filepath.Join(dir, archive)
-	if out, err := exec.Command("tar", "-czf", path, "-C", filepath.Dir(builtATM(t)), "atm").CombinedOutput(); err != nil {
+	if out, err := exec.Command("tar", "-czf", path, "-C", filepath.Dir(builtATM(t)), "atm",
+		"-C", filepath.Dir(filepath.Dir(repoShare)), "share").CombinedOutput(); err != nil {
 		t.Fatalf("build test archive: %v\n%s", err, out)
 	}
 	b, err := os.ReadFile(path)
