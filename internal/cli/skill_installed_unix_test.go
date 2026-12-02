@@ -46,7 +46,12 @@ func installedATM(t *testing.T) (bin, texts string) {
 	if installBuild.err != nil {
 		t.Fatal(installBuild.err)
 	}
-	prefix := t.TempDir()
+	// atm resolves its own symlinks before looking beside itself, so the prefix is physical too: on macOS the
+	// temporary directory is under /var, a symlink to /private/var.
+	prefix, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	bin, texts = filepath.Join(prefix, "bin", "atm"), filepath.Join(prefix, "share", "atm")
 	if err := os.MkdirAll(filepath.Dir(bin), 0o755); err != nil {
 		t.Fatal(err)
