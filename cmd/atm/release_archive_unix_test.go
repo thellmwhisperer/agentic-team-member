@@ -19,6 +19,30 @@ import (
 // The release workflow's Build archive step, run with go and git stubbed, writes the archive install.sh and
 // atm update read: atm first, then every file of the repository's share/atm under share/atm, and nothing else.
 func TestReleaseArchivesCarryTheInstalledTexts(t *testing.T) {
+	names, files := archiveEntries(t, buildReleaseArchive(t))
+	if len(names) == 0 || names[0] != "atm" {
+		t.Fatalf("archive entries %v, want atm first", names)
+	}
+	want := []string{"atm"}
+	if err := fs.WalkDir(os.DirFS(filepath.Join("..", "..")), "share/atm", func(p string, d fs.DirEntry, err error) error {
+		if err == nil && d.Type().IsRegular() {
+			want = append(want, p)
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(want)
+	slices.Sort(files)
+	if !reflect.DeepEqual(files, want) {
+		t.Fatalf("archive files %v, want %v", files, want)
+	}
+}
+
+// buildReleaseArchive runs the Build archive step in a temp checkout holding the repository's share and returns
+// the archive's path.
+func buildReleaseArchive(t *testing.T) string {
+	t.Helper()
 	var script string
 	for _, step := range workflowModel(t).Jobs["build-and-upload"].Steps {
 		if step.Name == "Build archive" {
@@ -52,7 +76,13 @@ func TestReleaseArchivesCarryTheInstalledTexts(t *testing.T) {
 	if !ok {
 		t.Fatalf("Build archive exported no ARCHIVE: %q", readFile(t, env))
 	}
-	f, err := os.Open(filepath.Join(checkout, archive))
+	return filepath.Join(checkout, archive)
+}
+
+// archiveEntries returns every entry name of the gzipped tar at path, in order, and the names of its regular files.
+func archiveEntries(t *testing.T, path string) (names, files []string) {
+	t.Helper()
+	f, err := os.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,12 +91,11 @@ func TestReleaseArchivesCarryTheInstalledTexts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var names, files []string
 	tr := tar.NewReader(zr)
 	for {
 		h, err := tr.Next()
 		if err == io.EOF {
-			break
+			return names, files
 		}
 		if err != nil {
 			t.Fatal(err)
@@ -75,22 +104,5 @@ func TestReleaseArchivesCarryTheInstalledTexts(t *testing.T) {
 		if h.Typeflag == tar.TypeReg {
 			files = append(files, h.Name)
 		}
-	}
-	if len(names) == 0 || names[0] != "atm" {
-		t.Fatalf("archive entries %v, want atm first", names)
-	}
-	want := []string{"atm"}
-	if err := fs.WalkDir(os.DirFS(filepath.Join("..", "..")), "share/atm", func(p string, d fs.DirEntry, err error) error {
-		if err == nil && d.Type().IsRegular() {
-			want = append(want, p)
-		}
-		return err
-	}); err != nil {
-		t.Fatal(err)
-	}
-	slices.Sort(want)
-	slices.Sort(files)
-	if !reflect.DeepEqual(files, want) {
-		t.Fatalf("archive files %v, want %v", files, want)
 	}
 }

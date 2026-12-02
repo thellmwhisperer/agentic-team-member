@@ -200,7 +200,8 @@ func TestUpdateRefusesToOverwriteAPreviousBinary(t *testing.T) {
 	if err := os.WriteFile(previous, []byte(knownGood), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := swap(target, []byte(fakeAtm("v0.2.0")), nil, "v0.2.0"); err == nil || !strings.Contains(err.Error(), previous) {
+	err := swap(target, []byte(fakeAtm("v0.2.0")), nil, "v0.2.0")
+	if err == nil || !strings.Contains(err.Error(), previous) {
 		t.Fatalf("update with existing backup: %v", err)
 	}
 	if b, err := os.ReadFile(target); err != nil || string(b) != fakeAtm("v0.1.0") {
