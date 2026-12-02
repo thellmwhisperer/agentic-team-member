@@ -118,6 +118,9 @@ func buildVersionATM(t *testing.T, bin, version string, base bool) {
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("build %s: %s, %v", version, out, err)
 	}
+	if err := installTexts(bin); err != nil {
+		t.Fatal(err)
+	}
 	if base {
 		out, err := exec.Command("go", "tool", "nm", bin).CombinedOutput()
 		if err != nil || bytes.Contains(out, []byte("run.matchingServe")) {

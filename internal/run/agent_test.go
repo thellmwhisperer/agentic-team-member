@@ -13,8 +13,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-
-	system "github.com/thellmwhisperer/agentic-team-member"
 )
 
 type obj = map[string]any
@@ -80,8 +78,8 @@ func TestRunDrivesTheAgent(t *testing.T) {
 			got := agentCall(t, call)
 			args := strings.Join(got.Args, " ")
 			args = strings.ReplaceAll(args, string(brief), "<brief>")
-			args = strings.ReplaceAll(args, strconv.Quote(system.Prompt), "<system>")
-			args = strings.ReplaceAll(args, system.Prompt, "<system>")
+			args = strings.ReplaceAll(args, strconv.Quote(installed(t, "SYSTEM.md")), "<system>")
+			args = strings.ReplaceAll(args, installed(t, "SYSTEM.md"), "<system>")
 			args = strings.ReplaceAll(args, strings.TrimSuffix(log, ".jsonl"), "<log>")
 			if args = filepath.ToSlash(strings.ReplaceAll(args, clone, "<clone>")); args != want {
 				t.Fatalf("args:\n%s\nwant\n%s", args, want)
@@ -450,11 +448,11 @@ func TestPlaceSkillKeepsTrackedPonytail(t *testing.T) {
 	writeFixture(t, own, "the repository's own ponytail\n")
 	gitT(t, clone, "add", ".")
 	gitT(t, clone, "-c", "user.name=atm", "-c", "user.email=atm@example.com", "commit", "-qm", "own skill")
-	placed, err := placeSkill(clone, "claude", "ponytail-review")
+	placed, err := placeSkill(clone, "claude", "ponytail-review", installed(t, "skills/ponytail-review/SKILL.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := placeSkill(clone, "claude", ""); err != nil {
+	if _, err := placeSkill(clone, "claude", "", ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(placed); !os.IsNotExist(err) {

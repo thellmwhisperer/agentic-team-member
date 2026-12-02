@@ -10,8 +10,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-
-	system "github.com/thellmwhisperer/agentic-team-member"
 )
 
 var overrideFlags = []string{"system-md", "brief-template", "ponytail-brief-template", "ponytail-skill",
@@ -130,7 +128,7 @@ func runTextOverride(t *testing.T, name, text string) {
 
 func assertTextOverrideInputs(t *testing.T, capture string, worker, review int, name, text string) {
 	t.Helper()
-	wantSystem := system.Prompt
+	wantSystem := installed(t, "SYSTEM.md")
 	if name == "system-md" {
 		wantSystem = text
 	}
@@ -413,7 +411,7 @@ func textOverrideACP(t *testing.T) {
 	}
 	for _, suffix := range []string{"", ".ponytail"} {
 		_, text := promptText(hermesCall(t, call+suffix)["session/prompt"])
-		if strings.Contains(text, system.Prompt) {
+		if strings.Contains(text, installed(t, "SYSTEM.md")) {
 			t.Fatalf("ACP agent received a system text: %q", text)
 		}
 		if strings.Contains(text, "Forces the laziest") {

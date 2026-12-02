@@ -11,7 +11,8 @@ in [How a run flows](how-a-run-flows.md).
 
 ## Skill
 
-`atm skill` prints the embedded [skills/atm/SKILL.md](../skills/atm/SKILL.md) verbatim. This project
+`atm skill` prints the [installed](#installed-texts) `skills/atm/SKILL.md`
+([share/atm/skills/atm/SKILL.md](../share/atm/skills/atm/SKILL.md) in this repository) verbatim. This project
 skill is the only ATM driving skill ATM maintains; machine-specific overlays
 are maintained separately.
 
@@ -44,7 +45,7 @@ a required `.atm.yaml` key there still fails.
 With the file missing, writes are allowed anywhere.
 
 `atm run --system-prompt <file> <issue>` appends the file's full text after
-the embedded `SYSTEM.md` in the worker's system instructions. The file is
+the installed `SYSTEM.md` in the worker's system instructions. The file is
 read from the launching directory when relative, or from its absolute path.
 A missing or unreadable file fails the `worker files` pre-run check with
 exit 2 and no run directory, as does a system prompt meeting hermes, which
@@ -62,14 +63,14 @@ rule, excluded from git and removed after each invocation.
 ### Text overrides
 
 Each of these `atm run` flags names a file whose full text replaces one
-embedded text for that run; an empty file turns that text off. Without them a
-run sends the embedded defaults.
+[installed text](#installed-texts) for that run; an empty file turns that text
+off. Without them a run sends the installed defaults.
 
 | Flag | Replaces |
 |------|----------|
 | `--system-md <file>` | `SYSTEM.md`, wherever the harness receives it (still followed by any `--system-prompt` text) |
-| `--brief-template <file>` | The worker brief's Go template, `internal/run/brief.md.tmpl` |
-| `--ponytail-brief-template <file>` | The ponytail brief's Go template, `internal/run/brief-ponytail.md.tmpl` |
+| `--brief-template <file>` | The worker brief's Go template, `brief.md.tmpl` |
+| `--ponytail-brief-template <file>` | The ponytail brief's Go template, `brief-ponytail.md.tmpl` |
 | `--ponytail-review-skill <file>` | The `ponytail-review` skill given to the ponytail step; empty places no skill |
 | `--rejection-message <file>` | The message sent when the agent's final message is rejected; empty fails the step without that retry |
 | `--ponytail-skill <file>` | The `ponytail` skill. `atm run` sends none, so the flag always fails |
@@ -84,6 +85,34 @@ that does not parse or execute fails the step that renders it.
 `report.json` records each replaced text under `agent.text_overrides`, keyed by
 flag name, with the resolved `file` and its bytes' `sha256`. `--resume` keeps
 the saved texts; a flag given again replaces that text.
+
+### Installed texts
+
+The `atm` binary holds no Markdown. Its texts are files installed beside it, in
+`share/atm` under the directory above the one holding `atm`, after resolving
+symlinks: `~/.local/share/atm` for `~/.local/bin/atm`, the default of
+`install.sh`, which installs them from the release archive, as `atm update`
+does with the binary. An `atm update` from v1.21.2 or earlier installs the
+binary only: run `install.sh` once after it. In this repository
+they are under [`share/atm`](../share/atm): an `atm` built from source into
+`<dir>/bin` reads them once they are copied to `<dir>/share/atm`. Each is read
+when the command that needs it starts, so changing a file changes the next run
+without a new build.
+
+| Installed at `share/atm/` | Text | Replaced for one run by |
+|---------------------------|------|-------------------------|
+| `SYSTEM.md` | The worker's system instructions | `--system-md` |
+| `brief.md.tmpl` | The worker brief's Go template | `--brief-template` |
+| `brief-ponytail.md.tmpl` | The ponytail brief's Go template | `--ponytail-brief-template` |
+| `skills/ponytail/SKILL.md` | The `ponytail` skill, placed by `atm doctor --agent` | `--ponytail-skill` |
+| `skills/ponytail-review/SKILL.md` | The `ponytail-review` skill of the ponytail step | `--ponytail-review-skill` |
+| `acp-skill.md.tmpl` | The Go template ending an ACP agent's brief with its skill, given `Name` and `Text` | none |
+| `skills/atm/SKILL.md` | ATM's driving skill, printed and installed by [`atm skill`](#skill) | none |
+| `issue.md.tmpl` | The Go template of a GitHub issue's whole text, `ATM_ISSUE_TEXT`, given `Title` and `Body` | none |
+
+`atm run` reads all but the driving skill and the issue template, and a missing
+or unreadable one fails its `worker files` pre-run check with exit 2, naming the
+file; a run of a GitHub issue reads the issue template when it reads the issue.
 
 ## `~/.config/atm/config.yaml`
 

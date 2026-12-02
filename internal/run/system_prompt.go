@@ -9,8 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-
-	system "github.com/thellmwhisperer/agentic-team-member"
 )
 
 // runSystemPrompt keeps the exact file bytes, so resume does not depend on the original file.
@@ -37,7 +35,7 @@ func (a *agent) readPrompts() error {
 }
 
 func (a agent) prompt() string {
-	prompt := a.text("system-md", system.Prompt)
+	prompt := a.installedText("system-md")
 	if a.systemPrompt != nil {
 		return prompt + "\n\n" + a.systemPrompt.Text
 	}

@@ -189,7 +189,7 @@ func TestPonytailKeepsAShorterGreenCut(t *testing.T) {
 	gitT(t, root, "config", "user.name", "Repo Dev")
 	gitT(t, root, "config", "user.email", "dev@example.com")
 	t.Setenv("FAKE_PONYTAIL_REPORT", cut)
-	ev, err := agent{Agent: c.Agent, dir: t.TempDir()}.ponytail(root, clone, sha,
+	ev, err := agent{installed: defaultTexts(t), Agent: c.Agent, dir: t.TempDir()}.ponytail(root, clone, sha,
 		[]proof{unitProof(t, clone, sha)}, fixIssue, c)
 	if err != nil || ev["kept"] != true {
 		t.Fatalf("want the cut kept, got %v, %v", err, ev)
@@ -294,7 +294,8 @@ func TestPonytailDiscardsCutWhenAChainedUnitChangesEarlierTest(t *testing.T) {
 	t.Setenv("FAKE_PONYTAIL_REPORT", cut)
 	before := state(t, clone)
 
-	ev, err := agent{Agent: cfg.Agent, dir: t.TempDir()}.ponytail(root, clone, sha, proofs, fixIssue, cfg)
+	a := agent{installed: defaultTexts(t), Agent: cfg.Agent, dir: t.TempDir()}
+	ev, err := a.ponytail(root, clone, sha, proofs, fixIssue, cfg)
 	if err != nil || ev["kept"] != false || !strings.Contains(ev["reason"].(string), "unit 1: test a_test.sh changed") {
 		t.Fatalf("want the cut discarded because unit 2 changed unit 1's test, got %v, %v", err, ev)
 	}
@@ -331,7 +332,7 @@ func TestPonytailDiscardsACutThatDoesNotHold(t *testing.T) {
 				t.Fatal(err)
 			}
 			before := state(t, clone)
-			ev, err := agent{Agent: cfg.Agent, dir: t.TempDir()}.ponytail(root, clone, sha,
+			ev, err := agent{installed: defaultTexts(t), Agent: cfg.Agent, dir: t.TempDir()}.ponytail(root, clone, sha,
 				[]proof{unitProof(t, clone, sha)}, fixIssue, cfg)
 			if _, err := os.Stat(filepath.Join(clone, "cache", "injected.txt")); !os.IsNotExist(err) {
 				t.Fatalf("the ignored file the cut added is still in the clone: %v", err)
@@ -373,7 +374,7 @@ func TestPonytailDiesWithoutTheRepositoryIdentityBeforeCommitting(t *testing.T) 
 				gitT(t, root, "config", "user.email", c.email)
 			}
 			t.Setenv("FAKE_PONYTAIL_REPORT", cut)
-			_, err := agent{Agent: cfg.Agent, dir: t.TempDir()}.ponytail(root, clone, sha,
+			_, err := agent{installed: defaultTexts(t), Agent: cfg.Agent, dir: t.TempDir()}.ponytail(root, clone, sha,
 				[]proof{unitProof(t, clone, sha)}, fixIssue, cfg)
 			if err == nil || !strings.Contains(err.Error(), c.why) {
 				t.Fatalf("want an error naming %q, got %v", c.why, err)
@@ -406,7 +407,7 @@ func TestPonytailRestoresRejectedTestBytes(t *testing.T) {
 						t.Fatal(err)
 					}
 					t.Setenv("FAKE_PONYTAIL_REPORT", cut)
-					ev, err := agent{Agent: cfg.Agent, dir: t.TempDir()}.ponytail(root, clone, sha,
+					ev, err := agent{installed: defaultTexts(t), Agent: cfg.Agent, dir: t.TempDir()}.ponytail(root, clone, sha,
 						[]proof{unitProof(t, clone, sha)}, fixIssue, cfg)
 					if err != nil || ev["kept"] != true {
 						t.Fatalf("want the valid cut kept after restoring the test, got %v, %v", err, ev)
@@ -449,7 +450,7 @@ func TestPonytailJudgesACutPerFile(t *testing.T) {
 			}
 			t.Setenv("FAKE_PONYTAIL_REPORT", c.report)
 			before := state(t, clone)
-			ev, err := agent{Agent: cfg.Agent, dir: t.TempDir()}.ponytail(root, clone, sha,
+			ev, err := agent{installed: defaultTexts(t), Agent: cfg.Agent, dir: t.TempDir()}.ponytail(root, clone, sha,
 				[]proof{unitProof(t, clone, sha)}, fixIssue, cfg)
 			if c.why != "" {
 				reason, _ := ev["reason"].(string)
@@ -510,7 +511,7 @@ func keptCut(t *testing.T, clone, sha string, extra ...bool) {
 func TestPonytailKeepsACutThatQuotesTheIssue(t *testing.T) {
 	root, clone, sha, cfg := unitDone(t, "echo fixed > a.txt")
 	t.Setenv("FAKE_PONYTAIL_REPORT", strings.Replace(cut, `"issue_sentence": ""`, `"issue_sentence": "Retry once."`, 1))
-	ev, err := agent{Agent: cfg.Agent, dir: t.TempDir()}.ponytail(root, clone, sha,
+	ev, err := agent{installed: defaultTexts(t), Agent: cfg.Agent, dir: t.TempDir()}.ponytail(root, clone, sha,
 		[]proof{unitProof(t, clone, sha)}, fixIssue, cfg)
 	if err != nil || ev["kept"] != true {
 		t.Fatalf("want the cut that quotes the issue kept, got %v, %v", err, ev)
@@ -576,7 +577,7 @@ func TestPonytailJudgesDependentCutsTogether(t *testing.T) {
 			cfg.Install, cfg.Typecheck, cfg.Lint = "echo >> '"+filepath.ToSlash(counter)+"'", builds, c.lint
 			t.Setenv("FAKE_PONYTAIL_REPORT", dependentCuts(c.files...))
 			before := state(t, clone)
-			ev, err := agent{Agent: cfg.Agent, dir: t.TempDir()}.ponytail(root, clone, sha,
+			ev, err := agent{installed: defaultTexts(t), Agent: cfg.Agent, dir: t.TempDir()}.ponytail(root, clone, sha,
 				[]proof{unitProof(t, clone, sha)}, fixIssue, cfg)
 			if err != nil || ev["kept"] != c.kept {
 				t.Fatalf("want kept %t, got %v, %v", c.kept, err, ev)

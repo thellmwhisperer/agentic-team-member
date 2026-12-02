@@ -51,6 +51,7 @@ type releaseWorkflowJob struct {
 		} `yaml:"matrix"`
 	} `yaml:"strategy"`
 	Steps []struct {
+		Name string         `yaml:"name"`
 		Uses string         `yaml:"uses"`
 		Run  string         `yaml:"run"`
 		With map[string]any `yaml:"with"`

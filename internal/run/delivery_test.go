@@ -267,6 +267,9 @@ func TestRunDeliveryGetsTheIssueText(t *testing.T) {
 					t.Errorf("ATM_ISSUE_TEXT = %q, want it to hold %q", text, want)
 				}
 			}
+			if want := "# Retry on timeout\n\n" + body; gh && text != want {
+				t.Errorf("GitHub issue's ATM_ISSUE_TEXT = %q, want %q", text, want)
+			}
 		})
 	}
 }

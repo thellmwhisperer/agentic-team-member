@@ -60,9 +60,9 @@ func update(w io.Writer, current, target string) error {
 		return fmt.Errorf("this atm is %s, a build and not a release, and the latest release is %s: install it with "+
 			"install.sh", current, latest.Tag)
 	}
-	bin, err := latest.binary()
+	bin, texts, err := latest.contents()
 	if err == nil {
-		err = swap(target, bin, latest.Tag)
+		err = swap(target, bin, texts, latest.Tag)
 	}
 	if err != nil {
 		return err

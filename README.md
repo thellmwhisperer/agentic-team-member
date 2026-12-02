@@ -86,8 +86,10 @@ ATM runs on Linux and macOS, and on Windows through WSL.
 curl -fsSL https://raw.githubusercontent.com/thellmwhisperer/agentic-team-member/main/install.sh | sh
 ```
 
-It installs `atm` into `~/.local/bin`, or into `$ATM_PREFIX`. For one release,
-end the line with `sh -s -- --version vX.Y.Z`.
+It installs `atm` into `~/.local/bin`, or into `$ATM_PREFIX`, and the
+[texts it reads](docs/configuration.md#installed-texts) into `share/atm` beside
+that directory, `~/.local/share/atm` by default. For one release, end the line
+with `sh -s -- --version vX.Y.Z`.
 
 You also need one of the [supported coding agent CLIs](docs/configuration.md#configatmconfigyaml),
 and `gh` for GitHub issues.
@@ -132,7 +134,7 @@ agent, model and effort. Both are in [Configuration](docs/configuration.md).
 | `atm runs` | Every retained run and its report |
 | `atm axi run`, `atm axi status`, `atm axi runs` | The same for programs, in TOON or JSON |
 | `atm axi plan <plan.json>` | Shows which plan tickets can launch; see [Following a plan](docs/configuration.md#following-a-plan) |
-| `atm update` | Replaces this `atm` with the latest published release |
+| `atm update` | Replaces this `atm` and its installed texts with the latest published release; from v1.21.2 or earlier, run `install.sh` once after it |
 | `atm --version` | Prints the version of this `atm` |
 
 A run goes on in the background: leaving its screen or closing the terminal

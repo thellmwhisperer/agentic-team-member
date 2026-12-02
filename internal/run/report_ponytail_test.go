@@ -109,7 +109,7 @@ func ponytailReport(t *testing.T, root, clone, sha string, cfg config.Config) ob
 	dir := t.TempDir()
 	r := newVerdict(dir, io.Discard)
 	r.step("ponytail", func() (map[string]any, error) {
-		return agent{Agent: cfg.Agent, dir: dir}.ponytail(root, clone, sha,
+		return agent{installed: defaultTexts(t), Agent: cfg.Agent, dir: dir}.ponytail(root, clone, sha,
 			[]proof{unitProof(t, clone, sha)}, fixIssue, cfg)
 	})
 	if r.err != nil {

@@ -90,7 +90,7 @@ func runAt(label, ref string, args []string, out, summary io.Writer) (err error)
 	})
 	var text string
 	r.step("contract", func() (ev map[string]any, err error) {
-		text, ev, err = writeBrief(filepath.Join(a.dir, "brief.md"), i, c, a.text("brief-template", briefText))
+		text, ev, err = writeBrief(filepath.Join(a.dir, "brief.md"), i, c, a.installedText("brief-template"))
 		return ev, err
 	})
 	byClone.Store(dir, r)

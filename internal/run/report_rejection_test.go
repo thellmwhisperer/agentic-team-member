@@ -17,7 +17,7 @@ func TestReportRejectionPersistsAcrossConsumers(t *testing.T) {
 		for _, outcome := range []string{"valid", "returned", "invalid twice", "process failure"} {
 			t.Run(name+"/"+outcome, func(t *testing.T) {
 				root := repo(t, "https://example.com/owner/repo.git", "")
-				a := agent{Agent: config.Agent{Harness: "claude"}, root: root, dir: t.TempDir()}
+				a := agent{installed: defaultTexts(t), Agent: config.Agent{Harness: "claude"}, root: root, dir: t.TempDir()}
 				valid := validWorker
 				wantError := noJSON
 				switch name {
@@ -155,7 +155,7 @@ func TestReportReturnWithoutNativeSession(t *testing.T) {
 		} {
 			t.Run(harness+"/"+stream, func(t *testing.T) {
 				root, order := nativeReportSession(t, stream)
-				a := agent{Agent: config.Agent{Harness: harness}, root: root, dir: t.TempDir()}
+				a := agent{installed: defaultTexts(t), Agent: config.Agent{Harness: harness}, root: root, dir: t.TempDir()}
 				ev, err := a.run(root, "worker", "ponytail", "brief", testFile)
 				if err != nil || ev["rejected"] != noJSON || workerCalls(t, order) != 2 {
 					t.Fatalf("must retry without an unknown session: %v, %v", ev, err)
@@ -176,7 +176,8 @@ func TestReportReturnUsesNativeSession(t *testing.T) {
 			root, order := nativeReportSession(t, stream)
 			call := filepath.Join(t.TempDir(), "call.json")
 			t.Setenv("FAKE_AGENT_CALL", call)
-			a := agent{Agent: config.Agent{Harness: harness, Model: "m", Effort: "e"}, root: root, dir: t.TempDir()}
+			a := agent{installed: defaultTexts(t), Agent: config.Agent{Harness: harness, Model: "m", Effort: "e"},
+				root: root, dir: t.TempDir()}
 			ev, err := a.run(root, "worker", "ponytail", "brief", testFile)
 			if err != nil || ev["rejected"] != noJSON || workerCalls(t, order) != 2 {
 				t.Fatalf("native session did not continue once: %v, %v", ev, err)

@@ -1,22 +1,11 @@
 package run
 
 import (
-	_ "embed"
 	"strings"
 	"text/template"
 
 	"github.com/thellmwhisperer/agentic-team-member/internal/config"
 )
-
-// briefText is brief.md, the contract the agent works to.
-//
-//go:embed brief.md.tmpl
-var briefText string
-
-// ponytailText is brief-ponytail.md, the contract of the slop detector.
-//
-//go:embed brief-ponytail.md.tmpl
-var ponytailText string
 
 var funcs = template.FuncMap{
 	"code": func(items []string) string {

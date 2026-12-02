@@ -1,10 +1,13 @@
 #!/bin/sh
-# Installs atm, the latest release or --version vX.Y.Z, into ${ATM_PREFIX:-$HOME/.local/bin}:
+# Installs atm, the latest release or --version vX.Y.Z, into ${ATM_PREFIX:-$HOME/.local/bin}, and the texts it
+# reads, its archive's share/atm, into share/atm beside that directory once its symlinks are resolved, where atm
+# looks for them ($HOME/.local/share/atm by default):
 #
 #   curl -fsSL https://raw.githubusercontent.com/thellmwhisperer/agentic-team-member/main/install.sh | sh
 #
 # The sha256 is verified before anything is written; atm is replaced only by mv of a whole file, so a killed
-# run leaves the previous one answering; an atm in the prefix that is not this product is left alone.
+# run leaves the previous one answering; an atm in the prefix that is not this product is left alone. A release
+# whose archive has no share/atm holds its texts in the binary, and its install leaves share/atm as it is.
 # ATM_GITHUB_API stands in for GitHub's API. POSIX sh: it runs under whatever /bin/sh a `curl | sh` gets.
 set -eu
 
@@ -38,7 +41,8 @@ fi
 
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/atm-install.XXXXXX")
 STAGED="$PREFIX/.atm-install.$$"
-trap 'rm -rf "$WORK" "$STAGED"' EXIT
+STAGED_SHARE=
+trap 'rm -rf "$WORK" "$STAGED" ${STAGED_SHARE:+"$STAGED_SHARE"}' EXIT
 trap 'exit 1' INT TERM
 
 curl -fsSL -o "$WORK/release.json" "$API/repos/thellmwhisperer/agentic-team-member/releases/$RELEASE" ||
@@ -62,9 +66,18 @@ fi
 [ -n "$want" ] && [ "$want" = "$got" ] ||
   die "the sha256 of $ARCHIVE is $got, checksums.txt says '$want': nothing was installed"
 
-tar -xzf "$WORK/$ARCHIVE" -C "$WORK" atm
+tar -xzf "$WORK/$ARCHIVE" -C "$WORK"
 mkdir -p "$PREFIX"
-DEFAULTS="$PREFIX/../share/atm/defaults.yaml"
+SHARE="$(dirname "$(CDPATH= cd -- "$PREFIX" && pwd -P)")/share/atm"
+if [ -d "$WORK/share/atm" ]; then
+  STAGED_SHARE="$SHARE.atm-install.$$"
+  mkdir -p "$(dirname "$SHARE")"
+  cp -R "$WORK/share/atm" "$STAGED_SHARE"
+  [ ! -e "$SHARE/defaults.yaml" ] || cp -p "$SHARE/defaults.yaml" "$STAGED_SHARE/"
+  rm -rf "$SHARE"
+  mv "$STAGED_SHARE" "$SHARE"
+fi
+DEFAULTS="$SHARE/defaults.yaml"
 if [ ! -e "$DEFAULTS" ]; then
   mkdir -p "${DEFAULTS%/*}"
   (set -C; printf 'sandbox:\n  write_allowed: any\n' > "$DEFAULTS")

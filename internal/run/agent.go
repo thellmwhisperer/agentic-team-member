@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"cmp"
 	"context"
-	"embed"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -32,11 +31,6 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-// skills are the embedded ponytail skills (github.com/DietrichGebert/ponytail, MIT).
-//
-//go:embed ponytail/SKILL.md ponytail-review/SKILL.md
-var skills embed.FS
-
 // skillDirs is where each harness finds a project skill; pi finds it where --skill points, under .atm/.
 var skillDirs = map[string]string{"claude": ".claude/skills", "codex": ".agents/skills",
 	"opencode": ".opencode/skills", "pi": ".atm/skills", "cursor": ".cursor/skills"}
@@ -57,6 +51,8 @@ type agent struct {
 	restrictWrites   bool
 	root, dir        string
 	follow           bool // atm run --follow: the launching process watches the run itself
+	// installed are the defaults installed beside atm, by text name.
+	installed map[string]string
 }
 
 // flags adds the agent's flags to fs.
@@ -190,11 +186,11 @@ func (a agent) run(clone, name, skill, brief string, check func(map[string]any) 
 	ev := map[string]any{"log": path}
 	dir, err := a.placeSkill(clone, skill)
 	skill = a.skillName(skill)
+	if _, acp := config.ACP[a.Harness]; acp && skill != "" && err == nil { // no skill directory: the brief has it
+		brief, err = a.withSkill(brief, skill)
+	}
 	if err != nil {
 		return ev, err
-	}
-	if _, acp := config.ACP[a.Harness]; acp && skill != "" { // no skill directory: the brief has the skill
-		brief = a.withSkill(brief, skill)
 	}
 	final := strings.TrimSuffix(path, ".jsonl") + ".final.md"
 	argv, stdin := a.argv(clone, dir, final, brief)
@@ -439,9 +435,9 @@ func testFile(r map[string]any) error {
 }
 
 // placeSkill puts skill where the harness finds it in clone, outside git, records the clone as the agent finds it,
-// and returns the skill's directory. With no skill, it removes the ponytail skills a step placed before,
-// never one git tracks.
-func placeSkill(clone, harness, skill string, replacement ...*runSystemPrompt) (string, error) {
+// and returns the skill's directory, holding text. With no skill, it removes the ponytail skills a step placed
+// before, never one git tracks.
+func placeSkill(clone, harness, skill, text string) (string, error) {
 	if _, acp := config.ACP[harness]; acp { // its skill goes in its brief
 		return "", before(clone)
 	}
@@ -460,15 +456,9 @@ func placeSkill(clone, harness, skill string, replacement ...*runSystemPrompt) (
 	}
 	rel := skillDirs[harness] + "/" + skill
 	dir := filepath.Join(clone, filepath.FromSlash(rel))
-	b, err := skills.ReadFile(skill + "/SKILL.md")
-	if len(replacement) > 0 && replacement[0] != nil {
-		b, err = []byte(replacement[0].Text), nil
-	}
+	err := os.MkdirAll(dir, 0o755)
 	if err == nil {
-		err = os.MkdirAll(dir, 0o755)
-	}
-	if err == nil {
-		err = os.WriteFile(filepath.Join(dir, "SKILL.md"), b, 0o644)
+		err = os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte(text), 0o644)
 	}
 	if err == nil {
 		err = exclude(clone, "/"+rel+"/")

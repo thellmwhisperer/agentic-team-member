@@ -160,7 +160,7 @@ func (a agent) afterE2E(r *verdict, clone string, p resumePoint) (map[string]any
 	var err error
 	s := timed(func() {
 		if _, err = a.reviewScratch("worker"); err == nil {
-			_, err = placeSkill(clone, a.Harness, "")
+			_, err = placeSkill(clone, a.Harness, "", "")
 		}
 		if err == nil {
 			stream, exit, cause, runErr := a.exec(clone, path, argv, stdin, false)

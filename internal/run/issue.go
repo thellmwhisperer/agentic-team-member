@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/thellmwhisperer/agentic-team-member/internal/share"
 )
 
 // Issue is what the run fixes. Number is set only when it came from GitHub.
@@ -51,7 +53,15 @@ func fromGitHub(n int, repo string) (Issue, error) {
 	if err := json.Unmarshal(out, &data); err != nil {
 		return Issue{}, fmt.Errorf("gh issue view %d returned no JSON: %w", n, err)
 	}
-	return parse(Issue{Number: n, Title: data.Title, Body: data.Body, Text: "# " + data.Title + "\n\n" + data.Body})
+	tmpl, err := share.Read("issue.md.tmpl")
+	var text string
+	if err == nil {
+		text, err = renderBrief(tmpl, data)
+	}
+	if err != nil {
+		return Issue{}, fmt.Errorf("issue %d: %w", n, err)
+	}
+	return parse(Issue{Number: n, Title: data.Title, Body: data.Body, Text: text})
 }
 
 // parse trims the issue and checks that it has a title and body.

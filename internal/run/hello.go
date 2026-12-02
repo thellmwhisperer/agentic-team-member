@@ -34,12 +34,17 @@ func Hello(c config.Agent, limit time.Duration) (time.Duration, error) {
 	if _, err := git(dir, "init", "-q"); err != nil {
 		return 0, err
 	}
-	skill, err := placeSkill(dir, c.Harness, "ponytail")
+	a := agent{Agent: c}
+	err = a.readTexts()
+	var skill string
+	if err == nil {
+		skill, err = a.placeSkill(dir, "ponytail")
+	}
 	if err != nil {
 		return 0, err
 	}
 	final := filepath.Join(dir, "final.md")
-	argv, stdin := agent{Agent: c}.argv(dir, skill, final, helloBrief)
+	argv, stdin := a.argv(dir, skill, final, helloBrief)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	ctx, cancel := context.WithTimeout(ctx, limit)
