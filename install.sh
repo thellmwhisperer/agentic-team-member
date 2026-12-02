@@ -1,6 +1,7 @@
 #!/bin/sh
 # Installs atm, the latest release or --version vX.Y.Z, into ${ATM_PREFIX:-$HOME/.local/bin}, and the texts it
-# reads, its archive's share/atm, into share/atm beside that directory ($HOME/.local/share/atm by default):
+# reads, its archive's share/atm, into share/atm beside that directory once its symlinks are resolved, where atm
+# looks for them ($HOME/.local/share/atm by default):
 #
 #   curl -fsSL https://raw.githubusercontent.com/thellmwhisperer/agentic-team-member/main/install.sh | sh
 #
@@ -13,7 +14,6 @@ set -eu
 API="${ATM_GITHUB_API:-https://api.github.com}"
 PREFIX="${ATM_PREFIX:-$HOME/.local/bin}"
 TARGET="$PREFIX/atm"
-SHARE="$(dirname "$PREFIX")/share/atm"
 RELEASE=latest
 
 die() { printf 'install.sh: %s\n' "$*" >&2; exit 1; }
@@ -41,8 +41,8 @@ fi
 
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/atm-install.XXXXXX")
 STAGED="$PREFIX/.atm-install.$$"
-STAGED_SHARE="$SHARE.atm-install.$$"
-trap 'rm -rf "$WORK" "$STAGED" "$STAGED_SHARE"' EXIT
+STAGED_SHARE=
+trap 'rm -rf "$WORK" "$STAGED" ${STAGED_SHARE:+"$STAGED_SHARE"}' EXIT
 trap 'exit 1' INT TERM
 
 curl -fsSL -o "$WORK/release.json" "$API/repos/thellmwhisperer/agentic-team-member/releases/$RELEASE" ||
@@ -67,13 +67,15 @@ fi
   die "the sha256 of $ARCHIVE is $got, checksums.txt says '$want': nothing was installed"
 
 tar -xzf "$WORK/$ARCHIVE" -C "$WORK"
+mkdir -p "$PREFIX"
 if [ -d "$WORK/share/atm" ]; then
+  SHARE="$(dirname "$(CDPATH= cd -- "$PREFIX" && pwd -P)")/share/atm"
+  STAGED_SHARE="$SHARE.atm-install.$$"
   mkdir -p "$(dirname "$SHARE")"
   cp -R "$WORK/share/atm" "$STAGED_SHARE"
   rm -rf "$SHARE"
   mv "$STAGED_SHARE" "$SHARE"
 fi
-mkdir -p "$PREFIX"
 DEFAULTS="$PREFIX/../share/atm/defaults.yaml"
 if [ ! -e "$DEFAULTS" ]; then
   mkdir -p "${DEFAULTS%/*}"

@@ -134,7 +134,7 @@ agent, model and effort. Both are in [Configuration](docs/configuration.md).
 | `atm runs` | Every retained run and its report |
 | `atm axi run`, `atm axi status`, `atm axi runs` | The same for programs, in TOON or JSON |
 | `atm axi plan <plan.json>` | Shows which plan tickets can launch; see [Following a plan](docs/configuration.md#following-a-plan) |
-| `atm update` | Replaces this `atm` with the latest published release |
+| `atm update` | Replaces this `atm` and its installed texts with the latest published release; from v1.21.2 or earlier, run `install.sh` once after it |
 | `atm --version` | Prints the version of this `atm` |
 
 A run goes on in the background: leaving its screen or closing the terminal

@@ -91,7 +91,9 @@ the saved texts; a flag given again replaces that text.
 The `atm` binary holds no Markdown. Its texts are files installed beside it, in
 `share/atm` under the directory above the one holding `atm`, after resolving
 symlinks: `~/.local/share/atm` for `~/.local/bin/atm`, the default of
-`install.sh`, which installs them from the release archive. In this repository
+`install.sh`, which installs them from the release archive, as `atm update`
+does with the binary. An `atm update` from v1.21.2 or earlier installs the
+binary only: run `install.sh` once after it. In this repository
 they are under [`share/atm`](../share/atm): an `atm` built from source into
 `<dir>/bin` reads them once they are copied to `<dir>/share/atm`. Each is read
 when the command that needs it starts, so changing a file changes the next run
@@ -106,9 +108,11 @@ without a new build.
 | `skills/ponytail-review/SKILL.md` | The `ponytail-review` skill of the ponytail step | `--ponytail-review-skill` |
 | `acp-skill.md.tmpl` | The Go template ending an ACP agent's brief with its skill, given `Name` and `Text` | none |
 | `skills/atm/SKILL.md` | ATM's driving skill, printed and installed by [`atm skill`](#skill) | none |
+| `issue.md.tmpl` | The Go template of a GitHub issue's whole text, `ATM_ISSUE_TEXT`, given `Title` and `Body` | none |
 
-`atm run` reads all but the driving skill, and a missing or unreadable one
-fails its `worker files` pre-run check with exit 2, naming the file.
+`atm run` reads all but the driving skill and the issue template, and a missing
+or unreadable one fails its `worker files` pre-run check with exit 2, naming the
+file; a run of a GitHub issue reads the issue template when it reads the issue.
 
 ## `~/.config/atm/config.yaml`
 

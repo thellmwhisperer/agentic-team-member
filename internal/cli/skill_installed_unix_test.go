@@ -93,8 +93,11 @@ func TestSkillComesFromInstalledFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	out, err := atm("skill", "install", "--dir", t.TempDir())
-	if err == nil || !strings.Contains(out, skill) {
+	if err == nil || !strings.Contains(out, skill) || !strings.Contains(out, "install.sh") {
 		t.Fatalf("atm skill install without an installed skill: %q, %v", out, err)
+	}
+	if out, _ := atm("doctor"); !strings.Contains(out, "\nskill: open "+skill+": ") {
+		t.Fatalf("doctor does not name the missing installed skill:\n%s", out)
 	}
 }
 

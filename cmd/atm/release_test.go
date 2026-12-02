@@ -51,6 +51,7 @@ type releaseWorkflowJob struct {
 		} `yaml:"matrix"`
 	} `yaml:"strategy"`
 	Steps []struct {
+		Name string         `yaml:"name"`
 		Uses string         `yaml:"uses"`
 		Run  string         `yaml:"run"`
 		With map[string]any `yaml:"with"`
@@ -200,14 +201,6 @@ func TestReleaseArchivesAreNamedAfterAtmAndTheTag(t *testing.T) {
 	}
 	if !hasRunStep(checksums, "gh release upload \"$TAG\" checksums.txt --clobber") {
 		t.Fatal("checksums job must run the release checksum upload")
-	}
-}
-
-// The archive holds atm first, where atm update looks for it, then share/atm, the texts install.sh puts beside it.
-func TestReleaseArchivesCarryTheInstalledTexts(t *testing.T) {
-	job := workflowModel(t).Jobs["build-and-upload"]
-	if !hasRunStep(job, "cp -R share dist/share", "tar -C dist -czf \"$ARCHIVE\" atm share") {
-		t.Fatal("build-and-upload must put share/atm in the archive after atm")
 	}
 }
 

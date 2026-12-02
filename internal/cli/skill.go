@@ -66,9 +66,11 @@ func skillStatus(home string) string {
 	want, wantErr := share.Read(atmSkill)
 	b, err := os.ReadFile(filepath.Join(home, ".claude", "skills", "atm", "SKILL.md"))
 	switch {
+	case wantErr != nil:
+		return wantErr.Error()
 	case errors.Is(err, os.ErrNotExist):
 		return "missing"
-	case err == nil && wantErr == nil && string(b) == want:
+	case err == nil && string(b) == want:
 		return "ok"
 	default:
 		return "outdated (run atm skill install --force)"

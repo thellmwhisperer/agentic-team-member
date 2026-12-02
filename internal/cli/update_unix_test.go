@@ -114,8 +114,22 @@ func assertVersion(t *testing.T, bin, tag string) {
 	}
 }
 
+// installedTexts is target's share/atm, the directory above target's, holding a brief.md.tmpl of tag.
+func installedTexts(t *testing.T, target, tag string) string {
+	t.Helper()
+	share := filepath.Join(filepath.Dir(filepath.Dir(target)), "share", "atm")
+	if err := os.MkdirAll(share, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(share, "brief.md.tmpl"), []byte("brief of "+tag+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return share
+}
+
 func TestUpdateReplacesTheBinaryWithTheLatestRelease(t *testing.T) {
 	target := installed(t, "v0.1.0")
+	share := installedTexts(t, target, "v0.1.0")
 	fakeRelease(t, "v0.2.0", fakeAtm("v0.2.0"), false)
 	var out bytes.Buffer
 	if err := update(&out, "v0.1.0", target); err != nil {
@@ -124,6 +138,30 @@ func TestUpdateReplacesTheBinaryWithTheLatestRelease(t *testing.T) {
 	assertVersion(t, target, "v0.2.0")
 	if entries, _ := os.ReadDir(filepath.Dir(target)); len(entries) != 1 {
 		t.Fatalf("update left %v next to atm", entries)
+	}
+	if got := read(t, filepath.Join(share, "SYSTEM.md")); got != "SYSTEM.md of v0.2.0\n" {
+		t.Fatalf("updated SYSTEM.md: %q", got)
+	}
+	if entries, _ := os.ReadDir(share); len(entries) != 1 {
+		t.Fatalf("share/atm holds %v, want the release's texts only", entries)
+	}
+	if entries, _ := os.ReadDir(filepath.Dir(share)); len(entries) != 1 {
+		t.Fatalf("update left %v beside share/atm", entries)
+	}
+}
+
+// A release from before the texts left the binary has no share/atm: the update leaves share/atm alone.
+func TestUpdateToAReleaseWithoutTextsLeavesThemAlone(t *testing.T) {
+	target := installed(t, "v0.1.0")
+	share := installedTexts(t, target, "v0.1.0")
+	fakeReleaseWith(t, "v0.2.0", fakeAtm("v0.2.0"), false, false)
+	var out bytes.Buffer
+	if err := update(&out, "v0.1.0", target); err != nil {
+		t.Fatalf("update: %v\n%s", err, out.String())
+	}
+	assertVersion(t, target, "v0.2.0")
+	if got := read(t, filepath.Join(share, "brief.md.tmpl")); got != "brief of v0.1.0\n" {
+		t.Fatalf("brief.md.tmpl after the update: %q", got)
 	}
 }
 
@@ -139,12 +177,20 @@ func TestUpdateWithAWrongChecksumTouchesNothing(t *testing.T) {
 
 func TestUpdateRollsBackANewBinaryThatDoesNotAnswer(t *testing.T) {
 	target := installed(t, "v0.1.0")
+	share := installedTexts(t, target, "v0.1.0")
 	fakeRelease(t, "v0.2.0", fakeAtm(""), false)
 	var out bytes.Buffer
 	if err := update(&out, "v0.1.0", target); err == nil || !strings.Contains(err.Error(), "previous") {
 		t.Fatalf("update to a binary that does not answer: %v", err)
 	}
 	assertUntouched(t, target, "v0.1.0")
+	if entries, _ := os.ReadDir(share); len(entries) != 1 || read(t, filepath.Join(share, "brief.md.tmpl")) !=
+		"brief of v0.1.0\n" {
+		t.Fatalf("share/atm after the rollback holds %v, want the previous brief.md.tmpl only", entries)
+	}
+	if entries, _ := os.ReadDir(filepath.Dir(share)); len(entries) != 1 {
+		t.Fatalf("the rollback left %v beside share/atm", entries)
+	}
 }
 
 func TestUpdateRefusesToOverwriteAPreviousBinary(t *testing.T) {
@@ -154,7 +200,7 @@ func TestUpdateRefusesToOverwriteAPreviousBinary(t *testing.T) {
 	if err := os.WriteFile(previous, []byte(knownGood), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := swap(target, []byte(fakeAtm("v0.2.0")), "v0.2.0"); err == nil || !strings.Contains(err.Error(), previous) {
+	if err := swap(target, []byte(fakeAtm("v0.2.0")), nil, "v0.2.0"); err == nil || !strings.Contains(err.Error(), previous) {
 		t.Fatalf("update with existing backup: %v", err)
 	}
 	if b, err := os.ReadFile(target); err != nil || string(b) != fakeAtm("v0.1.0") {
@@ -278,6 +324,32 @@ func TestInstallShInstallsTheLatestRelease(t *testing.T) {
 	}
 }
 
+// A prefix that is a symlink gets its texts where the atm in it looks for them: beside the directory it points to.
+func TestInstallShPutsTheTextsBesideASymlinkedPrefix(t *testing.T) {
+	fakeRelease(t, "v0.2.0", fakeAtm("v0.2.0"), false)
+	root := t.TempDir()
+	dotfiles, prefix := filepath.Join(root, "dotfiles", "bin"), filepath.Join(root, "local", "bin")
+	if err := os.MkdirAll(dotfiles, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(prefix), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(dotfiles, prefix); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := installSh(t, prefix); err != nil {
+		t.Fatalf("install.sh: %v\n%s", err, out)
+	}
+	assertVersion(t, filepath.Join(prefix, "atm"), "v0.2.0")
+	if got := read(t, filepath.Join(root, "dotfiles", "share", "atm", "SYSTEM.md")); got != "SYSTEM.md of v0.2.0\n" {
+		t.Fatalf("SYSTEM.md beside the symlink's target: %q", got)
+	}
+	if _, err := os.Stat(filepath.Join(root, "local", "share")); !os.IsNotExist(err) {
+		t.Fatalf("install.sh put texts beside the symlink itself: %v", err)
+	}
+}
+
 // A release from before the texts left the binary has no share/atm: it installs, and leaves share/atm alone.
 func TestInstallShInstallsAReleaseWithoutTexts(t *testing.T) {
 	fakeReleaseWith(t, "v0.2.0", fakeAtm("v0.2.0"), false, false)
@@ -328,7 +400,7 @@ func TestPublishedReleaseAnswersItsVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	bin, err := rel.binary()
+	bin, texts, err := rel.contents()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -337,4 +409,7 @@ func TestPublishedReleaseAnswersItsVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertVersion(t, atm, tag)
+	if texts["brief.md.tmpl"] == nil {
+		t.Fatalf("%s's archive carries no share/atm/brief.md.tmpl", tag)
+	}
 }
