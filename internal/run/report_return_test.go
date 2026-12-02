@@ -189,10 +189,7 @@ func sentPrompt(harness string, call struct {
 		_ = json.Unmarshal([]byte(call.Stdin), &prompt)
 		return prompt.Message
 	}
-	if harness == "claude" || len(call.Args) == 0 {
-		return call.Stdin
-	}
-	return call.Args[len(call.Args)-1]
+	return call.Stdin
 }
 
 func workerCalls(t *testing.T, path string) int {

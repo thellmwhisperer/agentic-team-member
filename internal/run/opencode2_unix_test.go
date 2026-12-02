@@ -27,7 +27,7 @@ shift
 [ "$1" = run ] || fail 'expected opencode run'
 shift
 auto= format= model= agent=
-while [ "$#" -gt 1 ]; do
+while [ "$#" -gt 0 ]; do
   case "$1" in
     --auto) auto=1; shift ;;
     --format) format="$2"; shift 2 ;;
@@ -36,16 +36,17 @@ while [ "$#" -gt 1 ]; do
     *) fail "Unrecognized flag: $1 in command opencode run" ;;
   esac
 done
-[ "$#" -eq 1 ] && [ -n "$1" ] || fail 'missing worker brief'
 [ -n "$auto" ] || fail 'worker tools need --auto'
 [ "$format" = json ] || fail 'expected JSON output'
 [ "$model" = "$ATM_OC2_MODEL" ] || fail "wrong model/variant: $model"
 [ "$agent" = local ] || fail "wrong agent: $agent"
 case "$PWD" in "$ATM_OC2_ROOT"/.atm/clones/*) ;; *) fail "wrong working directory: $PWD" ;; esac
 [ "$(git rev-parse --show-toplevel)" = "$PWD" ] || fail 'not in clone root'
-[ ! -t 0 ] && [ -z "$(cat)" ] || fail 'worker must run without interactive input'
+[ ! -t 0 ] || fail 'worker must run without interactive input'
+brief=$(cat)
+[ -n "$brief" ] || fail 'missing worker brief'
 skill=
-case "$1" in *ponytail-review*) skill=ponytail-review ;; esac
+case "$brief" in *ponytail-review*) skill=ponytail-review ;; esac
 if [ -n "$skill" ]; then
   [ -f ".opencode/skills/$skill/SKILL.md" ] || fail "missing $skill skill"
 else

@@ -47,11 +47,11 @@ func TestRunDrivesTheAgent(t *testing.T) {
 			"--allowedTools Read,Edit,Write,Bash,Glob,Grep,Skill --thinking-display summarized " +
 			"--append-system-prompt <system> --model m --effort e --x y",
 		"codex": `exec --json -C <clone> --sandbox workspace-write -o <log>.final.md -c developer_instructions=<system> ` +
-			`-c model="m" -c model_reasoning_effort="e" --x y <brief>`,
-		"opencode": "--standalone run --auto --format json -m m#e --x y <brief>",
+			`-c model="m" -c model_reasoning_effort="e" --x y -`,
+		"opencode": "--standalone run --auto --format json -m m#e --x y",
 		"pi": "--mode rpc --no-extensions --no-skills --no-prompt-templates --no-context-files " +
 			"--append-system-prompt <system> --model m --thinking e --x y",
-		"cursor": "-p --output-format stream-json --trust --force --workspace <clone> --model m --x y <brief>",
+		"cursor": "-p --output-format stream-json --trust --force --workspace <clone> --model m --x y",
 	}
 	for harness, want := range cases {
 		t.Run(harness, func(t *testing.T) {
@@ -84,8 +84,8 @@ func TestRunDrivesTheAgent(t *testing.T) {
 			if args = filepath.ToSlash(strings.ReplaceAll(args, clone, "<clone>")); args != want {
 				t.Fatalf("args:\n%s\nwant\n%s", args, want)
 			}
-			wantStdin := map[string]string{"claude": string(brief),
-				"pi": string(piLine(map[string]any{"type": "prompt", "message": string(brief)}))}[harness]
+			wantStdin := cmp.Or(map[string]string{
+				"pi": string(piLine(map[string]any{"type": "prompt", "message": string(brief)}))}[harness], string(brief))
 			if got.Stdin != wantStdin {
 				t.Fatalf("stdin: %q, want %q", got.Stdin, wantStdin)
 			}

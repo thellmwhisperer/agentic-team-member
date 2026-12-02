@@ -199,12 +199,9 @@ func fakeAgentTask(name string, args []string, mode *string) (string, string, st
 	switch name {
 	case "pi": // in RPC mode
 		brief, stdin = piPrompt()
-	case "claude":
-		stdin, _ = io.ReadAll(os.Stdin)
-		brief = string(stdin)
 	default:
 		stdin, _ = io.ReadAll(os.Stdin)
-		brief = args[len(args)-1]
+		brief = string(stdin)
 	}
 	skill, call, todo, text, kind := fakeAgentKind(brief, mode)
 	recordFakeAgentCall(args, stdin, call)
