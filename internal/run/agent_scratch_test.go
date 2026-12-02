@@ -12,7 +12,7 @@ import (
 // TestAgentScratchHoldsWhatTheWorkerSetsAside: the implementing agent's $TMPDIR is a scratch directory its
 // brief names, and a file it writes there leaves the agent step passed.
 func TestAgentScratchHoldsWhatTheWorkerSetsAside(t *testing.T) {
-	repo(t, "https://example.com/owner/repo.git", atmYAML)
+	repo(t, "https://example.com/owner/repo.git", atmYAML+restrictWorkerWrites)
 	call := filepath.Join(t.TempDir(), "call.json")
 	t.Setenv("FAKE_AGENT_CALL", call)
 	t.Setenv("FAKE_WORKER_TMPDIR", "1")

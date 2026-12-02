@@ -1,5 +1,5 @@
 // Package config is ATM's configuration in layers, each overriding the one before (#150 point 5): the
-// built-in defaults, ~/.config/atm/config.yaml, the repository's .atm.yaml, then the flags of one run.
+// built-in and installed defaults, ~/.config/atm/config.yaml, the repository's .atm.yaml, then the flags of one run.
 package config
 
 import (
@@ -29,9 +29,33 @@ type Agent struct {
 	Effort  string `yaml:"effort"`
 }
 
+// Policy holds the optional settings shared by the installed defaults and repository configuration.
+type Policy struct {
+	Sandbox struct {
+		RestrictWrites writeScope `yaml:"write_allowed"`
+	} `yaml:"sandbox"`
+}
+
+type writeScope bool
+
+func (w *writeScope) UnmarshalYAML(node *yaml.Node) error {
+	if node.Kind == yaml.ScalarNode && node.Value == "any" {
+		*w = false
+		return nil
+	}
+	var dirs []string
+	if node.Decode(&dirs) != nil || len(dirs) != 2 ||
+		!slices.Contains(dirs, "clone") || !slices.Contains(dirs, "scratch") {
+		return errors.New("sandbox.write_allowed: want any or [clone, scratch]")
+	}
+	*w = true
+	return nil
+}
+
 // Config is the repository configuration. Nothing in it is per language: the repository declares its commands.
 type Config struct {
 	Agent        `yaml:",inline"`
+	Policy       `yaml:",inline"`
 	Install      string   `yaml:"install"`
 	Test         string   `yaml:"test"`
 	E2E          string   `yaml:"e2e"`
@@ -148,6 +172,16 @@ func load(project, home string, flags Agent,
 		return Config{}, err
 	}
 	c := Config{Agent: Agent{Harness: m.Harness, Model: m.Model, Effort: m.Effort}, Ponytail: true}
+	exe, err := os.Executable()
+	if err == nil {
+		exe, err = filepath.EvalSymlinks(exe)
+	}
+	if err == nil {
+		_, err = decode(filepath.Join(filepath.Dir(exe), "..", "share", "atm", "defaults.yaml"), &c.Policy)
+	}
+	if err != nil {
+		return c, err
+	}
 	keys, err := decodeProject(&c, m)
 	if err != nil {
 		return c, err

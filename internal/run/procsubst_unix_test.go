@@ -15,7 +15,7 @@ import (
 // A real run whose agent runs process substitutions ends with its own outcome, and its background process stays up.
 func TestRealRunProcessSubstitutionDoesNotCrashBackground(t *testing.T) {
 	bin := builtATM(t)
-	top := atmRepo(t)
+	top := repo(t, "local", atmYAML+restrictWorkerWrites)
 	stopServing(t, top)
 	t.Setenv("FAKE_AGENT_STREAM", bashEvent("claude", "cat <(printf x)", "")+bashEvent("claude", "printf x > >(cat)", ""))
 	f := startFollow(t, bin, top, false, "run", "--follow", issueFile(t, issue))
@@ -53,7 +53,7 @@ func TestRealRunProcessSubstitutionDoesNotCrashBackground(t *testing.T) {
 // outcome, and the background process stays up.
 func TestRealRunsCheckShellCommandsAtOnce(t *testing.T) {
 	bin := builtATM(t)
-	top := atmRepo(t)
+	top := repo(t, "local", atmYAML+restrictWorkerWrites)
 	stopServing(t, top)
 	wait, release := holdFakeAgents(t, 2)
 	t.Setenv("FAKE_AGENT_WORK", fixWork)
@@ -87,7 +87,7 @@ func TestRealRunProcessSubstitutionKeepsCloneBoundary(t *testing.T) {
 			name = "write inside process substitution"
 		}
 		t.Run(name, func(t *testing.T) {
-			top := atmRepo(t)
+			top := repo(t, "local", atmYAML+restrictWorkerWrites)
 			stopServing(t, top)
 			command := "printf x > " + filepath.Join(top, "outside.txt")
 			if nested {

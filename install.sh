@@ -64,6 +64,11 @@ fi
 
 tar -xzf "$WORK/$ARCHIVE" -C "$WORK" atm
 mkdir -p "$PREFIX"
+DEFAULTS="$PREFIX/../share/atm/defaults.yaml"
+if [ ! -e "$DEFAULTS" ]; then
+  mkdir -p "${DEFAULTS%/*}"
+  (set -C; printf 'sandbox:\n  write_allowed: any\n' > "$DEFAULTS")
+fi
 cp "$WORK/atm" "$STAGED"
 chmod 755 "$STAGED"
 mv -f "$STAGED" "$TARGET"

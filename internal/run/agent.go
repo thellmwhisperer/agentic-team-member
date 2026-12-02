@@ -53,7 +53,8 @@ type agent struct {
 	systemPrompt     *runSystemPrompt
 	textFiles        map[string]string
 	texts            map[string]*runSystemPrompt
-	scratch          string // the call's scratch directory: the one path outside the clone its calls may write to
+	scratch          string // the call's scratch directory, also its TMPDIR
+	restrictWrites   bool
 	root, dir        string
 	follow           bool // atm run --follow: the launching process watches the run itself
 }
@@ -390,7 +391,7 @@ func (a agent) exec(
 		return nil, "", "", err
 	}
 	s := &stream{live: relative(clone, liveIn(clone)), clone: clone,
-		scratch: a.scratch, env: cmd.Environ(), asked: askedOpenCodeModel(a.Model, a.args)}
+		scratch: a.scratch, restrictWrites: a.restrictWrites, env: cmd.Environ(), asked: askedOpenCodeModel(a.Model, a.args)}
 	s.started = func(pid int) { go watchHang(ctx, hang, pid, &s.heard) }
 	if err := s.talk(cmd, f, a.Harness, stdin); err != nil {
 		return nil, "", "", err
@@ -495,6 +496,8 @@ func exclude(clone, pattern string) error {
 // stream is what the agent's lines said: its final message and its first write outside its clone.
 // Live gets what each line tells the screen.
 type stream struct {
+	restrictWrites bool
+
 	final   string
 	model   string   // first model named by this invocation's stream; never the requested model
 	asked   string   // the requested model, "" for the harness's default
@@ -679,7 +682,9 @@ func (s *stream) see(harness string, line []byte) {
 	if s.pending != "" && !e.followsFinal(harness) {
 		s.flush(e.Type == "result" && (harness == "claude" && ends || harness == "cursor"))
 	}
-	s.reach = cmp.Or(s.reach, outside(e.calls(harness), s.clone, s.scratch))
+	if s.restrictWrites {
+		s.reach = cmp.Or(s.reach, outside(e.calls(harness), s.clone, s.scratch))
+	}
 	s.show(e.activity(harness))
 	s.showContext(harness, line, e)
 }
@@ -1072,6 +1077,10 @@ func writesFile(tool string) bool {
 	}
 }
 
+func changesFile(tool string) bool {
+	return writesFile(tool) || tool == "file_change" || tool == "delete" || tool == "move"
+}
+
 // strs is every string in a tool call's input, by key, joined by spaces.
 func strs(input json.RawMessage, write bool) []string {
 	written := map[string]bool{"content": true, "old_string": true, "new_string": true, "oldString": true,
@@ -1113,7 +1122,7 @@ func outside(calls []use, clone string, scratch ...string) string {
 		switch {
 		case c.command != "":
 			dests = shellWrites(c.command)
-		case writesFile(c.tool) || c.tool == "file_change" || c.tool == "delete" || c.tool == "move":
+		case changesFile(c.tool):
 			dests = c.paths
 		}
 		for _, d := range dests {

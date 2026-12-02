@@ -24,7 +24,7 @@ func TestACPQuotedPathPermissionAndReach(t *testing.T) {
 						call["content"] = []any{map[string]any{"type": "content", "content": map[string]any{
 							"type": "text", "text": "$ " + command}}}
 					}
-					s := stream{clone: "/workspace/clone"}
+					s := stream{clone: "/workspace/clone", restrictWrites: true}
 					request := jsonLine(map[string]any{"id": 4, "method": "session/request_permission",
 						"params": map[string]any{"toolCall": call, "options": []any{
 							map[string]any{"optionId": "always", "kind": "allow_always"},

@@ -167,6 +167,7 @@ func configureAgent(root, ref, label string, a *agent) (config.Config, error) {
 		return config.Config{}, err
 	}
 	a.Agent, a.root, a.dir = c.Agent, root, runDir(root, label)
+	a.restrictWrites = bool(c.Sandbox.RestrictWrites)
 	return c, nil
 }
 

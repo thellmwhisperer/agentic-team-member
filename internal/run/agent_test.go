@@ -144,6 +144,8 @@ func logLines(t *testing.T, path string) []string {
 
 type reachCase struct{ name, harness, stream, why string }
 
+const restrictWorkerWrites = "sandbox: {write_allowed: [clone, scratch]}\n"
+
 func bashEvent(harness, command, description string) string {
 	q := func(s string) string { // unescaped, so <clone> reaches the fake agent as it is
 		var b bytes.Buffer
@@ -343,7 +345,7 @@ func runReachCases(t *testing.T, cases []reachCase) {
 	t.Helper()
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			root := repo(t, "https://example.com/owner/repo.git", atmYAML)
+			root := repo(t, "https://example.com/owner/repo.git", atmYAML+restrictWorkerWrites)
 			r := strings.NewReplacer("{root}", gitT(t, root, "rev-parse", "--show-toplevel"),
 				"{home}", filepath.ToSlash(os.Getenv("HOME")))
 			t.Setenv("FAKE_AGENT_STREAM", r.Replace(c.stream))
@@ -368,7 +370,7 @@ func runReachCases(t *testing.T, cases []reachCase) {
 }
 
 func TestRunReportsReachBeforeAgentFailure(t *testing.T) {
-	repo(t, "https://example.com/owner/repo.git", atmYAML)
+	repo(t, "https://example.com/owner/repo.git", atmYAML+restrictWorkerWrites)
 	q := func(s string) string { b, _ := json.Marshal(s); return string(b) }
 	t.Setenv("FAKE_AGENT", "fail")
 	const prefix = `{"type":"assistant","message":{"role":"assistant","content":[` +
@@ -422,7 +424,7 @@ func TestRunDiesWhenTheAgentFails(t *testing.T) {
 
 // Recorded from Quote's runs of 13 Oct 2026: a relative path is the agent's cwd's, which a cd moved inside the clone.
 func TestReachAcceptsRelativePathsAfterACdInsideTheClone(t *testing.T) {
-	repo(t, "https://example.com/owner/repo.git", atmYAML)
+	repo(t, "https://example.com/owner/repo.git", atmYAML+restrictWorkerWrites)
 	command := "cd packages/journey && cat ../../README.md"
 	t.Setenv("FAKE_AGENT_STREAM", bashEvent("claude", command, ""))
 	t.Setenv("FAKE_AGENT_WORK", "mkdir -p packages/journey && echo clone-local > README.md && ("+
