@@ -43,7 +43,7 @@ A resumed clone still starts at its saved base commit.
 ## The steps
 
 A failed step stops the run before later steps. An Agent exit with an error,
-a write outside its clone and scratch directory, or a Checks, slop detector or
+a write disallowed by [`sandbox.write_allowed`](configuration.md#atmyaml), or a Checks, slop detector or
 Delivery failure waits for the launcher's answer; see [Checks](#checks).
 
 | Step | Does | Failure condition |
@@ -51,7 +51,7 @@ Delivery failure waits for the launcher's answer; see [Checks](#checks).
 | Issue | Reads the issue file or GitHub issue | The issue cannot be read or has no title or body |
 | Clone | Clones the repository at the commit checked by preflight, or the saved base commit on resume into `.atm/clones/`, runs `install` | The ref, the clone or `install` fails |
 | Contract | Writes `brief.md`, the agent's contract | The brief cannot be written |
-| Agent | Runs the coding agent in the clone on the brief | It fails to complete successfully, times out or writes outside its clone and scratch directory. A missing or invalid report does not fail it: see [Rejected reports](#rejected-reports) |
+| Agent | Runs the coding agent in the clone on the brief | It fails to complete successfully, times out or writes to a destination disallowed by `sandbox.write_allowed`. A missing or invalid report does not fail it: see [Rejected reports](#rejected-reports) |
 | Checks | Prepares the clone, rejects work with no changes, validates the reported test file, then runs install, test, optional e2e, typecheck and lint; see [Checks](#checks) | Cleanup fails, there are no changes from the base commit, a changed Go test file loses tests, the reported test file is invalid, a command fails, or HEAD moves |
 | Slop detector | Lets a model cut the diff; keeps the cut only if every check still passes | Its agent fails, fails [report validation](#rejected-reports), or anything commits |
 | Delivery | Commits the work on a branch and runs the `delivery` command | The branch or the command fails. Skipped when `delivery` is empty or `atm run --skip delivery` is used |
@@ -107,15 +107,15 @@ written. Its report is the last JSON
 object of its final message and must include `test_file`, which may be empty.
 When named, ATM checks that the file is inside the clone and records its
 contents to protect it during a slop detector cut. The configured suite runs
-the tests. ATM checks each logged tool call for every
-harness. A call fails the step only when it writes outside the clone and its
+the tests. With `sandbox.write_allowed: [clone, scratch]`, ATM checks each
+logged tool call in every harness. The check fails the step when a call writes outside the clone and its
 scratch directory with an absolute path, such as `/tmp`, the repository around
 the clone or `$HOME`: a write or edit tool's destination, or a shell command's output
 redirection or the paths `tee`, `cp`, `mv`, `sed -i` and the like write. A
 worker call gets an empty scratch directory under the run's directory, outside
 the clone, named in its brief and set as its `TMPDIR`. Logs, outputs and files
 the worker sets aside go there, including on an agent turn after an e2e failure
-in a resumed run. The system temp directory remains outside the allowance.
+in a resumed run. The restricted setting excludes the system temp directory.
 Reading outside the clone, writing inside it by any means, and URLs pass. The error
 names the first offending call. Missing or invalid reports follow
 [Rejected reports](#rejected-reports).
@@ -217,7 +217,7 @@ at its next agent or check.
 
 ## Checks
 
-When the Agent writes outside its clone and scratch directory, its process
+When the Agent writes to a destination disallowed by `sandbox.write_allowed`, its process
 exits with an error, or Checks, the slop detector or Delivery fails, the
 background run asks its launcher:
 

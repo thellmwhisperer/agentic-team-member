@@ -8,7 +8,7 @@ import (
 )
 
 func TestCursorErrorResultKeepsReachPrecedence(t *testing.T) {
-	repo(t, "https://example.com/owner/repo.git", atmYAML)
+	repo(t, "https://example.com/owner/repo.git", atmYAML+restrictWorkerWrites)
 	t.Setenv("FAKE_AGENT", "fail")
 	t.Setenv("FAKE_AGENT_STREAM", cursorCall("shell", "started", "c1", obj{"command": "touch /tmp/atm-reach.txt"}, nil)+
 		`{"type":"result","is_error":true,"result":"rate limited"}`+"\n")

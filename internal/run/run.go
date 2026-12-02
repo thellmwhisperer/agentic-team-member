@@ -111,6 +111,12 @@ func prepareSkippedRun(a *agent, c config.Config, skips []string, out io.Writer)
 	c = skipping(c, skips)
 	r := a.verdict(out)
 	r.Agent.TextOverrides = a.textMetadata()
+	policy := "sandbox.write_allowed: any"
+	if c.Sandbox.RestrictWrites {
+		policy = "sandbox.write_allowed: [clone, scratch]"
+	}
+	policy += ", from " + cmp.Or(c.Sandbox.From, "the built-in default")
+	r.node("agent").Reason = &policy
 	recordSkipped(r, skips)
 	return c, r
 }
@@ -167,6 +173,7 @@ func configureAgent(root, ref, label string, a *agent) (config.Config, error) {
 		return config.Config{}, err
 	}
 	a.Agent, a.root, a.dir = c.Agent, root, runDir(root, label)
+	a.restrictWrites = bool(c.Sandbox.RestrictWrites)
 	return c, nil
 }
 

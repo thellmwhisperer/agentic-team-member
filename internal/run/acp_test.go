@@ -57,7 +57,7 @@ func TestACPPermissionAnswers(t *testing.T) {
 			params := `{"sessionId":"s1","toolCall":` + c.toolCall + `,"options":[` +
 				`{"optionId":"aa","kind":"allow_always"},{"optionId":"ra","kind":"reject_always"},` +
 				`{"optionId":"ao","kind":"allow_once"},{"optionId":"ro","kind":"reject_once"}]}`
-			s := stream{clone: c.clone}
+			s := stream{clone: c.clone, restrictWrites: true}
 			got, _ := json.Marshal(s.permit(json.RawMessage(params)))
 			if want := `{"outcome":{"optionId":"` + c.want + `","outcome":"selected"}}`; string(got) != want {
 				t.Fatalf("got %s, want %s", got, want)
@@ -70,7 +70,7 @@ func TestACPPermissionAnswers(t *testing.T) {
 // single allowance the post-step reach check makes for that review stream.
 func TestACPScratchPermission(t *testing.T) {
 	const scratch = "/runs/12-24/scope-review-unit2-scratch"
-	s := stream{clone: "/workspace/clone", scratch: scratch}
+	s := stream{clone: "/workspace/clone", scratch: scratch, restrictWrites: true}
 	for _, c := range []struct{ name, toolCall, want string }{
 		{"file under the scratch", `{"rawInput":{"path":"` + scratch + `/golden.md"}}`, "ao"},
 		{"the scratch itself", `{"rawInput":{"path":"` + scratch + `"}}`, "ao"},

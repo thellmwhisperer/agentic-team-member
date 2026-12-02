@@ -139,11 +139,8 @@ func fakeHermesWork(prompt string) (string, bool) {
 	return report, review
 }
 
-// hermesRun runs the issue with harness hermes, the fake above first on PATH, env set, flags before the issue,
-// and returns what a screen watching it saw, the repository, where the fake's call went, and the run's error.
-func hermesRun(t *testing.T, env map[string]string, flags ...string) (*watched, string, string, error) {
+func fakeHermesOnPath(t *testing.T) string {
 	t.Helper()
-	root := repo(t, "https://example.com/owner/repo.git", atmYAML)
 	bin := t.TempDir()
 	exe, err := os.Executable()
 	if err == nil {
@@ -153,13 +150,22 @@ func hermesRun(t *testing.T, env map[string]string, flags ...string) (*watched, 
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	return bin
+}
+
+// hermesRun runs the issue with harness hermes, the fake above first on PATH, env set, flags before the issue,
+// and returns what a screen watching it saw, the repository, where the fake's call went, and the run's error.
+func hermesRun(t *testing.T, env map[string]string, flags ...string) (*watched, string, string, error) {
+	t.Helper()
+	root := repo(t, "https://example.com/owner/repo.git", atmYAML+restrictWorkerWrites)
+	fakeHermesOnPath(t)
 	call := filepath.Join(t.TempDir(), "call.json")
 	t.Setenv("FAKE_ACP_CALL", call)
 	for k, v := range env {
 		t.Setenv(k, v)
 	}
 	var w watched
-	err = Run("t", append(flags, "--harness", "hermes", issueFile(t, issue)), &w, io.Discard)
+	err := Run("t", append(flags, "--harness", "hermes", issueFile(t, issue)), &w, io.Discard)
 	return &w, root, call, err
 }
 

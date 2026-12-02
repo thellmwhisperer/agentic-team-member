@@ -37,7 +37,9 @@ func (s *stream) acp(line []byte) (evs []map[string]any) {
 	if of := u.SessionUpdate + " " + u.MessageID; !chunk || of != s.chunkOf {
 		evs, s.chunkOf = s.chunkEnd(), of
 	}
-	s.reach = cmp.Or(s.reach, outside(u.calls(), s.clone, s.scratch))
+	if s.restrictWrites {
+		s.reach = cmp.Or(s.reach, outside(u.calls(), s.clone, s.scratch))
+	}
 	r := map[string]string{"completed": "passed", "failed": "failed"}[u.Status]
 	switch u.SessionUpdate {
 	case "agent_message_chunk":
@@ -192,15 +194,15 @@ func jsonLine(m map[string]any) []byte {
 	return append(b, '\n')
 }
 
-// permit answers a permission request (rule 7): its first allow_once option when the tool call is inside the
-// clone or this call's scratch, else its first reject_once, never an always one.
+// permit answers a permission request with the first allow_once or reject_once the write policy allows.
 func (s *stream) permit(params json.RawMessage) map[string]any {
 	var p struct {
 		ToolCall acpUpdate
 		Options  []struct{ OptionID, Kind string }
 	}
 	_ = json.Unmarshal(params, &p)
-	kind := map[bool]string{true: "allow_once", false: "reject_once"}[p.ToolCall.inside(s.clone, s.scratch)]
+	inside := p.ToolCall.inside(s.clone, s.scratch, s.restrictWrites)
+	kind := map[bool]string{true: "allow_once", false: "reject_once"}[inside]
 	for _, o := range p.Options {
 		if o.Kind == kind {
 			return map[string]any{"outcome": map[string]any{"outcome": "selected", "optionId": o.OptionID}}
@@ -209,9 +211,11 @@ func (s *stream) permit(params json.RawMessage) map[string]any {
 	return map[string]any{"outcome": map[string]any{"outcome": "cancelled"}}
 }
 
-// inside says whether every path u names, each whole, a relative one the clone's, is inside clone or under
-// scratch, and none of its commands writes outside either, as the check after each step reads them.
-func (u acpUpdate) inside(clone, scratch string) bool {
+// inside applies the clone and scratch boundary to paths and command destinations unless writes are unrestricted.
+func (u acpUpdate) inside(clone, scratch string, restrictWrites bool) bool {
+	if !restrictWrites && changesFile(u.Kind) {
+		return true
+	}
 	for _, p := range u.paths() {
 		if !filepath.IsAbs(p) {
 			p = filepath.Join(clone, p)
@@ -229,7 +233,7 @@ func (u acpUpdate) inside(clone, scratch string) bool {
 	for _, c := range u.commands() {
 		cs = append(cs, use{tool: u.Kind, command: c})
 	}
-	return outside(cs, clone, scratch) == ""
+	return !restrictWrites || outside(cs, clone, scratch) == ""
 }
 
 // paths is u's locations and every value of a rawInput key naming a path, as path, file_path or cwd.

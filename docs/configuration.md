@@ -1,12 +1,12 @@
 # Configuration
 
-This page covers the two YAML files, the flags and issue for `atm run`, and
+This page covers the YAML configuration files, the flags and issue for `atm run`, and
 the JSON plan for `atm axi plan`. What a run does with its configuration is
 in [How a run flows](how-a-run-flows.md).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/config-layers-dark.svg">
-  <img alt="Configuration layers, each overriding shared keys from the one before: built-in defaults (harness claude), then ~/.config/atm/config.yaml (see machine settings below), then .atm.yaml at the repository root (every command and pattern, and optionally harness, model, effort), then the flags of one atm run (--harness, --model, --effort)." src="assets/config-layers-light.svg" width="900">
+  <img alt="Agent selection layers, each overriding shared keys from the one before: built-in defaults (harness claude), ~/.config/atm/config.yaml, .atm.yaml at the repository root, and the flags of one atm run (--harness, --model, --effort)." src="assets/config-layers-light.svg" width="900">
 </picture>
 
 ## Skill
@@ -30,14 +30,18 @@ This advisory line does not change the exit status of the prerequisite checks.
 Each layer overrides shared keys from the one before. A key not supported
 in its file fails the run, except in `~/.config/atm/config.yaml`: there an
 unknown key is ignored and named once on stderr (`config: ignored key <key>`);
-a `.atm.yaml` key there still fails.
+a required `.atm.yaml` key there still fails.
 
 | Layer | Where | Sets |
 |-------|-------|------|
 | Built-in defaults | the binary | `harness: claude`, `screen: close` |
+| Installed defaults | `../share/atm/defaults.yaml` relative to the binary's directory | `sandbox.write_allowed: any` |
 | Your machine | `~/.config/atm/config.yaml` | `harness`, `model`, `effort`, `screen`, `repository_overrides` |
 | The repository | `.atm.yaml` at its root, as the base ref has it committed; otherwise the machine's matching `repository_overrides` entry | keys in [`.atm.yaml`](#atmyaml) below |
 | One run | `atm run` flags | [`--follow`](how-a-run-flows.md#following-one-run), `--base-ref`, `--harness`, `--model`, `--effort`, `--system-prompt`, [text overrides](#text-overrides), `--harness-arg`, `--env`, `--skip`, `--resume` |
+
+`install.sh` creates the defaults file and preserves it on reinstall.
+With the file missing, writes are allowed anywhere.
 
 `atm run --system-prompt <file> <issue>` appends the file's full text after
 the embedded `SYSTEM.md` in the worker's system instructions. The file is
@@ -161,16 +165,16 @@ Any other request from the agent gets `-32601 method not found`.
 `--ignore-rules` prevents Hermes from automatically loading workspace rules
 and skills outside the brief.
 
-Permission requests get the first `allow_once` option when every location
-and raw-input path value is inside the clone and no command writes outside.
-Path values are taken whole; relative values resolve against the clone.
-Commands use the [post-step reach checker](how-a-run-flows.md#agent).
-Permission requests from the worker also allow its scratch directory, the
-same single outside-the-clone allowance the post-step checker makes.
-Otherwise ATM selects the first `reject_once`, never an `*_always` option.
+With `sandbox.write_allowed: [clone, scratch]`, permission requests get the
+first `allow_once` option when every location and raw-input path is inside
+the clone or the worker's scratch directory and commands write only there.
+Path values are taken whole. Relative values resolve against the clone.
+With `any`, file edits may name any location and command output destinations
+are unrestricted. Other requested paths still have to be in the clone or scratch.
+When the policy rejects a request, ATM selects the first `reject_once` option.
 If the required option is absent, ATM returns `cancelled`. Each answer is a
-line in the agent's log. Tool calls remain subject to the post-step check,
-including calls made without asking permission.
+line in the agent's log. When enabled, the [post-step write check](how-a-run-flows.md#agent)
+also applies to calls made without asking permission.
 
 The implementing agent receives no ponytail skill. When enabled, the slop detector receives
 `ponytail-review` in the brief's text.
@@ -183,7 +187,7 @@ error.
 ## `.atm.yaml`
 
 The repository declares every command a run needs. ATM detects nothing and
-defaults nothing per language. Every key in the table below except `e2e`, `compile` and `ponytail` is required: an
+defaults nothing per language. Every key in the table below except `e2e`, `compile`, `ponytail` and `sandbox` is required: an
 empty value is a deliberate "none", a missing key fails with
 `config incomplete`. `harness`, `model` and `effort` may go here too, over
 your machine's file.
@@ -195,6 +199,7 @@ your machine's file.
 | `e2e` | Optional command after `test` and before `typecheck`; absent or empty means no row. In this repository it is `scripts/cover-diff.sh`. A changed line inside a coverage block that no end-to-end run of the real `atm` binary executed fails; the check names those lines. Delete them, or write the end-to-end test that reaches them from a real `atm` command. Lines that no coverage block spans, `_test.go` files, files under `testdata/` and deletions do not fail it. It reads the diff and the coverage blocks, not the text of a line |
 | `compile` | Optional. A command [preflight](how-a-run-flows.md#before-the-run) runs on the base commit before any clone or agent, for example `go vet ./...` to compile the tests; non-zero stops the launch. Absent or empty means no check |
 | `ponytail` | Optional boolean, defaults to `true`. Set `ponytail: false` to go from Checks straight to delivery, with no ponytail agent, slop detector pass or screen row. The ponytail node in `report.json` records `result: "skipped"` and `reason: "skipped by configuration: ponytail: false"`. The implementing agent receives no ponytail skill in any run; the enabled ponytail step receives `ponytail-review`. |
+| `sandbox` | Optional. `write_allowed: any` allows the worker to write anywhere, as set by the installed defaults file. Set `sandbox: {write_allowed: [clone, scratch]}` to fail the agent step on writes outside its clone and scratch directory. The run records the value it applies and the file it came from as the `reason` of the `agent` node in `report.json`. |
 | `typecheck` | Typechecks |
 | `lint` | Lints |
 | `test_file` | Legacy configuration key, required but not executed. An empty value is allowed; a non-empty value must contain `{file}` or `{dir}`. Tests run through the configured `test` suite. |
