@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.23.1](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.23.0...v1.23.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **tui:** keep a wrapped code line's last letter off its own row ([#765](https://github.com/thellmwhisperer/agentic-team-member/issues/765)) ([1b2f2bc](https://github.com/thellmwhisperer/agentic-team-member/commit/1b2f2bc6034b331618dc441eedc25df37957b977))
+
 ## [1.23.0](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.22.0...v1.23.0) (2026-12-02)
 
 
