@@ -130,6 +130,7 @@ func installedTexts(t *testing.T, target, tag string) string {
 func TestUpdateReplacesTheBinaryWithTheLatestRelease(t *testing.T) {
 	target := installed(t, "v0.1.0")
 	share := installedTexts(t, target, "v0.1.0")
+	writeDefaults(t, share, editedDefaults)
 	fakeRelease(t, "v0.2.0", fakeAtm("v0.2.0"), false)
 	var out bytes.Buffer
 	if err := update(&out, "v0.1.0", target); err != nil {
@@ -139,17 +140,35 @@ func TestUpdateReplacesTheBinaryWithTheLatestRelease(t *testing.T) {
 	if entries, _ := os.ReadDir(filepath.Dir(target)); len(entries) != 1 {
 		t.Fatalf("update left %v next to atm", entries)
 	}
-	assertReleaseTexts(t, share)
+	assertReleaseTexts(t, share, editedDefaults)
 }
 
-// assertReleaseTexts checks share/atm holds only the v0.2.0 release's texts, and nothing beside it.
-func assertReleaseTexts(t *testing.T, share string) {
+// editedDefaults is a defaults.yaml the machine's owner changed from the one install.sh writes.
+const editedDefaults = "sandbox:\n  write_allowed: [clone, scratch]\n"
+
+// writeDefaults puts a defaults.yaml holding content in share/atm, as install.sh and its owner leave it.
+func writeDefaults(t *testing.T, share, content string) {
+	t.Helper()
+	if err := os.MkdirAll(share, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(share, "defaults.yaml"), []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// assertReleaseTexts checks share/atm holds only the v0.2.0 release's texts and the defaults.yaml holding
+// defaults, and nothing beside it.
+func assertReleaseTexts(t *testing.T, share, defaults string) {
 	t.Helper()
 	if got := read(t, filepath.Join(share, "SYSTEM.md")); got != "SYSTEM.md of v0.2.0\n" {
 		t.Fatalf("installed SYSTEM.md: %q", got)
 	}
-	if entries, _ := os.ReadDir(share); len(entries) != 1 {
-		t.Fatalf("share/atm holds %v, want the release's texts only", entries)
+	if got := read(t, filepath.Join(share, "defaults.yaml")); got != defaults {
+		t.Fatalf("installed defaults.yaml: %q, want %q", got, defaults)
+	}
+	if entries, _ := os.ReadDir(share); len(entries) != 2 {
+		t.Fatalf("share/atm holds %v, want the release's texts and defaults.yaml only", entries)
 	}
 	if entries, _ := os.ReadDir(filepath.Dir(share)); len(entries) != 1 {
 		t.Fatalf("left %v beside share/atm", entries)
@@ -326,7 +345,10 @@ func TestInstallShInstallsTheLatestRelease(t *testing.T) {
 		t.Fatal(err)
 	}
 	installV2(t, prefix)
-	assertReleaseTexts(t, share)
+	assertReleaseTexts(t, share, "sandbox:\n  write_allowed: any\n")
+	writeDefaults(t, share, editedDefaults) // the owner's defaults.yaml outlives a reinstall
+	installV2(t, prefix)
+	assertReleaseTexts(t, share, editedDefaults)
 }
 
 // A prefix that is a symlink gets its texts where the atm in it looks for them: beside the directory it points to.
@@ -352,13 +374,15 @@ func TestInstallShPutsTheTextsBesideASymlinkedPrefix(t *testing.T) {
 	}
 }
 
-// A release from before the texts left the binary has no share/atm: it installs, and leaves share/atm alone.
+// A release from before the texts left the binary has no share/atm: it installs, and share/atm gets only
+// defaults.yaml.
 func TestInstallShInstallsAReleaseWithoutTexts(t *testing.T) {
 	fakeReleaseWith(t, "v0.2.0", fakeAtm("v0.2.0"), false, false)
 	prefix := filepath.Join(t.TempDir(), "bin")
 	installV2(t, prefix)
-	if _, err := os.Stat(filepath.Join(filepath.Dir(prefix), "share")); !os.IsNotExist(err) {
-		t.Fatalf("install.sh made share for a release without texts: %v", err)
+	share := filepath.Join(filepath.Dir(prefix), "share", "atm")
+	if entries, _ := os.ReadDir(share); len(entries) != 1 || entries[0].Name() != "defaults.yaml" {
+		t.Fatalf("install.sh of a release without texts left share/atm holding %v, want defaults.yaml only", entries)
 	}
 }
 

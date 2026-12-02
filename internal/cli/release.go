@@ -142,6 +142,12 @@ func swap(target string, bin []byte, texts map[string][]byte, tag string) error 
 	}
 	undoTexts := func() error { return nil }
 	if texts != nil {
+		// defaults.yaml is the machine's, written once by install.sh and maybe edited since: it outlives the texts.
+		if b, err := os.ReadFile(filepath.Join(dir, "defaults.yaml")); err == nil {
+			texts["defaults.yaml"] = b
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
 		staged, err := stage(dir, texts)
 		defer func() { _ = os.RemoveAll(staged) }()
 		if err == nil {

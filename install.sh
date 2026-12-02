@@ -68,15 +68,16 @@ fi
 
 tar -xzf "$WORK/$ARCHIVE" -C "$WORK"
 mkdir -p "$PREFIX"
+SHARE="$(dirname "$(CDPATH= cd -- "$PREFIX" && pwd -P)")/share/atm"
 if [ -d "$WORK/share/atm" ]; then
-  SHARE="$(dirname "$(CDPATH= cd -- "$PREFIX" && pwd -P)")/share/atm"
   STAGED_SHARE="$SHARE.atm-install.$$"
   mkdir -p "$(dirname "$SHARE")"
   cp -R "$WORK/share/atm" "$STAGED_SHARE"
+  [ ! -e "$SHARE/defaults.yaml" ] || cp -p "$SHARE/defaults.yaml" "$STAGED_SHARE/"
   rm -rf "$SHARE"
   mv "$STAGED_SHARE" "$SHARE"
 fi
-DEFAULTS="$PREFIX/../share/atm/defaults.yaml"
+DEFAULTS="$SHARE/defaults.yaml"
 if [ ! -e "$DEFAULTS" ]; then
   mkdir -p "${DEFAULTS%/*}"
   (set -C; printf 'sandbox:\n  write_allowed: any\n' > "$DEFAULTS")
