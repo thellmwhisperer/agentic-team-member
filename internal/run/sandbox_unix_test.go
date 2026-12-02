@@ -18,12 +18,16 @@ const allowWorkerWrites = "sandbox:\n  write_allowed: any\n"
 
 func TestWorkerWritesOutsideTheCloneAsConfigured(t *testing.T) {
 	bin, defaults := installSandboxTestATM(t)
+	installed, err := filepath.EvalSymlinks(defaults)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, tc := range []struct {
-		name, config string
-		restricted   bool
+		name, config, policy, from string
+		restricted                 bool
 	}{
-		{"installed default", "", false},
-		{"repository restriction", restrictWorkerWrites, true},
+		{"installed default", "", "sandbox.write_allowed: any", installed, false},
+		{"repository restriction", restrictWorkerWrites, "sandbox.write_allowed: [clone, scratch]", ":.atm.yaml", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			top := repo(t, "local", atmYAML+"ponytail: false\n"+tc.config)
@@ -31,7 +35,11 @@ func TestWorkerWritesOutsideTheCloneAsConfigured(t *testing.T) {
 			command := fmt.Sprintf("printf outside > %q", file)
 			t.Setenv("FAKE_AGENT_WORK", command+" && "+fixWork)
 			t.Setenv("FAKE_AGENT_STREAM", bashEvent("claude", command, ""))
-			assertSandboxRun(t, bin, top, tc.restricted)
+			rep := assertSandboxRun(t, bin, top, tc.restricted)
+			if got := rep.node("agent").Reason; got == nil || !strings.HasPrefix(*got, tc.policy+", from ") ||
+				!strings.HasSuffix(*got, tc.from) {
+				t.Fatalf("agent step's recorded write policy = %v, want %s from %s", got, tc.policy, tc.from)
+			}
 			if b, err := os.ReadFile(file); err != nil || string(b) != "outside" {
 				t.Fatalf("worker's file outside its clone and scratch = %q, %v", b, err)
 			}
@@ -92,7 +100,7 @@ func sandboxHermes(t *testing.T, tool string) string {
 	return call
 }
 
-func assertSandboxRun(t *testing.T, bin, top string, restricted bool) {
+func assertSandboxRun(t *testing.T, bin, top string, restricted bool) *verdict {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Join(top, ".atm"), 0o755); err != nil {
 		t.Fatal(err)
@@ -109,7 +117,7 @@ func assertSandboxRun(t *testing.T, bin, top string, restricted bool) {
 		}
 		answerFailedCheck(t, bin, top, label, "stop", 1)
 		t.Log(finding)
-		return
+		return rep
 	}
 	followedRun(t, bin, top, 0, path)
 	rep := e2eReport(t, top, lastRun(t, top, "passed"))
@@ -117,6 +125,7 @@ func assertSandboxRun(t *testing.T, bin, top string, restricted bool) {
 		t.Fatalf("agent step = %q, want passed", got)
 	}
 	t.Log("agent step passed")
+	return rep
 }
 
 // installSandboxTestATM installs the real atm through install.sh using local release fixtures.

@@ -79,7 +79,7 @@ func question(t *testing.T, bin, top, want string, code int, args ...string) (st
 	t.Helper()
 	f := startFollow(t, bin, top, false, args...)
 	var clone, label string
-	timer := time.NewTimer(runTestTimeout)
+	timer := time.NewTimer(30 * time.Second)
 	defer timer.Stop()
 	for label == "" {
 		select {

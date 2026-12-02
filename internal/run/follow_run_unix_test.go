@@ -225,7 +225,7 @@ func TestRunFollowReportsUnwritableOutput(t *testing.T) {
 
 func (f *followed) exit(code int) {
 	f.t.Helper()
-	timer := time.NewTimer(runTestTimeout)
+	timer := time.NewTimer(30 * time.Second)
 	defer timer.Stop()
 	for {
 		select {

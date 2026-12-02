@@ -33,6 +33,7 @@ type Agent struct {
 type Policy struct {
 	Sandbox struct {
 		RestrictWrites writeScope `yaml:"write_allowed"`
+		From           string     `yaml:"-"`
 	} `yaml:"sandbox"`
 }
 
@@ -176,16 +177,20 @@ func load(project, home string, flags Agent,
 	if err == nil {
 		exe, err = filepath.EvalSymlinks(exe)
 	}
-	if err == nil {
-		_, err = decode(filepath.Join(filepath.Dir(exe), "..", "share", "atm", "defaults.yaml"), &c.Policy)
-	}
 	if err != nil {
 		return c, err
 	}
-	keys, err := decodeProject(&c, m)
+	defaults := filepath.Join(filepath.Dir(exe), "..", "share", "atm", "defaults.yaml")
+	keys, err := decode(defaults, &c.Policy)
 	if err != nil {
 		return c, err
 	}
+	c.Sandbox.From = writeSource(keys, defaults, "")
+	keys, err = decodeProject(&c, m)
+	if err != nil {
+		return c, err
+	}
+	c.Sandbox.From = writeSource(keys, project, c.Sandbox.From)
 	var missing []string
 	for _, k := range required {
 		if _, ok := keys[k]; !ok {
@@ -204,6 +209,14 @@ func load(project, home string, flags Agent,
 	c.Harness, c.Model, c.Effort = cmp.Or(flags.Harness, c.Harness), cmp.Or(flags.Model, c.Model),
 		cmp.Or(flags.Effort, c.Effort)
 	return c, harnessError(c.Agent)
+}
+
+// writeSource is file when its keys set sandbox.write_allowed, else from.
+func writeSource(keys map[string]any, file, from string) string {
+	if sandbox, ok := keys["sandbox"].(map[string]any); ok && sandbox["write_allowed"] != nil {
+		return file
+	}
+	return from
 }
 
 // deliveryError rejects a second gate screen; comments and arguments naming it are ordinary shell text.
