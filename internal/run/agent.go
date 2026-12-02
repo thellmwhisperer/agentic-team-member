@@ -521,6 +521,7 @@ type stream struct {
 	steers            []steerWait
 	steerN            int
 	retrying, settled bool
+	answering         bool // a steer was shown and the agent's next words are not yet marked as its answer
 }
 
 // read runs cmd and writes each line of its stdout and stderr to log, as it is when JSON, else as a JSON
@@ -750,7 +751,7 @@ func (s *stream) show(evs []map[string]any) {
 				s.flush(false)
 			}
 			if _, at := lastObject(says); at < 0 {
-				s.live(ev)
+				s.liveAnswer(ev)
 			} else {
 				s.pending = says
 			}
@@ -758,7 +759,7 @@ func (s *stream) show(evs []map[string]any) {
 			if s.pending != "" {
 				s.flush(false)
 			}
-			s.live(ev)
+			s.liveAnswer(ev)
 		}
 	}
 }
@@ -797,8 +798,18 @@ func (s *stream) flush(report bool) {
 	}
 	s.pending = ""
 	if text != "" {
-		s.live(map[string]any{"says": text})
+		s.liveAnswer(map[string]any{"says": text})
 	}
+}
+
+// liveAnswer is live, marking as "answers" the first thing the agent says or thinks after a steer was shown.
+func (s *stream) liveAnswer(ev map[string]any) {
+	_, says := ev["says"]
+	_, thinks := ev["thinking"]
+	if s.answering && (says || thinks) {
+		ev["answers"], s.answering = true, false
+	}
+	s.live(ev)
 }
 
 // final is the final message e ends, if it ends one; codex's is in its -o file instead.

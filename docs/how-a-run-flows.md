@@ -187,6 +187,11 @@ ends first. Every other harness fails it with
 `<harness> cannot take a message mid-run`, and a run with no agent working with
 `run <run> has no agent working now; the message was not sent`.
 
+When pi delivers the message, the run writes a `steer` event with its text, and
+marks the first thing pi says or thinks after it with `answers`. The Agent box
+of the run screen shows the first as a row `✉ steer: …` and the second as
+`↩ answer …`; each folds to one line, `▸`, and a click unfolds its whole text.
+
 pi runs in RPC mode for this: at each `agent_end`, `auto_retry_end` and
 `auto_compaction_end` without `willRetry` ATM asks pi's state, and closes its
 stdin, which ends pi, once pi is neither streaming, compacting nor retrying. A `prompt` pi refuses fails the step with
