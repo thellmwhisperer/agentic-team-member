@@ -139,14 +139,20 @@ func TestUpdateReplacesTheBinaryWithTheLatestRelease(t *testing.T) {
 	if entries, _ := os.ReadDir(filepath.Dir(target)); len(entries) != 1 {
 		t.Fatalf("update left %v next to atm", entries)
 	}
+	assertReleaseTexts(t, share)
+}
+
+// assertReleaseTexts checks share/atm holds only the v0.2.0 release's texts, and nothing beside it.
+func assertReleaseTexts(t *testing.T, share string) {
+	t.Helper()
 	if got := read(t, filepath.Join(share, "SYSTEM.md")); got != "SYSTEM.md of v0.2.0\n" {
-		t.Fatalf("updated SYSTEM.md: %q", got)
+		t.Fatalf("installed SYSTEM.md: %q", got)
 	}
 	if entries, _ := os.ReadDir(share); len(entries) != 1 {
 		t.Fatalf("share/atm holds %v, want the release's texts only", entries)
 	}
 	if entries, _ := os.ReadDir(filepath.Dir(share)); len(entries) != 1 {
-		t.Fatalf("update left %v beside share/atm", entries)
+		t.Fatalf("left %v beside share/atm", entries)
 	}
 }
 
@@ -299,6 +305,15 @@ func installSh(t *testing.T, prefix string) (string, error) {
 	return string(out), err
 }
 
+// installV2 runs install.sh into prefix and checks the atm it installed is v0.2.0.
+func installV2(t *testing.T, prefix string) {
+	t.Helper()
+	if out, err := installSh(t, prefix); err != nil {
+		t.Fatalf("install.sh: %v\n%s", err, out)
+	}
+	assertVersion(t, filepath.Join(prefix, "atm"), "v0.2.0")
+}
+
 func TestInstallShInstallsTheLatestRelease(t *testing.T) {
 	fakeRelease(t, "v0.2.0", fakeAtm("v0.2.0"), false)
 	prefix := filepath.Join(t.TempDir(), "bin")
@@ -310,19 +325,8 @@ func TestInstallShInstallsTheLatestRelease(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(share, "brief.md.tmpl"), previous, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if out, err := installSh(t, prefix); err != nil {
-		t.Fatalf("install.sh: %v\n%s", err, out)
-	}
-	assertVersion(t, filepath.Join(prefix, "atm"), "v0.2.0")
-	if got := read(t, filepath.Join(share, "SYSTEM.md")); got != "SYSTEM.md of v0.2.0\n" {
-		t.Fatalf("installed SYSTEM.md: %q", got)
-	}
-	if entries, _ := os.ReadDir(share); len(entries) != 1 {
-		t.Fatalf("share/atm holds %v, want the release's texts only", entries)
-	}
-	if entries, _ := os.ReadDir(filepath.Dir(share)); len(entries) != 1 {
-		t.Fatalf("install.sh left %v beside share/atm", entries)
-	}
+	installV2(t, prefix)
+	assertReleaseTexts(t, share)
 }
 
 // A prefix that is a symlink gets its texts where the atm in it looks for them: beside the directory it points to.
@@ -339,10 +343,7 @@ func TestInstallShPutsTheTextsBesideASymlinkedPrefix(t *testing.T) {
 	if err := os.Symlink(dotfiles, prefix); err != nil {
 		t.Fatal(err)
 	}
-	if out, err := installSh(t, prefix); err != nil {
-		t.Fatalf("install.sh: %v\n%s", err, out)
-	}
-	assertVersion(t, filepath.Join(prefix, "atm"), "v0.2.0")
+	installV2(t, prefix)
 	if got := read(t, filepath.Join(root, "dotfiles", "share", "atm", "SYSTEM.md")); got != "SYSTEM.md of v0.2.0\n" {
 		t.Fatalf("SYSTEM.md beside the symlink's target: %q", got)
 	}
@@ -355,10 +356,7 @@ func TestInstallShPutsTheTextsBesideASymlinkedPrefix(t *testing.T) {
 func TestInstallShInstallsAReleaseWithoutTexts(t *testing.T) {
 	fakeReleaseWith(t, "v0.2.0", fakeAtm("v0.2.0"), false, false)
 	prefix := filepath.Join(t.TempDir(), "bin")
-	if out, err := installSh(t, prefix); err != nil {
-		t.Fatalf("install.sh: %v\n%s", err, out)
-	}
-	assertVersion(t, filepath.Join(prefix, "atm"), "v0.2.0")
+	installV2(t, prefix)
 	if _, err := os.Stat(filepath.Join(filepath.Dir(prefix), "share")); !os.IsNotExist(err) {
 		t.Fatalf("install.sh made share for a release without texts: %v", err)
 	}
