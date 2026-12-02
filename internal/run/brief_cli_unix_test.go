@@ -10,14 +10,7 @@ import (
 
 // Decision 8087 is a contract in the prompt delivered by the real atm binary.
 func TestBriefRuleReachesWorkerCLI(t *testing.T) {
-	bin := builtATM(t)
-	root := repo(t, "local", atmYAML)
-	stopServing(t, root)
-	call := filepath.Join(t.TempDir(), "call.json")
-	t.Setenv("FAKE_AGENT_CALL", call)
-	f := startFollow(t, bin, root, false, "run", "--follow", issueFile(t,
-		"# Retry\nRetry once. Remove obsolete_test.sh.\n\nType: fix\n"))
-	f.exit(0)
+	call := followedIssue(t, builtATM(t), "# Retry\nRetry once. Remove obsolete_test.sh.\n\nType: fix\n")
 
 	worker := agentCall(t, call).Stdin
 	_, forbidden, ok := strings.Cut(worker, "## FORBIDDEN\n")
@@ -42,4 +35,25 @@ func TestBriefRuleReachesWorkerCLI(t *testing.T) {
 	_, cutRule, _ := strings.Cut(ponytail, "- You may only cut: ")
 	cutRule, _, _ = strings.Cut(cutRule, "\n")
 	t.Logf("worker FORBIDDEN:\n%s\nponytail cut rule: %s", forbidden, cutRule)
+}
+
+// followedIssue runs issue with bin's atm run --follow in a new repository, which passes, and returns where the
+// fake agents wrote their calls: the worker's there, the ponytail agent's with .ponytail after it.
+func followedIssue(t *testing.T, bin, issue string) (call string) {
+	t.Helper()
+	f, call := followIssue(t, bin, issue)
+	f.exit(0)
+	return call
+}
+
+// followIssue starts issue with bin's atm run --follow and flags in a new repository, and returns the follow
+// and where the fake agents write their calls.
+func followIssue(t *testing.T, bin, issue string, flags ...string) (f *followed, call string) {
+	t.Helper()
+	root := repo(t, "local", atmYAML)
+	stopServing(t, root)
+	call = filepath.Join(t.TempDir(), "call.json")
+	t.Setenv("FAKE_AGENT_CALL", call)
+	args := append(append([]string{"run", "--follow"}, flags...), issueFile(t, issue))
+	return startFollow(t, bin, root, false, args...), call
 }

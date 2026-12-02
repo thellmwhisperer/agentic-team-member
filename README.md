@@ -86,8 +86,10 @@ ATM runs on Linux and macOS, and on Windows through WSL.
 curl -fsSL https://raw.githubusercontent.com/thellmwhisperer/agentic-team-member/main/install.sh | sh
 ```
 
-It installs `atm` into `~/.local/bin`, or into `$ATM_PREFIX`. For one release,
-end the line with `sh -s -- --version vX.Y.Z`.
+It installs `atm` into `~/.local/bin`, or into `$ATM_PREFIX`, and the
+[texts it reads](docs/configuration.md#installed-texts) into `share/atm` beside
+that directory, `~/.local/share/atm` by default. For one release, end the line
+with `sh -s -- --version vX.Y.Z`.
 
 You also need one of the [supported coding agent CLIs](docs/configuration.md#configatmconfigyaml),
 and `gh` for GitHub issues.

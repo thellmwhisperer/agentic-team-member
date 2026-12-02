@@ -13,13 +13,23 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/thellmwhisperer/agentic-team-member/internal/share"
 )
 
 // fakes holds the fake agent under each agent CLI's name, first on PATH in every repo test.
 var fakes string
 
+// repoShare is the repository's share/atm, the texts an atm install puts beside the binary.
+var repoShare = func() string {
+	_, file, _, _ := runtime.Caller(0)
+	return filepath.Join(filepath.Dir(file), "..", "..", "share", "atm")
+}()
+
 // TestMain doubles as fake command-line tools under their executable names, and builds the fake agent.
 func TestMain(m *testing.M) {
+	// ATM's code running in this process, or in this binary run again, reads the repository's texts.
+	share.Dir = func() (string, error) { return repoShare, nil }
 	if len(os.Args) > 1 && os.Args[1] == "serve" { // the background process connect starts, as atm serve
 		root, err := git("", "rev-parse", "--show-toplevel")
 		if err == nil {

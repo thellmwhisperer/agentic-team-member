@@ -203,6 +203,14 @@ func TestReleaseArchivesAreNamedAfterAtmAndTheTag(t *testing.T) {
 	}
 }
 
+// The archive holds atm first, where atm update looks for it, then share/atm, the texts install.sh puts beside it.
+func TestReleaseArchivesCarryTheInstalledTexts(t *testing.T) {
+	job := workflowModel(t).Jobs["build-and-upload"]
+	if !hasRunStep(job, "cp -R share dist/share", "tar -C dist -czf \"$ARCHIVE\" atm share") {
+		t.Fatal("build-and-upload must put share/atm in the archive after atm")
+	}
+}
+
 func TestReleaseWorkflowPublishesFullReleaseOnlyAfterAssetsComplete(t *testing.T) {
 	job := workflowModel(t).Jobs["finalize"]
 	if !reflect.DeepEqual(needsList(job.Needs), []string{"release-please", "build-and-upload", "checksums"}) {

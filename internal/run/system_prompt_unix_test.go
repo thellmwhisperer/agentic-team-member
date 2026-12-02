@@ -12,7 +12,6 @@ import (
 	"strings"
 	"testing"
 
-	system "github.com/thellmwhisperer/agentic-team-member"
 	"github.com/thellmwhisperer/agentic-team-member/internal/config"
 )
 
@@ -93,7 +92,7 @@ func openCodePromptConfig(t *testing.T) {
 			prior := filepath.Join(t.TempDir(), "prior.md")
 			writeFixture(t, prior, "Prior rule.")
 			cfg := raw
-			want := system.Prompt + "\n\n"
+			want := installed(t, "SYSTEM.md") + "\n\n"
 			if raw == "preserved" {
 				cfg = fmt.Sprintf(`{"instructions":[%q],"agent":{"local":{"model":"local/model"}}}`, prior)
 				want = "Prior rule.\n\n" + want
@@ -210,7 +209,7 @@ func workerGetsSystemPrompt(t *testing.T, harness string) {
 		t.Fatalf("first run: %+v", end)
 	}
 	stopCheckRun(t, root, label)
-	want := system.Prompt + "\n\n" + text
+	want := installed(t, "SYSTEM.md") + "\n\n" + text
 	if got := recordedSystemPrompt(t, call); got != want {
 		t.Fatalf("worker system prompt: %q, want %q", got, want)
 	}

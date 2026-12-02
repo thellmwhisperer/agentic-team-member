@@ -36,7 +36,7 @@ func (a agent) ponytail(root, clone, sha string, proofs []proof, i Issue, c conf
 	if err != nil {
 		return nil, err
 	}
-	before, files, text, err := review(a.dir, clone, sha, i, c, proofs, a.text("ponytail-brief-template", ponytailText))
+	before, files, text, err := review(a.dir, clone, sha, i, c, proofs, a.installedText("ponytail-brief-template"))
 	if err != nil {
 		return nil, err
 	}

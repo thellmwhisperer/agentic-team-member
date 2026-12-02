@@ -48,6 +48,9 @@ func buildStampedATM(t *testing.T, bin string) {
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("build: %s, %v", out, err)
 	}
+	if err := installTexts(bin); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func assertServeReport(t *testing.T, top, label, want string) {

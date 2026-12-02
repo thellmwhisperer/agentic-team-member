@@ -2,14 +2,23 @@ package run
 
 import (
 	"crypto/sha256"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/thellmwhisperer/agentic-team-member/internal/share"
 )
 
 var textNames = []string{"system-md", "brief-template", "ponytail-brief-template", "ponytail-skill",
 	"ponytail-review-skill", "rejection-message"}
+
+// installedTexts are the defaults installed beside atm, by text name, as paths under share.Dir; acp-skill, the
+// skill ending an ACP agent's brief, has no flag.
+var installedTexts = map[string]string{"system-md": "SYSTEM.md", "brief-template": "brief.md.tmpl",
+	"ponytail-brief-template": "brief-ponytail.md.tmpl", "ponytail-skill": "skills/ponytail/SKILL.md",
+	"ponytail-review-skill": "skills/ponytail-review/SKILL.md", "acp-skill": "acp-skill.md.tmpl"}
 
 type textFile struct {
 	File   string `json:"file"`
@@ -28,6 +37,7 @@ func (a *agent) textFlags(fs *flag.FlagSet) {
 	}
 }
 
+// readTexts reads the files of the text flags, then the defaults installed beside atm.
 func (a *agent) readTexts() error {
 	for _, name := range textNames {
 		file, ok := a.textFiles[name]
@@ -47,7 +57,13 @@ func (a *agent) readTexts() error {
 		}
 		a.texts[name] = &runSystemPrompt{File: path, SHA256: fmt.Sprintf("%x", sha256.Sum256(b)), Text: string(b)}
 	}
-	return nil
+	var errs []error
+	a.installed = make(map[string]string, len(installedTexts))
+	for name, file := range installedTexts {
+		text, err := share.Read(file)
+		a.installed[name], errs = text, append(errs, err)
+	}
+	return errors.Join(errs...)
 }
 
 func (a agent) text(name, fallback string) string {
@@ -55,6 +71,11 @@ func (a agent) text(name, fallback string) string {
 		return replacement.Text
 	}
 	return fallback
+}
+
+// installedText is the run's text name: its replacement, else the default installed beside atm.
+func (a agent) installedText(name string) string {
+	return a.text(name, a.installed[name])
 }
 
 func (a agent) textMetadata() map[string]textFile {
@@ -74,5 +95,5 @@ func (a agent) skillName(skill string) string {
 
 func (a agent) placeSkill(clone, skill string) (string, error) {
 	skill = a.skillName(skill)
-	return placeSkill(clone, a.Harness, skill, a.texts[skill+"-skill"])
+	return placeSkill(clone, a.Harness, skill, a.installedText(skill+"-skill"))
 }

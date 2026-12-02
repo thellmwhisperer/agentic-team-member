@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -20,11 +21,15 @@ import (
 
 	"github.com/thellmwhisperer/agentic-team-member/internal/buildinfo"
 	"github.com/thellmwhisperer/agentic-team-member/internal/run"
+	"github.com/thellmwhisperer/agentic-team-member/internal/share"
 )
 
 // TestMain doubles as atm serve, the background process atm starts as this binary. The held fake codex exits
 // with the test that owns it: the server can outlive the test, so it watches the test's PID, never its parent.
 func TestMain(m *testing.M) {
+	// ATM's code running in this process, or in this binary run again, reads the repository's texts.
+	_, file, _, _ := runtime.Caller(0)
+	share.Dir = func() (string, error) { return filepath.Join(filepath.Dir(file), "..", "..", "share", "atm"), nil }
 	if filepath.Base(os.Args[0]) == "codex" && os.Getenv("FAKE_AGENT") == "fail" {
 		ready := os.Getenv("FAKE_AGENT_BARRIER_READY")
 		if ready != "" {

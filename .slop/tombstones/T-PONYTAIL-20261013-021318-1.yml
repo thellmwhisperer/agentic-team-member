@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_feature
       example: "Undid the change to the RULES check bullet that added 'or a finding names a sentence of the issue', which the issue did not ask for. The original 'if one fails or the diff does not get shorter' line is back."
-      artifact: "internal/run/brief-ponytail.md.tmpl"
+      artifact: "share/atm/brief-ponytail.md.tmpl"
 match:
   family: speculative_feature
-  artifact: "internal/run/brief-ponytail.md.tmpl"
+  artifact: "share/atm/brief-ponytail.md.tmpl"

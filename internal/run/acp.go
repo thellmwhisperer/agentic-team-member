@@ -257,8 +257,10 @@ func (u acpUpdate) paths() (ps []string) {
 	return ps
 }
 
-// withSkill is brief with skill in it, for an ACP agent, which has no skill directory.
-func (a agent) withSkill(brief, skill string) string {
-	b, _ := skills.ReadFile(skill + "/SKILL.md")
-	return brief + "\n## SKILL `" + skill + "`\n" + a.text(skill+"-skill", string(b))
+// withSkill is brief with skill in it, for an ACP agent, which has no skill directory: the installed acp-skill
+// template ends it.
+func (a agent) withSkill(brief, skill string) (string, error) {
+	data := struct{ Name, Text string }{skill, a.installedText(skill + "-skill")}
+	text, err := renderBrief(a.installed["acp-skill"], data)
+	return brief + text, err
 }

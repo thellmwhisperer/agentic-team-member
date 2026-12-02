@@ -5,8 +5,10 @@ package run
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net"
 	"os"
 	"os/exec"
@@ -238,12 +240,15 @@ type atmBuild struct {
 	err  error
 }
 
-// buildATM copies the cached atm build for version and coverage mode to path.
+// buildATM copies the cached atm build for version and coverage mode to path, its texts installed beside it.
 func buildATM(t *testing.T, path, version string) {
 	t.Helper()
 	b, err := os.ReadFile(sharedATM(t, version))
 	if err == nil {
 		err = os.WriteFile(path, b, 0o755)
+	}
+	if err == nil {
+		err = installTexts(path)
 	}
 	if err != nil {
 		t.Fatal(err)
@@ -257,15 +262,33 @@ func sharedATM(t *testing.T, version string) string {
 	v, _ := atms.LoadOrStore(fmt.Sprint(version, cover), new(atmBuild))
 	b := v.(*atmBuild)
 	b.once.Do(func() {
-		b.path = filepath.Join(fakes, "builds", fmt.Sprint(version, cover), "atm") // off PATH, removed with fakes
+		// Off PATH, removed with fakes, installed as an atm install is: bin/atm and share/atm.
+		b.path = filepath.Join(fakes, "builds", fmt.Sprint(version, cover), "bin", "atm")
 		if b.err = os.MkdirAll(filepath.Dir(b.path), 0o755); b.err == nil {
 			b.err = compileATM(b.path, version, cover)
+		}
+		if b.err == nil {
+			b.err = installTexts(b.path)
 		}
 	})
 	if b.err != nil {
 		t.Fatalf("build atm %s: %v", version, b.err)
 	}
 	return b.path
+}
+
+// installTexts puts the repository's texts where the atm at bin reads them, share/atm beside its directory,
+// unless texts are there already.
+func installTexts(bin string) error {
+	dir := filepath.Join(filepath.Dir(filepath.Dir(bin)), "share")
+	err := os.MkdirAll(dir, 0o755)
+	if err == nil {
+		err = os.Symlink(repoShare, filepath.Join(dir, "atm"))
+	}
+	if errors.Is(err, fs.ErrExist) {
+		return nil
+	}
+	return err
 }
 
 func compileATM(path, version string, cover bool) error {

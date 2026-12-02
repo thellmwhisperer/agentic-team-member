@@ -30,8 +30,15 @@ func fakeAtm(tag string) string {
 }
 
 // fakeRelease serves tag the way GitHub serves a release #262 publishes: the API, the archive and checksums.txt.
-// A wrong sum is checksums.txt naming another archive's sha256.
+// A wrong sum is checksums.txt naming another archive's sha256. The archive holds atm, then share/atm with the
+// texts, as the release workflow's tar writes them.
 func fakeRelease(t *testing.T, tag, binary string, wrongSum bool) {
+	t.Helper()
+	fakeReleaseWith(t, tag, binary, wrongSum, true)
+}
+
+// fakeReleaseWith is fakeRelease, its archive without share/atm unless texts, as releases before #752 publish.
+func fakeReleaseWith(t *testing.T, tag, binary string, wrongSum, texts bool) {
 	t.Helper()
 	var gz bytes.Buffer
 	zw := gzip.NewWriter(&gz)
@@ -40,6 +47,17 @@ func fakeRelease(t *testing.T, tag, binary string, wrongSum bool) {
 		t.Fatal(err)
 	}
 	_, _ = tw.Write([]byte(binary))
+	if texts {
+		system := "SYSTEM.md of " + tag + "\n"
+		for _, h := range []*tar.Header{{Name: "share/", Mode: 0o755, Typeflag: tar.TypeDir},
+			{Name: "share/atm/", Mode: 0o755, Typeflag: tar.TypeDir},
+			{Name: "share/atm/SYSTEM.md", Mode: 0o644, Size: int64(len(system))}} {
+			if err := tw.WriteHeader(h); err != nil {
+				t.Fatal(err)
+			}
+		}
+		_, _ = tw.Write([]byte(system))
+	}
 	_ = tw.Close()
 	_ = zw.Close()
 	name := fmt.Sprintf("atm-%s-%s-%s.tar.gz", tag, runtime.GOOS, runtime.GOARCH)
@@ -237,10 +255,40 @@ func installSh(t *testing.T, prefix string) (string, error) {
 func TestInstallShInstallsTheLatestRelease(t *testing.T) {
 	fakeRelease(t, "v0.2.0", fakeAtm("v0.2.0"), false)
 	prefix := filepath.Join(t.TempDir(), "bin")
+	share := filepath.Join(filepath.Dir(prefix), "share", "atm")
+	if err := os.MkdirAll(share, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	previous := []byte("a text the previous install left\n")
+	if err := os.WriteFile(filepath.Join(share, "brief.md.tmpl"), previous, 0o644); err != nil {
+		t.Fatal(err)
+	}
 	if out, err := installSh(t, prefix); err != nil {
 		t.Fatalf("install.sh: %v\n%s", err, out)
 	}
 	assertVersion(t, filepath.Join(prefix, "atm"), "v0.2.0")
+	if got := read(t, filepath.Join(share, "SYSTEM.md")); got != "SYSTEM.md of v0.2.0\n" {
+		t.Fatalf("installed SYSTEM.md: %q", got)
+	}
+	if entries, _ := os.ReadDir(share); len(entries) != 1 {
+		t.Fatalf("share/atm holds %v, want the release's texts only", entries)
+	}
+	if entries, _ := os.ReadDir(filepath.Dir(share)); len(entries) != 1 {
+		t.Fatalf("install.sh left %v beside share/atm", entries)
+	}
+}
+
+// A release from before the texts left the binary has no share/atm: it installs, and leaves share/atm alone.
+func TestInstallShInstallsAReleaseWithoutTexts(t *testing.T) {
+	fakeReleaseWith(t, "v0.2.0", fakeAtm("v0.2.0"), false, false)
+	prefix := filepath.Join(t.TempDir(), "bin")
+	if out, err := installSh(t, prefix); err != nil {
+		t.Fatalf("install.sh: %v\n%s", err, out)
+	}
+	assertVersion(t, filepath.Join(prefix, "atm"), "v0.2.0")
+	if _, err := os.Stat(filepath.Join(filepath.Dir(prefix), "share")); !os.IsNotExist(err) {
+		t.Fatalf("install.sh made share for a release without texts: %v", err)
+	}
 }
 
 func TestInstallShRefusesAWrongChecksumWritingNothing(t *testing.T) {

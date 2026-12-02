@@ -15,9 +15,9 @@ func TestSkillPrintsRepositoryFile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("atm skill must succeed: %v", err)
 	}
-	want := read(t, "../../skills/atm/SKILL.md")
+	want := read(t, "../../share/atm/skills/atm/SKILL.md")
 	if out != want {
-		t.Fatalf("atm skill differs from skills/atm/SKILL.md: got %q", out)
+		t.Fatalf("atm skill differs from share/atm/skills/atm/SKILL.md: got %q", out)
 	}
 	if !strings.HasPrefix(strings.ReplaceAll(out, "\r\n", "\n"), "---\nname: atm\ndescription:") {
 		t.Fatal("skill must have harness frontmatter")

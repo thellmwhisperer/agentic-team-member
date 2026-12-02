@@ -39,7 +39,7 @@ func TestPiModelErrorReportsProviderMessage(t *testing.T) {
 					s.see("pi", []byte(line))
 				}
 				s.see("pi", []byte(`{"type":"agent_settled"}`))
-				a := agent{Agent: config.Agent{Harness: "pi"}}
+				a := agent{installed: defaultTexts(t), Agent: config.Agent{Harness: "pi"}}
 				ev := map[string]any{}
 				invalid, err := a.reported(step.name, "pi.jsonl", "", "exit code 0", "", nil, s, testFile, ev)
 				if tc.want == "" {
