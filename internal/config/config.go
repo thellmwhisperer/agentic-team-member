@@ -73,6 +73,15 @@ type Config struct {
 	RetiredCheckTimeout any `yaml:"check_timeout"`
 }
 
+type projectBase struct {
+	BaseRef string `yaml:"base_ref"`
+}
+
+type projectConfig struct {
+	*Config     `yaml:",inline"`
+	projectBase `yaml:",inline"`
+}
+
 // ACP is the agents ATM speaks ACP with, by harness: the command line it runs in the clone, and, since it takes
 // its model and effort from its own config, the error either fails the run with (rule 8).
 var ACP = map[string]struct {
@@ -129,14 +138,25 @@ func Load(root, home string, flags Agent) (Config, error) {
 	if _, err := os.Stat(project); errors.Is(err, fs.ErrNotExist) {
 		return MachineRepo(root, home, flags)
 	}
-	return load(project, home, flags, func(c *Config, _ machine) (map[string]any, error) { return decode(project, c) })
+	return load(project, home, flags, func(c *Config, _ machine) (map[string]any, error) {
+		return decode(project, &projectConfig{Config: c})
+	})
 }
 
 // Parse is Load with b as .atm.yaml, which project names.
 func Parse(project string, b []byte, home string, flags Agent) (Config, error) {
 	return load(project, home, flags, func(c *Config, _ machine) (map[string]any, error) {
-		return decodeBytes(project, b, c)
+		return decodeBytes(project, b, &projectConfig{Config: c})
 	})
+}
+
+// ProjectBaseRef reads only the branch selection from the remote default branch's .atm.yaml.
+func ProjectBaseRef(path string, b []byte) (string, error) {
+	var p projectBase
+	if err := yaml.Unmarshal(b, &p); err != nil {
+		return "", fmt.Errorf("%s: %w", path, err)
+	}
+	return p.BaseRef, nil
 }
 
 var originRepository = regexp.MustCompile(`[:/]([^/:]+/[^/]+?)(?:\.git)?/?$`)

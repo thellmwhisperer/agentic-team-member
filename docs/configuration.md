@@ -154,7 +154,7 @@ repository_overrides:
     delivery: ''
 ```
 
-Each entry accepts every [`.atm.yaml` key](#atmyaml), including `harness`,
+Each entry accepts the [`.atm.yaml` keys](#atmyaml) other than `base_ref`, including `harness`,
 `model` and `effort`, with the same validation and run flag precedence.
 HTTPS and SSH origins use the same `owner/name` key, without `.git`.
 A committed `.atm.yaml` wins as a whole; a missing or invalid key in that file
@@ -216,13 +216,14 @@ error.
 ## `.atm.yaml`
 
 The repository declares every command a run needs. ATM detects nothing and
-defaults nothing per language. Every key in the table below except `e2e`, `compile`, `ponytail` and `sandbox` is required: an
+defaults nothing per language. Every key in the table below except `base_ref`, `e2e`, `compile`, `ponytail` and `sandbox` is required: an
 empty value is a deliberate "none", a missing key fails with
 `config incomplete`. `harness`, `model` and `effort` may go here too, over
 your machine's file.
 
 | Key | Meaning |
 |-----|---------|
+| `base_ref` | Optional branch name, defaults to `main`. A new run reads this key from the `.atm.yaml` committed at the current head of `origin`'s default branch. `--base-ref` takes precedence. The rest of the run's configuration comes from the selected base commit. |
 | `install` | Installs dependencies in a fresh clone |
 | `test` | Runs the whole test suite. In this repository it is `scripts/test.sh`; see [contribution checks](../CONTRIBUTING.md#making-a-change) for its execution modes |
 | `e2e` | Optional command after `test` and before `typecheck`; absent or empty means no row. In this repository it is `scripts/cover-diff.sh`. A changed line inside a coverage block that no end-to-end run of the real `atm` binary executed fails; the check names those lines. Delete them, or write the end-to-end test that reaches them from a real `atm` command. Lines that no coverage block spans, `_test.go` files, files under `testdata/` and deletions do not fail it. It reads the diff and the coverage blocks, not the text of a line |
@@ -370,7 +371,7 @@ Flags go before or after the issue. A second issue is an error.
 
 | Flag | Default | Meaning |
 |------|---------|---------|
-| `--base-ref <ref>` | `main` | The branch fetched from `origin`; preflight pins its commit for configuration, CI and the fresh clone |
+| `--base-ref <ref>` | `.atm.yaml`'s `base_ref`, then `main` | Overrides the repository's base branch; preflight fetches it from `origin` and pins its commit for configuration, CI and the fresh clone |
 | `--harness <cli>` | from the layers | The `harness` value described [above](#configatmconfigyaml) |
 | `--model <model>` | from the layers | The agent's model |
 | `--effort <effort>` | from the layers | The agent's effort |

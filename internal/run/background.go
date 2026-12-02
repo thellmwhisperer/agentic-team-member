@@ -668,7 +668,11 @@ func Start(root string, args []string) (Outcome, error) {
 		}
 	}
 	if err == nil {
-		sha, err = preflight(root, *base, p, a, append(a.args, p.Args...), skips)
+		requested := *base
+		sha, err = preflight(root, base, p, a, append(a.args, p.Args...), skips)
+		if *base != requested {
+			args = append([]string{"--base-ref", *base}, args...)
+		}
 	}
 	if err != nil {
 		return Outcome{}, err

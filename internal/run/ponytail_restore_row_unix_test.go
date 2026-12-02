@@ -17,9 +17,9 @@ func TestRealPonytailRestorationIsOneRow(t *testing.T) {
 	for _, count := range []int{1000, 0} {
 		t.Run(fmt.Sprint(count), func(t *testing.T) {
 			t.Setenv("FAKE_AGENT_WORK", fixWork+`; mkdir -p .tmp/go-build;
-for n in $(seq 1 1001); do printf before > .tmp/go-build/$(printf '%04d' "$n"); done`)
+for n in $(seq -f '%04g' 1 1001); do printf before > .tmp/go-build/"$n"; done`)
 			t.Setenv("FAKE_PONYTAIL_WORK", fmt.Sprintf(
-				`n=1; while [ "$n" -le %d ]; do printf changed > .tmp/go-build/$(printf '%%04d' "$n"); n=$((n+1)); done`, count))
+				`for n in $(seq -f '%%04g' 1 1 %d); do printf changed > .tmp/go-build/"$n"; done`, count))
 			t.Setenv("FAKE_PONYTAIL_REPORT", `{"findings": [], "summary": "No findings."}`)
 			cfg := atmSet(atmYAML, "delivery", `for f in .tmp/go-build/*; do
 test "$(cat "$f")" = before || exit 1; done; test "$(ls .tmp/go-build | wc -l)" -eq 1001`)

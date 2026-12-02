@@ -198,7 +198,14 @@ func leave(r *verdict, root, dir, repo string) error {
 // issue, last.
 func parseArgs(args []string) (ordered []string, base, resume *string, a *agent, skips []string, err error) {
 	fs := flag.NewFlagSet("atm run", flag.ContinueOnError)
-	base = fs.String("base-ref", "main", "the fetched origin branch whose commit the run starts from")
+	base = new(string)
+	fs.Func("base-ref", "origin branch to start from (defaults to .atm.yaml base_ref, then main)", func(ref string) error {
+		if ref == "" {
+			return errors.New("want a branch name")
+		}
+		*base = ref
+		return nil
+	})
 	resume = fs.String("resume", "", "a run that failed after its agent: its issue again, from its agent's work")
 	a = &agent{}
 	fs.Usage = func() {
