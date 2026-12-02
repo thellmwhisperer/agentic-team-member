@@ -669,11 +669,23 @@ func (m *Model) agentBox(width, lines int) string {
 	var out []paneLine
 	var calls []*activity
 	for _, a := range m.agent {
-		if a.says == "" && a.thinking == "" && a.report == nil {
+		if a.call() {
 			calls = append(calls, a)
 			continue
 		}
 		out, calls = m.toolLines(out, calls), nil
+		// A steer sent from outside the run and the agent's answer to it each fold like thinking, behind their mark.
+		switch {
+		case a.steer != "":
+			out = m.foldedText(out, a, "✉ steer: ", a.steer, width)
+			continue
+		case a.answer && a.thinking != "":
+			out = m.foldedText(out, a, "↩ answer ∴ ", a.thinking, width)
+			continue
+		case a.answer:
+			out = m.foldedText(out, a, "↩ answer ✎ ", a.says, width)
+			continue
+		}
 		if a.says != "" {
 			texts, _, _ := agentTextRows("✎ ", a.says, width, codeFence{})
 			for _, text := range texts {
@@ -683,22 +695,8 @@ func (m *Model) agentBox(width, lines int) string {
 		if a.report != nil {
 			out = m.reportLines(out, a, width)
 		}
-		if a.thinking == "" {
-			continue
-		}
-		// Thinking folds like a run of tool calls: one row, its first line, until clicked or h opens it.
-		key := fmt.Sprintf("activity:%p", a)
-		if !m.unfolded(key) {
-			out = append(out, paneLine{key: key, toggle: key, text: fold(false) + " ∴ " + firstMarkdown(a.thinking)})
-			continue
-		}
-		texts, _, _ := agentTextRows(fold(true)+" ∴ ", strings.TrimRight(a.thinking, "\n"), width-2, codeFence{})
-		for i, text := range texts {
-			line := paneLine{key: key, text: text}
-			if i == 0 {
-				line.toggle = key
-			}
-			out = append(out, line)
+		if a.thinking != "" {
+			out = m.foldedText(out, a, "∴ ", a.thinking, width)
 		}
 	}
 	out = m.toolLines(out, calls)
@@ -716,6 +714,24 @@ func (m *Model) agentBox(width, lines int) string {
 	result := box(bold(cyan, ansi.Truncate(title, width-6, "…")), strings.Join(shown, "\n"), width, m.border(&m.history))
 	m.historyHeight = lipgloss.Height(result)
 	return result
+}
+
+// foldedText is out with the row of a that shows text behind mark: it folds like a run of tool calls, one row, the
+// first line, until clicked or h opens it.
+func (m *Model) foldedText(out []paneLine, a *activity, mark, text string, width int) []paneLine {
+	key := fmt.Sprintf("activity:%p", a)
+	if !m.unfolded(key) {
+		return append(out, paneLine{key: key, toggle: key, text: fold(false) + " " + mark + firstMarkdown(text)})
+	}
+	texts, _, _ := agentTextRows(fold(true)+" "+mark, strings.TrimRight(text, "\n"), width-2, codeFence{})
+	for i, text := range texts {
+		line := paneLine{key: key, text: text}
+		if i == 0 {
+			line.toggle = key
+		}
+		out = append(out, line)
+	}
+	return out
 }
 
 // reportLines is out with the report of a: its Informe row, then, until a click folds it, its summary's Markdown

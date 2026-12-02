@@ -69,12 +69,19 @@ func (p *piRPC) serve(in *bufio.Reader) {
 }
 
 // deliver waits for $FAKE_PI_STEERS steers and delivers each as a user message, after the worker's work and
-// before its final message.
+// before its final message. $FAKE_PI_ANSWERS, a JSON array, has for each steer the content of the message of pi
+// that follows it.
 func (p *piRPC) deliver() {
 	n, _ := strconv.Atoi(os.Getenv("FAKE_PI_STEERS"))
-	for range n {
+	var answers [][]obj
+	_ = json.Unmarshal([]byte(os.Getenv("FAKE_PI_ANSWERS")), &answers)
+	for i := range n {
 		emit(obj{"type": "message_end", "message": obj{"role": "user",
 			"content": []obj{{"type": "text", "text": <-p.steers}}}})
+		if i < len(answers) {
+			emit(obj{"type": "message_end", "message": obj{"role": "assistant", "stopReason": "toolUse",
+				"content": answers[i]}})
+		}
 	}
 }
 

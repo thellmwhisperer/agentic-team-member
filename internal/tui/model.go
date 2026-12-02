@@ -26,10 +26,16 @@ type row struct {
 }
 
 // activity is a line of the Agent box: a tool call, by its id, its result and the first line of its output, or
-// what the agent says, with the report it ends with, or thinks.
+// what the agent says, with the report it ends with, or thinks, or a steer sent to it from outside the run.
 type activity struct {
-	id, tool, detail, result, summary, thinking, says string
-	report                                            *report
+	id, tool, detail, result, summary, thinking, says, steer string
+	answer                                                   bool // what it says or thinks answers the steer before it
+	report                                                   *report
+}
+
+// call says whether a is a tool call: it neither says, thinks, steers nor reports.
+func (a *activity) call() bool {
+	return a.says == "" && a.thinking == "" && a.report == nil && a.steer == ""
 }
 
 // report is the report the agent's message ends with: its summary in Markdown, the files it changed, the commands
@@ -441,9 +447,10 @@ func (b bounds) contains(x, y int) bool {
 type event struct {
 	Step, State, Error, TS, Title, Type, SHA, Branch string
 	Check, ID, Tool, Detail, Result, Summary         string
-	Thinking, Says, Message, Clone, Note             string
+	Thinking, Says, Steer, Message, Clone, Note      string
 	Answer, By, Node                                 string
 	ResumedFrom                                      string `json:"resumed_from"`
+	Answers                                          bool
 	Output                                           *string
 	Number                                           int
 	DurationMS                                       int64 `json:"duration_ms"`
@@ -455,6 +462,9 @@ type event struct {
 	Verdicts                                         []struct{ File, Finding, Verdict string }
 	Context                                          *struct{ Used, Window int }
 }
+
+// speaks says whether e is the agent thinking or saying something, or a steer sent to it.
+func (e event) speaks() bool { return e.Thinking != "" || e.Says != "" || e.Steer != "" }
 
 // apply reads frame f, when it carries an event: a node's start or end, or what happens inside it.
 func (m *Model) apply(f run.Frame) {
@@ -472,8 +482,8 @@ func (m *Model) apply(f run.Frame) {
 		m.decision(e)
 	case e.ID != "" || e.Tool != "":
 		m.tool(e)
-	case e.Thinking != "" || e.Says != "":
-		m.agent = append(m.agent, &activity{thinking: e.Thinking, says: e.Says})
+	case e.speaks():
+		m.agent = append(m.agent, &activity{thinking: e.Thinking, says: e.Says, steer: e.Steer, answer: e.Answers})
 	case e.Output != nil:
 		m.appendOutput(e)
 	case m.current(e.Step) == nil:

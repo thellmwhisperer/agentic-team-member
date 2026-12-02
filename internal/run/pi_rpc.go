@@ -52,7 +52,10 @@ func (s *stream) piReply(line []byte) []byte {
 		return piLine(map[string]any{"id": piSettled, "type": "get_state"})
 	case m.Type == "message_end" && m.Message.Role == "user":
 		text := contentText(m.Message.Content)
-		s.steered(func(w steerWait) bool { return w.message == text }, nil)
+		if s.steered(func(w steerWait) bool { return w.message == text }, nil) {
+			s.live(map[string]any{"steer": text})
+			s.answering = true
+		}
 	case m.Type == "response":
 		s.piResponse(m.ID, m.Command, m.Error, m.Success, m.Data.SessionID, m.Data.IsStreaming || m.Data.IsCompacting)
 	}
@@ -97,12 +100,14 @@ func (s *stream) steer(message string) error {
 	return <-w.done
 }
 
-// steered answers with err the first steer waiting that is picks. Under s.mu.
-func (s *stream) steered(is func(w steerWait) bool, err error) {
-	if i := slices.IndexFunc(s.steers, is); i >= 0 {
+// steered answers with err the first steer waiting that is picks, and says whether there was one. Under s.mu.
+func (s *stream) steered(is func(w steerWait) bool, err error) bool {
+	i := slices.IndexFunc(s.steers, is)
+	if i >= 0 {
 		s.steers[i].done <- err
 		s.steers = slices.Delete(s.steers, i, i+1)
 	}
+	return i >= 0
 }
 
 // unsteered fails every steer pi never delivered, once it ended, and any later one.
