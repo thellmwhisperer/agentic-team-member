@@ -22,7 +22,8 @@ type row struct {
 	start                    time.Time
 	took                     time.Duration
 	hasDuration              bool
-	used, window             int // the Agent row's context: tokens its last model call used and its window, 0 unknown
+	used, window             int  // the Agent row's context: tokens its last model call used and its window, 0 unknown
+	compactions              *int // how many times its harness compacted the conversation, nil when none counts them
 }
 
 // activity is a line of the Agent box: a tool call, by its id, its result and the first line of its output, or
@@ -460,7 +461,10 @@ type event struct {
 	DeliverySkipped                                  bool `json:"delivery_skipped"`
 	Report                                           json.RawMessage
 	Verdicts                                         []struct{ File, Finding, Verdict string }
-	Context                                          *struct{ Used, Window int }
+	Context                                          *struct {
+		Used, Window int
+		Compactions  *int
+	}
 }
 
 // speaks says whether e is the agent thinking or saying something, or a steer sent to it.
@@ -505,10 +509,11 @@ func (m *Model) apply(f run.Frame) {
 	}
 }
 
-// context keeps on the running Agent row the context its worker's last model call used, when e says it.
+// context keeps on the Agent row the context its worker's last model call used, when e says it: the running
+// row's, and the ended row's with its compactions.
 func (m *Model) context(e event) {
 	if r := m.current(e.Step); e.Context != nil && e.Step == "agent" && r != nil {
-		r.used, r.window = e.Context.Used, e.Context.Window
+		r.used, r.window, r.compactions = e.Context.Used, e.Context.Window, e.Context.Compactions
 	}
 }
 

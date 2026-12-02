@@ -20,6 +20,10 @@ type savedNode struct {
 	DurationMS    *int64            `json:"duration_ms"`
 	Rows          []savedNode       `json:"rows"`
 	RejectedFiles []json.RawMessage `json:"rejected_files"`
+	Context       *struct {
+		Used, Window int
+		Compactions  *int
+	}
 }
 
 // restoreReport recovers node results after the daemon lost its in-memory frames. The report has only
@@ -65,6 +69,7 @@ func (m *Model) restoreReport(path string, outcome run.Outcome) {
 		if n.Result == "passed" || n.Result == "failed" {
 			r.took, r.hasDuration = savedDuration(n.DurationMS)
 		}
+		restoreContext(r, n)
 		m.restoreRows(n)
 		if approval != nil {
 			m.approveChecks(approval.By)
@@ -104,6 +109,13 @@ func savedDuration(ms *int64) (time.Duration, bool) {
 		return time.Duration(*ms) * time.Millisecond, true
 	}
 	return 0, false
+}
+
+// restoreContext gives the Agent row r the context its saved node says its worker used.
+func restoreContext(r *row, n savedNode) {
+	if n.Context != nil && n.Name == "agent" {
+		r.used, r.window, r.compactions = n.Context.Used, n.Context.Window, n.Context.Compactions
+	}
 }
 
 func (m *Model) restoreRows(n savedNode) {

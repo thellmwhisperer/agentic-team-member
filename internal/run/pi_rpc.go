@@ -31,6 +31,7 @@ func (s *stream) piReply(line []byte) []byte {
 	var m struct {
 		ID, Type, Command, Error string
 		Success, WillRetry       bool
+		Aborted                  bool
 		Data                     struct {
 			SessionID                 string `json:"sessionId"`
 			IsStreaming, IsCompacting bool
@@ -41,6 +42,9 @@ func (s *stream) piReply(line []byte) []byte {
 		}
 	}
 	_ = json.Unmarshal(line, &m) // a line that is not an object says nothing to answer
+	if m.Type == "auto_compaction_end" && !m.Aborted {
+		s.compactions++
+	}
 	switch {
 	case m.Type == "auto_retry_start":
 		s.retrying = true
