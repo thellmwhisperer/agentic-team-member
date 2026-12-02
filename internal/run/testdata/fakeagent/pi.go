@@ -61,7 +61,8 @@ func (p *piRPC) serve(in *bufio.Reader) {
 			emit(obj{"id": c.ID, "type": "response", "command": "get_state", "success": true,
 				"data": obj{"sessionId": "pi-rpc-session", "isStreaming": false, "isCompacting": compacting}})
 			if overflow := os.Getenv("FAKE_AGENT") == "pi-overflow"; compacting {
-				emit(obj{"type": "auto_compaction_end", "aborted": false, "willRetry": overflow})
+				emit(obj{"type": "auto_compaction_end", "aborted": false, "willRetry": overflow,
+					"result": obj{"summary": "the conversation so far", "firstKeptEntryId": "e1", "tokensBefore": 200000}})
 				p.compacted <- struct{}{}
 			}
 		}
