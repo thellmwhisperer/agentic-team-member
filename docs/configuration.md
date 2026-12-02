@@ -254,7 +254,9 @@ to skip delivery. `atm init` sets it to `sh scripts/deliver.sh` and writes
 [that script](../scripts/deliver.sh), which this repository uses too: it runs
 `no-mistakes init` in the clone, then
 `exec no-mistakes axi run --intent "$ATM_INTENT" --wait 24h` to launch the
-[no-mistakes](https://github.com/kunchenguid/no-mistakes) gate. Delivery passes
+[no-mistakes](https://github.com/kunchenguid/no-mistakes) gate, adding
+`--closes "$ATM_ISSUE"` when the run has an issue number so the pull request
+closes it; an issue file leaves `ATM_ISSUE` empty and passes no `--closes`. Delivery passes
 when that command returns at the gate's first stop or at its end; the screen
 paints the gate from Delivery's start. Without `--wait`, `axi run` returns with
 exit 1 once its 8 minute hold elapses while the gate goes on, and the run takes
