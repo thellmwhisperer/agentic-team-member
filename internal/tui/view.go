@@ -674,8 +674,16 @@ func (m *Model) agentBox(width, lines int) string {
 			continue
 		}
 		out, calls = m.toolLines(out, calls), nil
-		if a.steer != "" || a.answer {
-			out = m.steerLines(out, a, width)
+		// A steer sent from outside the run and the agent's answer to it each fold like thinking, behind their mark.
+		switch {
+		case a.steer != "":
+			out = m.foldedText(out, a, "✉ steer: ", a.steer, width)
+			continue
+		case a.answer && a.thinking != "":
+			out = m.foldedText(out, a, "↩ answer ∴ ", a.thinking, width)
+			continue
+		case a.answer:
+			out = m.foldedText(out, a, "↩ answer ✎ ", a.says, width)
 			continue
 		}
 		if a.says != "" {
@@ -687,7 +695,9 @@ func (m *Model) agentBox(width, lines int) string {
 		if a.report != nil {
 			out = m.reportLines(out, a, width)
 		}
-		out = m.thinkingLines(out, a, width)
+		if a.thinking != "" {
+			out = m.foldedText(out, a, "∴ ", a.thinking, width)
+		}
 	}
 	out = m.toolLines(out, calls)
 	if len(out) == 0 {
@@ -704,26 +714,6 @@ func (m *Model) agentBox(width, lines int) string {
 	result := box(bold(cyan, ansi.Truncate(title, width-6, "…")), strings.Join(shown, "\n"), width, m.border(&m.history))
 	m.historyHeight = lipgloss.Height(result)
 	return result
-}
-
-// thinkingLines is out with what the agent thinks in a.
-func (m *Model) thinkingLines(out []paneLine, a *activity, width int) []paneLine {
-	if a.thinking == "" {
-		return out
-	}
-	return m.foldedText(out, a, "∴ ", a.thinking, width)
-}
-
-// steerLines is out with a steer sent to the agent from outside the run, "✉ steer", or the agent's answer to it,
-// "↩ answer": each folds like thinking, to one row with its mark and the start of its text.
-func (m *Model) steerLines(out []paneLine, a *activity, width int) []paneLine {
-	switch {
-	case a.steer != "":
-		return m.foldedText(out, a, "✉ steer: ", a.steer, width)
-	case a.thinking != "":
-		return m.foldedText(out, a, "↩ answer ∴ ", a.thinking, width)
-	}
-	return m.foldedText(out, a, "↩ answer ✎ ", a.says, width)
 }
 
 // foldedText is out with the row of a that shows text behind mark: it folds like a run of tool calls, one row, the

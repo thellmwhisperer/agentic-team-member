@@ -1,0 +1,18 @@
+schema: 1
+id: T-PONYTAIL-20261202-181834-1
+status: accepted
+category: alien_code
+title: "Cut the two helpers that each had a single caller, `thinkingLines` and `steerLines`, along with their comments. In their place, `agentBox` now has a three-case `switch` that calls the existing `foldedText` for the steer and answer rows, and an `if a.thinking != \"\"` that calls it for thinking. Marks, text and folding are unchanged."
+created_at: 2026-12-02
+incident:
+  pattern: "Cut the two helpers that each had a single caller, `thinkingLines` and `steerLines`, along with their comments. In their place, `agentBox` now has a three-case `switch` that calls the existing `foldedText` for the steer and answer rows, and an `if a.thinking != \"\"` that calls it for thinking. Marks, text and folding are unchanged."
+  what_went_wrong: "A coding agent wrote it and the ponytail pass cut it before delivery."
+  root_cause: "The coding agent wrote more than the issue needed."
+  rule_established: "Cut by the ponytail pass; it does not come back."
+  evidence:
+    - family: speculative_feature
+      example: "Cut the two helpers that each had a single caller, `thinkingLines` and `steerLines`, along with their comments. In their place, `agentBox` now has a three-case `switch` that calls the existing `foldedText` for the steer and answer rows, and an `if a.thinking != \"\"` that calls it for thinking. Marks, text and folding are unchanged.\nissue_sentence: They use the fold the screen already has (`fold` in `internal/tui/view.go`: `▸` folded, `▾` unfolded, a click on the row)."
+      artifact: "internal/tui/view.go"
+match:
+  family: speculative_feature
+  artifact: "internal/tui/view.go"
