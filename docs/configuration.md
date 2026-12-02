@@ -40,10 +40,8 @@ a required `.atm.yaml` key there still fails.
 | The repository | `.atm.yaml` at its root, as the base ref has it committed; otherwise the machine's matching `repository_overrides` entry | keys in [`.atm.yaml`](#atmyaml) below |
 | One run | `atm run` flags | [`--follow`](how-a-run-flows.md#following-one-run), `--base-ref`, `--harness`, `--model`, `--effort`, `--system-prompt`, [text overrides](#text-overrides), `--harness-arg`, `--env`, `--skip`, `--resume` |
 
-`install.sh` creates `../share/atm/defaults.yaml` relative to the directory
-containing `atm`, usually `~/.local/share/atm/defaults.yaml`. Reinstalling keeps
-an existing defaults file. With the file missing, writes are allowed anywhere.
-The repository can override `sandbox.write_allowed` in its `.atm.yaml`.
+`install.sh` creates the defaults file and preserves it on reinstall.
+With the file missing, writes are allowed anywhere.
 
 `atm run --system-prompt <file> <issue>` appends the file's full text after
 the embedded `SYSTEM.md` in the worker's system instructions. The file is
