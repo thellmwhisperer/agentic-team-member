@@ -43,13 +43,11 @@ fi
 if [ "$os" = darwin ]; then
   if [ ! -x "${binary}.signed" ]; then
     # Sign a fresh copy before publishing it, including when the download is already cached.
-    (
-      signed="$(mktemp "${binary}.signed.XXXXXX")"
-      trap 'rm -f "$signed"' EXIT
-      cp -p "$binary" "$signed"
-      codesign --force --sign - "$signed"
-      mv -f "$signed" "${binary}.signed"
-    )
+    signed="$(mktemp "${binary}.signed.XXXXXX")"
+    trap 'rm -f "$signed"' EXIT
+    cp -p "$binary" "$signed"
+    codesign --force --sign - "$signed"
+    mv -f "$signed" "${binary}.signed"
   fi
   binary="${binary}.signed"
 fi
