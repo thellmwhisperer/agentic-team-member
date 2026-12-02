@@ -629,7 +629,9 @@ columns, and four folded rows, `Ficheros cambiados (n)`,
 `Comandos ejecutados (n)`, `Test <file>` and `Hallazgos (n)`; unfolded,
 each item is a row, a finding with its severity first. The report stays visible
 during checks, until the next agent starts or a failure needs the box. The box omits empty
-thinking, user messages, skill text and full tool output. Its `N tools`
+thinking, user messages other than a steer (see
+[Steering a working agent](#steering-a-working-agent)), skill text and full
+tool output. Its `N tools`
 note counts tool calls only.
 
 In both `atm run` and `atm attach`, press `t` to unfold all tool groups and
