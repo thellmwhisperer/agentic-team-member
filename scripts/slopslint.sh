@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # Runs the pinned slopslint release with whatever arguments it is given.
 # The binary is downloaded once into .tmp/ (git-ignored), checked against the
-# release's SHA256SUMS, and reused. The same script runs locally, in the
-# no-mistakes lint step and in CI, so what blocks a merge is the same everywhere.
+# release's SHA256SUMS, and reused. On macOS, which kills the downloaded
+# linker-signed binary at launch, it runs a copy signed again ad hoc
+# (<binary>.signed) instead; the checksum stays on the download. The same
+# script runs locally, in the no-mistakes lint step and in CI, so what blocks a
+# merge is the same everywhere.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
