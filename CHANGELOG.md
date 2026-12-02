@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.22.0](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.21.2...v1.22.0) (2026-12-02)
+
+
+### Features
+
+* **run:** make the worker write sandbox configurable, allowing writes anywhere by default ([#757](https://github.com/thellmwhisperer/agentic-team-member/issues/757)) ([446446f](https://github.com/thellmwhisperer/agentic-team-member/commit/446446f1e3fe23f062dddd602ec7e800d60c0ca1))
+* **tui:** show a steer and the agent's answer to it on the run screen ([#760](https://github.com/thellmwhisperer/agentic-team-member/issues/760)) ([2af0a80](https://github.com/thellmwhisperer/agentic-team-member/commit/2af0a808cd5edc33014f77c0bca9e288477b6073))
+
+
+### Bug Fixes
+
+* re-sign the downloaded slopslint binary ad hoc on macOS ([#759](https://github.com/thellmwhisperer/agentic-team-member/issues/759)) ([9fe6f25](https://github.com/thellmwhisperer/agentic-team-member/commit/9fe6f25f0339a97b718a4e82a9b42c1519260348))
+
 ## [1.21.2](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.21.1...v1.21.2) (2026-11-28)
 
 
