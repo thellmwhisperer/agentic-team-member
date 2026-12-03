@@ -40,7 +40,11 @@ const deliveryScript = `#!/bin/sh
 # --wait 24h: axi run holds until the gate stops for an answer or ends; its default 8 minute hold would end this
 # command with exit 1 while the gate goes on, and the run would take Delivery as failed.
 no-mistakes init || exit 1
-exec no-mistakes axi run --intent "$ATM_INTENT" --wait 24h
+set --
+if [ -n "${ATM_ISSUE:-}" ]; then
+    set -- --closes "$ATM_ISSUE"
+fi
+exec no-mistakes axi run --intent "$ATM_INTENT" --wait 24h "$@"
 `
 
 // initCmd writes the default config and delivery unless they exist, and ignores /.atm/.
