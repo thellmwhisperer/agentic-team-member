@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.25.0](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.24.1...v1.25.0) (2026-12-03)
+
+
+### Features
+
+* **run:** show a hermes worker's context used and window in the Agent row ([#775](https://github.com/thellmwhisperer/agentic-team-member/issues/775)) ([a907f7a](https://github.com/thellmwhisperer/agentic-team-member/commit/a907f7acda2596fabe276e99f7361d89f8f000cf))
+
 ## [1.24.1](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.24.0...v1.24.1) (2026-12-03)
 
 
