@@ -149,7 +149,7 @@ func deliveryOnPath(line string, limit time.Duration) error {
 	if strings.TrimSpace(line) == "" {
 		word = "true"
 	}
-	if _, err := commandWithLimit(nil, "", limit, "sh", "-c", `command -v "$1"`, "sh", word); err != nil {
+	if _, err := shellWithLimit("", limit, `command -v "$1"`, word); err != nil {
 		return fmt.Errorf("%q is not on PATH nor a word of sh: %w", word, err)
 	}
 	return nil
@@ -164,10 +164,10 @@ func compile(root, sha, line string, limit time.Duration) error {
 	dir, err := os.MkdirTemp("", "atm-compile-")
 	if err == nil {
 		defer func() { _ = os.RemoveAll(dir) }()
-		_, err = commandWithLimit(nil, root, limit, "sh", "-c", `git archive "$1" | tar -x -C "$2"`, "sh", sha, dir)
+		_, err = shellWithLimit(root, limit, `git archive "$1" | tar -x -C "$2"`, sha, dir)
 	}
 	if err == nil {
-		_, err = commandWithLimit(nil, dir, limit, "sh", "-c", `eval "$1" >&2`, "sh", line)
+		_, err = shellWithLimit(dir, limit, `eval "$1" >&2`, line)
 	}
 	return err
 }

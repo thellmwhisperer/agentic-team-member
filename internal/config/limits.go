@@ -1,16 +1,12 @@
 package config
 
 import (
-	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
 	"time"
 
-	"gopkg.in/yaml.v3"
-
 	installed "github.com/thellmwhisperer/agentic-team-member/internal/share"
-	bundled "github.com/thellmwhisperer/agentic-team-member/share"
 )
 
 // Limits controls the lifetime of commands, scratch and history, and the plan's timing and vocabulary.
@@ -35,19 +31,19 @@ type installedPolicy struct {
 	Limits Limits `yaml:"limits"`
 }
 
-var defaults, defaultsErr = func() (installedPolicy, error) {
-	var p installedPolicy
-	_, err := decodeBytes("bundled defaults.yaml", bundled.Defaults, &p)
-	return p, err
-}()
+// defaults holds the value of each key the installed defaults.yaml lacks, or of every key when it is absent.
+var defaults = installedPolicy{Limits: Limits{
+	Hang: 10 * time.Minute, HelperTimeout: 10 * time.Minute, ScratchRetention: 7 * 24 * time.Hour,
+	ScratchPerCall: true, HistoryRuns: 200, ServerIdle: 10 * time.Minute, HelloLimit: 2 * time.Minute,
+	PlanPoll: time.Minute, PlanRemind: 30 * time.Minute, PlanDependsHeading: "Depends on",
+}}
 
 func readDefaults() (installedPolicy, error) {
 	p, _, _, err := readDefaultsKeys()
 	return p, err
 }
 
-// readDefaultsKeys is readDefaults with the installed file's path and top-level keys, the bundled ones when the
-// file is absent.
+// readDefaultsKeys is readDefaults with the installed file's path and top-level keys, nil when it is absent.
 func readDefaultsKeys() (installedPolicy, map[string]any, string, error) {
 	p := defaults
 	dir, err := installed.Dir()
@@ -57,17 +53,14 @@ func readDefaultsKeys() (installedPolicy, map[string]any, string, error) {
 	path := filepath.Join(dir, "defaults.yaml")
 	keys, err := decode(path, &p)
 	p.Sandbox.From = writeSource(keys, path, "")
-	if keys == nil && err == nil {
-		keys = map[string]any{}
-		_ = yaml.Unmarshal(bundled.Defaults, &keys) // The bundled file decoded above.
-	}
-	return p, keys, path, errors.Join(defaultsErr, err)
+	return p, keys, path, err
 }
 
-// DefaultLimits is the bundled fallback, also used before repository configuration can be read.
+// DefaultLimits is the limits without an installed defaults.yaml, also used before repository configuration
+// can be read.
 func DefaultLimits() Limits { return defaults.Limits }
 
-// InstalledLimits reads defaults.yaml, with the bundled values for missing keys.
+// InstalledLimits reads defaults.yaml, with DefaultLimits for missing keys.
 func InstalledLimits() (Limits, error) {
 	p, err := readDefaults()
 	return p.Limits, err

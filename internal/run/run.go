@@ -615,11 +615,26 @@ func commandIn(stdin io.Reader, dir, name string, args ...string) (string, error
 }
 
 func commandWithLimit(stdin io.Reader, dir string, limit time.Duration, name string, args ...string) (string, error) {
+	return limited(stdin, dir, limit, false, name, args...)
+}
+
+// shellWithLimit runs script with sh -c, args its positional parameters, as commandWithLimit does, in a process
+// group of its own that the limit kills whole.
+func shellWithLimit(dir string, limit time.Duration, script string, args ...string) (string, error) {
+	return limited(nil, dir, limit, true, "sh", append([]string{"-c", script, "sh"}, args...)...)
+}
+
+func limited(stdin io.Reader, dir string, limit time.Duration, group bool, name string, args ...string) (
+	string, error) {
 	ctx, cancel := withLimit(context.Background(), limit, "helper_timeout")
 	defer cancel()
 	cmd := exec.CommandContext(ctx, name, args...)
 	var stderr bytes.Buffer
 	cmd.Dir, cmd.Stdin, cmd.Stderr, cmd.WaitDelay = dir, stdin, &stderr, time.Second
+	if group {
+		_, closeGroup, _ := ownGroup(cmd)
+		defer closeGroup()
+	}
 	out, err := helperOutput(ctx, cmd)
 	if err != nil {
 		return "", fmt.Errorf("%s %s: %w: %s", name, strings.Join(args, " "), err, strings.TrimSpace(stderr.String()))
@@ -628,8 +643,6 @@ func commandWithLimit(stdin io.Reader, dir string, limit time.Duration, name str
 }
 
 func helperOutput(ctx context.Context, cmd *exec.Cmd) ([]byte, error) {
-	_, closeGroup, _ := ownGroup(cmd)
-	defer closeGroup()
 	out, err := cmd.Output()
 	if ctx.Err() != nil {
 		err = context.Cause(ctx)
