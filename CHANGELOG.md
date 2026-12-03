@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.26.0](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.25.0...v1.26.0) (2026-12-03)
+
+
+### Features
+
+* **config:** let the machine configuration set any policy key ([#776](https://github.com/thellmwhisperer/agentic-team-member/issues/776)) ([12675f7](https://github.com/thellmwhisperer/agentic-team-member/commit/12675f70e01f395c5288315d4d7f60a69c50e7f8))
+
 ## [1.25.0](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.24.1...v1.25.0) (2026-12-03)
 
 
