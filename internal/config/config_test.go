@@ -40,6 +40,7 @@ func FactoryPolicy() Policy {
 		Hermes:         HarnessOptions{Args: []string{"--ignore-rules"}, Env: []string{}},
 		ACPPermissions: "by_path",
 	}
+	p.Checks, p.PonytailRules, p.Decisions = DefaultChecks(), DefaultPonytailRules(), DefaultDecisions()
 	p.Sandbox.From = filepath.Join(repoShare, "defaults.yaml")
 	return p
 }
@@ -77,7 +78,6 @@ func TestLoadLayersEachOverrideTheOneBefore(t *testing.T) {
 		Policy:  FactoryPolicy(),
 		Limits:  DefaultLimits(),
 		Agent:   Agent{Harness: "codex", Model: "gpt-6-mini", Effort: "low"},
-		Policy:  Policy{Checks: DefaultChecks(), PonytailRules: DefaultPonytailRules(), Decisions: DefaultDecisions()},
 		Install: "npm ci", Test: "npm test", RetiredTestFile: "npx vitest run {file}",
 		TestPatterns: []string{"**/*.test.ts"}, DocsPatterns: []string{}, Ponytail: true,
 	}

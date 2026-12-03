@@ -118,7 +118,5 @@ func deliveryPolicy(command string) config.Policy {
 	p.DeliveryRules = config.BuiltInDelivery()
 	p.PonytailRules = config.DefaultPonytailRules()
 	p.DeliveryRules.Command = command
-	p.Checks = config.DefaultChecks()
-	p.Decisions = config.DefaultDecisions()
 	return p
 }
