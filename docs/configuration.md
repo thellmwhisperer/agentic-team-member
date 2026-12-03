@@ -456,7 +456,7 @@ A run that fails at a step listed in `decisions.resumable_steps`, by default
 the checks, the slop detector or the delivery, keeps its agent's work in
 `.atm/runs/<label>/resume/`: `resume.json` (the issue argument
 and original issue text, the base commit, accepted ponytail cut commits, the
-failed unit's number, its agent report, the failed row, its `e2e` output,
+failed unit's number, its agent report, the failed step and row, its `e2e` output,
 and the agent's session and settings) and `work.bundle` (the saved work tree
 and any commits since the original base, with new and binary files included
 and ignored files left out).

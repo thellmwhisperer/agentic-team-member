@@ -137,8 +137,10 @@ error or return it as a rejected report.
 
 ### Rejected reports
 
-When final-report parsing or validation fails, ATM asks once more, with the
-exact validation error:
+When final-report parsing or validation fails, ATM asks again, with the
+exact validation error, as many times as
+[`decisions.report_retries`](configuration.md#decision-policy) allows (once by
+default):
 
 ```text
 Your final message was rejected: <the exact validation error>. Reply with only the JSON object the brief asks for, nothing else.
@@ -146,15 +148,15 @@ Your final message was rejected: <the exact validation error>. Reply with only t
 
 For `claude`, `codex`, `pi` and `cursor` with a session ID, it goes to the
 same session. Otherwise ATM runs the agent again on its last message followed
-by that text. If the second report validates, the step uses it.
+by that text. If a later report validates, the step uses it.
 
-If the worker's second report still fails, the Agent step passes and records
+If the worker's last allowed report still fails, the Agent step passes and records
 `"report": "missing"`. The unit goes to Checks with no test file. It must
-have changed something. All configured commands still run. The slop detector fails with the second error instead.
+have changed something. All configured commands still run. The slop detector fails with the last error instead.
 
 The agent's `.jsonl` log records a `report_rejected` event with the exact
-error in `error`. Both
-attempts' output stays in that log, and both attempts' stderr stays in its
+error in `error`. Every
+attempt's output stays in that log, and every attempt's stderr stays in its
 companion `.stderr.txt` file. Process failures, hangs and forbidden tool
 calls fail without returning the report.
 
@@ -168,9 +170,11 @@ An incomplete observation cannot establish inactivity: readable counters and
 output are retained, and the inactivity interval starts again.
 ATM kills the agent and its process group. The failure names `limits.hang`.
 Child activity keeps the call from being marked hung. `limits.agent_timeout`
-applies to the whole call when configured. A hung worker asks its launcher as a failed check does (see
-[Checks](#checks)): `approve` runs Checks on the work it left, `fix` gives it
-one turn with the finding. Any other hung agent call fails its step.
+applies to the whole call when configured. When `agent` is listed in
+[`decisions.askable_steps`](configuration.md#decision-policy), a hung worker
+asks its launcher as a failed check does (see [Checks](#checks)): `approve`
+runs Checks on the work it left, `fix` gives it one turn with the finding.
+Otherwise, and for any other hung agent call, the step fails.
 
 ### Steering a working agent
 
@@ -217,9 +221,10 @@ at its next agent or check.
 
 ## Checks
 
-When the Agent writes to a destination disallowed by `sandbox.write_allowed`, its process
-exits with an error, or Checks, the slop detector or Delivery fails, the
-background run asks its launcher:
+When a step listed in [`decisions.askable_steps`](configuration.md#decision-policy)
+fails, the background run asks its launcher. By default these are Checks, the
+slop detector and Delivery; listing `agent` also asks when the Agent writes to a
+destination disallowed by `sandbox.write_allowed`, exits with an error or hangs:
 
 ```sh
 atm answer <run> approve --by <who>
@@ -230,8 +235,11 @@ atm answer <run> stop --by <who>
 `--by` names who answers; without it `atm answer` fails and the run keeps
 waiting.
 
-The `decision` event carries the finding, these three choices and whether the
-run is `resumable`. The clone and its work stay in place while the launcher
+The `decision` event carries the finding, the choices `decisions.answers`
+allows and whether the run is `resumable`. An answer outside those choices is
+refused. Once `decisions.max_fix_rounds` fix turns were answered, `fix` is no
+longer offered. When `decisions.answer_timeout` is set and passes with no
+answer, ATM records `stop` by `answer timeout`. The clone and its work stay in place while the launcher
 decides. `approve` records the finding and approval. On the screen, approved
 Checks rows show `✓` and `approved`, and the Checks row names who approved
 it; the failure stays in `report.json`. After an Agent failure, `approve`
@@ -283,11 +291,13 @@ and the ways out, are under [`e2e`](configuration.md#atmyaml). The first
 failed command asks the launcher with its last 60 lines as the finding. A
 command that commits fails the checks too.
 
-A red `test` or `lint` row first resolves itself once a run, before any
-question. A red `test` row runs Checks once more with no agent turn; when the
-`test` row then passes, the first red's finding is recorded in `report.json`
-under `flaky`. A `test` row still red, or a red `lint` row, gives the worker
-the turn `fix` gives, with the finding, and Checks runs again. A red after that
+A red row named in [`decisions.auto_fix_rows`](configuration.md#decision-policy),
+by default `test` or `lint`, first resolves itself once a run, before any
+question. A red `test` row runs Checks again with no agent turn, as many times
+as `decisions.flaky_reruns` allows (once by default); when the `test` row then
+passes, the first red's finding is recorded in `report.json` under `flaky`. A
+`test` row still red, or another red row in `decisions.auto_fix_rows`, gives
+the worker the turn `fix` gives, with the finding, and Checks runs again. A red after that
 turn asks the launcher. Other rows ask at once.
 
 Before `install`, Checks track changed Go test files matching
