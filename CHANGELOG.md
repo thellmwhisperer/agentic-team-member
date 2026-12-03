@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.24.1](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.24.0...v1.24.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* **run:** keep the Agent's context and compactions after the step and in report.json ([#762](https://github.com/thellmwhisperer/agentic-team-member/issues/762)) ([23f31f5](https://github.com/thellmwhisperer/agentic-team-member/commit/23f31f5a8e8f521e112a23177b2bd9fc8c6bbc2e))
+
 ## [1.24.0](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.23.3...v1.24.0) (2026-12-03)
 
 
