@@ -76,6 +76,25 @@ func TestRealScreenAgentRowContext(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) { showsAgentRowContext(t, c, models, openCodeAPI) })
 	}
 	t.Run("codex", codexContextRow)
+	hermesContextRows(t, models, openCodeAPI)
+}
+
+// A hermes worker's is the used and size of its last ACP usage_update. testdata/hermes-context.jsonl is a real
+// hermes 0.23.6 `hermes --ignore-rules acp` prompt's session/update lines of 3-Dec-2026, on a local model, its
+// session id taken out, and its config_option_update lines, which list the configured providers; its last call
+// used 14610 tokens of 262144.
+func hermesContextRows(t *testing.T, models, openCodeAPI string) {
+	hermes := fixture(t, "hermes-context.jsonl")
+	for _, c := range []struct{ name, stream, want string }{
+		{"hermes", hermes, "Agent  14.6K / 262K  "},
+		{"hermes window it does not say", strings.ReplaceAll(hermes, `"size":262144,`, ""), "Agent  14.6K / ?  "},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			fakeHermesOnPath(t)
+			t.Setenv("FAKE_ACP_STREAM", c.stream)
+			showsAgentRowContext(t, agentRowContext{name: c.name, harness: "hermes", want: c.want}, models, openCodeAPI)
+		})
+	}
 }
 
 type agentRowContext struct {

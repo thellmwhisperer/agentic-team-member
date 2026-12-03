@@ -653,6 +653,7 @@ func (s *stream) see(harness string, line []byte) {
 	s.noteSession(line)
 	if _, acp := config.ACP[harness]; acp {
 		s.show(s.acp(line))
+		s.showContext(harness, line, event{})
 		return
 	}
 	var e event
