@@ -82,6 +82,41 @@ func TestInstalledWorkerWritePolicy(t *testing.T) {
 	})
 }
 
+func TestMachineConfigSetsThePolicy(t *testing.T) {
+	bin, _ := installSandboxTestATM(t)
+	for _, tc := range []struct {
+		name, project string
+		restricted    bool
+	}{
+		{"inherits machine restriction", "", true},
+		{"repository allows writes", allowWorkerWrites, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			top := repo(t, "local", atmYAML+"ponytail: false\n"+tc.project)
+			machine := filepath.Join(os.Getenv("HOME"), ".config", "atm", "config.yaml")
+			if err := os.MkdirAll(filepath.Dir(machine), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			writeFixture(t, machine, restrictWorkerWrites)
+			file := filepath.Join(t.TempDir(), "worker-output")
+			command := fmt.Sprintf("touch %q", file)
+			t.Setenv("FAKE_AGENT_WORK", command+" && "+fixWork)
+			t.Setenv("FAKE_AGENT_STREAM", bashEvent("claude", command, ""))
+
+			rep := assertSandboxRun(t, bin, top, tc.restricted)
+			if tc.restricted {
+				want := "sandbox.write_allowed: [clone, scratch], from " + machine
+				if got := rep.node("agent").Reason; got == nil || *got != want {
+					t.Fatalf("agent step did not record %q", want)
+				}
+			}
+			if _, err := os.Stat(file); err != nil {
+				t.Fatalf("worker did not create its file outside the clone and scratch: %v", err)
+			}
+		})
+	}
+}
+
 func sandboxHermes(t *testing.T, tool string) string {
 	t.Helper()
 	dir := fakeHermesOnPath(t)
