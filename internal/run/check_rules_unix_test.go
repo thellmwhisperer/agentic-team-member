@@ -29,7 +29,8 @@ const twoCases = "package b\n\nfunc TestB(t *testing.T) {\n\tt.Run(\"first case\
 func TestCheckRulesComeFromConfig(t *testing.T) {
 	for name, check := range map[string]func(*testing.T){
 		"order, stop_on_first_red and extra": checkRulesOrder, "require_change": checkRulesRequireChange,
-		"test count": checkRulesTestCount, "require_test_file": checkRulesRequireTestFile,
+		"resume first red": checkRulesResumeFirstRed,
+		"test count":       checkRulesTestCount, "require_test_file": checkRulesRequireTestFile,
 		"tail lines": checkRulesTails, "restore_ignored_files and coverage_env": checkRulesIgnoredAndCoverage,
 		"preflight and base_green_workflows": checkRulesPreflight, "invalid values": checkRulesInvalid,
 		"preflight order": checkRulesPreflightOrder, "no test_file": checkRulesNoTestFile,
@@ -75,6 +76,51 @@ func checkRulesOrder(t *testing.T) {
 	if got := rows(rep); rep.FailedNode != "checks" || !strings.HasPrefix(rep.Reason, "lint: ") ||
 		got != once+" "+once {
 		t.Fatalf("want lint red, then test and spell run, got %s: %s", got, rep.Reason)
+	}
+}
+
+func checkRulesResumeFirstRed(t *testing.T) {
+	builtATM(t)
+	for _, first := range []string{"e2e", "lint"} {
+		t.Run(first+" first", func(t *testing.T) {
+			order, output, wantTurns := "e2e, lint", "e2e-red", 1
+			if first == "lint" {
+				order, output, wantTurns = "lint, e2e", "", 0
+			}
+			cfg := atmSet(checkRulesYAML, "lint", "echo lint-red; exit 1") +
+				"e2e: 'echo e2e-red; exit 1'\nchecks: {order: [" + order + "], stop_on_first_red: false}\n"
+			top := gitT(t, repo(t, "local", cfg), "rev-parse", "--show-toplevel")
+			call := filepath.Join(t.TempDir(), "call")
+			t.Setenv("FAKE_AGENT_CALL", call)
+			t.Setenv("FAKE_AGENT_STREAM", `{"type":"system","subtype":"init","session_id":"sess-1"}`+"\n")
+			t.Setenv("FAKE_AGENT_WORK", fixWork)
+			bin := followUpsServer(t, top)
+			followedRun(t, bin, top, 1, issueFile(t, issue))
+			label := lastRun(t, top, "failed")
+			assertLatestAttemptSaved(t, top, label, first, output)
+			rep := e2eReport(t, top, label)
+			if !strings.HasPrefix(rep.Reason, first+": ") ||
+				!strings.Contains(rows(rep), "e2e=failed") || !strings.Contains(rows(rep), "lint=failed") {
+				t.Fatalf("want both rows failed with %s reported first: %+v", first, rep)
+			}
+			evs := followedRun(t, bin, top, 1, "--resume", label)
+			turns := 0
+			for _, ev := range evs {
+				if ev["step"] == "agent turn after e2e" && ev["state"] == "started" {
+					turns++
+				}
+			}
+			if turns != wantTurns {
+				t.Fatalf("%s first: want %d e2e repair turns, got %d", first, wantTurns, turns)
+			}
+			if first == "e2e" {
+				prompt := sentPrompt("claude", agentCall(t, call))
+				if !strings.Contains(prompt, "\ne2e-red\n") || strings.Contains(prompt, "lint-red") {
+					t.Fatalf("e2e repair received the wrong failure output: %s", prompt)
+				}
+			}
+			assertLatestAttemptSaved(t, top, lastRun(t, top, "failed"), first, output)
+		})
 	}
 }
 

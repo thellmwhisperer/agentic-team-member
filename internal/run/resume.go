@@ -89,6 +89,7 @@ func (r *verdict) resumable(dir string) {
 					if cmd.Name == "e2e" {
 						p.E2EOutput = cmd.Tail
 					}
+					break
 				}
 			}
 			b, _ = json.MarshalIndent(p, "", "  ")
