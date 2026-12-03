@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.27.0](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.26.1...v1.27.0) (2026-12-03)
+
+
+### Features
+
+* **run:** let a run replace the fix turn's brief with --fix-brief-template ([#781](https://github.com/thellmwhisperer/agentic-team-member/issues/781)) ([1421dd5](https://github.com/thellmwhisperer/agentic-team-member/commit/1421dd55d1681587ec6805a35470e5f3c4af4401))
+
 ## [1.26.1](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.26.0...v1.26.1) (2026-12-03)
 
 
