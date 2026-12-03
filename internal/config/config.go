@@ -29,7 +29,7 @@ type Agent struct {
 	Effort  string `yaml:"effort"`
 }
 
-// Policy holds the optional settings shared by the installed defaults and repository configuration.
+// Policy holds the optional settings shared by the installed defaults, machine and repository.
 type Policy struct {
 	Sandbox struct {
 		RestrictWrites writeScope `yaml:"write_allowed"`
@@ -96,18 +96,19 @@ var ACP = map[string]struct {
 var required = []string{"install", "test", "typecheck", "lint", "test_file", "test_patterns", "docs_patterns",
 	"delivery"}
 
-// machine is ~/.config/atm/config.yaml: the agent, screen and repository fallbacks. Other keys land in Unknown.
+// machine is ~/.config/atm/config.yaml: policy, agent, screen and repository fallbacks. Other keys land in Unknown.
 type machine struct {
+	Policy                 `yaml:",inline"`
 	Harness, Model, Effort string
 	Screen                 string
 	RepositoryOverrides    map[string]yaml.Node `yaml:"repository_overrides"`
 	Unknown                map[string]any       `yaml:",inline"`
 }
 
-// readMachine reads home's config.yaml. A project key there is an error; any other key it does not know is
-// ignored, named once on stderr, so a retired key never breaks a machine.
-func readMachine(home string) (machine, error) {
-	m := machine{Harness: "claude"}
+// readMachine decodes home's config.yaml over the inherited policy. A project key there is an error;
+// any other unknown key is ignored and named once on stderr, so a retired key never breaks a machine.
+func readMachine(home string, inherited Policy) (machine, error) {
+	m := machine{Policy: inherited, Harness: "claude"}
 	path := filepath.Join(home, ".config", "atm", "config.yaml")
 	keys, err := decode(path, &m)
 	if err != nil {
@@ -122,12 +123,13 @@ func readMachine(home string) (machine, error) {
 		}
 		fmt.Fprintln(os.Stderr, "config: ignored key", k)
 	}
+	m.Sandbox.From = writeSource(keys, path, m.Sandbox.From)
 	return m, nil
 }
 
 // KeepScreen says whether home's machine config keeps the screen open after the run and gate end.
 func KeepScreen(home string) (bool, error) {
-	m, err := readMachine(home)
+	m, err := readMachine(home, Policy{})
 	return m.Screen == "keep", err
 }
 
@@ -188,11 +190,7 @@ func MachineRepo(root, home string, flags Agent) (Config, error) {
 // load is Load with .atm.yaml, which project names, decoded over its argument by decodeProject.
 func load(project, home string, flags Agent,
 	decodeProject func(*Config, machine) (map[string]any, error)) (Config, error) {
-	m, err := readMachine(home)
-	if err != nil {
-		return Config{}, err
-	}
-	c := Config{Agent: Agent{Harness: m.Harness, Model: m.Model, Effort: m.Effort}, Ponytail: true}
+	c := Config{Ponytail: true}
 	exe, err := os.Executable()
 	if err == nil {
 		exe, err = filepath.EvalSymlinks(exe)
@@ -206,6 +204,12 @@ func load(project, home string, flags Agent,
 		return c, err
 	}
 	c.Sandbox.From = writeSource(keys, defaults, "")
+	m, err := readMachine(home, c.Policy)
+	if err != nil {
+		return Config{}, err
+	}
+	c.Policy = m.Policy
+	c.Agent = Agent{Harness: m.Harness, Model: m.Model, Effort: m.Effort}
 	keys, err = decodeProject(&c, m)
 	if err != nil {
 		return c, err

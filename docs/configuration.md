@@ -37,12 +37,12 @@ a required `.atm.yaml` key there still fails.
 |-------|-------|------|
 | Built-in defaults | the binary | `harness: claude`, `screen: close` |
 | Installed defaults | `../share/atm/defaults.yaml` relative to the binary's directory | `sandbox.write_allowed: any` |
-| Your machine | `~/.config/atm/config.yaml` | `harness`, `model`, `effort`, `screen`, `repository_overrides` |
+| Your machine | `~/.config/atm/config.yaml` | Any policy key from the installed defaults, plus `harness`, `model`, `effort`, `screen`, `repository_overrides` |
 | The repository | `.atm.yaml` at its root, as the base ref has it committed; otherwise the machine's matching `repository_overrides` entry | keys in [`.atm.yaml`](#atmyaml) below |
 | One run | `atm run` flags | [`--follow`](how-a-run-flows.md#following-one-run), `--base-ref`, `--harness`, `--model`, `--effort`, `--system-prompt`, [text overrides](#text-overrides), `--harness-arg`, `--env`, `--skip`, `--resume` |
 
 `install.sh` creates the defaults file and preserves it on reinstall.
-With the file missing, writes are allowed anywhere.
+If no layer sets a write policy, writes are allowed anywhere.
 
 `atm run --system-prompt <file> <issue>` appends the file's full text after
 the installed `SYSTEM.md` in the worker's system instructions. The file is
@@ -116,7 +116,7 @@ file; a run of a GitHub issue reads the issue template when it reads the issue.
 
 ## `~/.config/atm/config.yaml`
 
-Optional. It selects your agent and screen behaviour and can supply configuration for repositories without a committed `.atm.yaml`.
+Optional. It selects your agent and screen behaviour, can set a policy key for every repository, and can supply configuration for repositories without a committed `.atm.yaml`.
 
 | Key | Meaning |
 |-----|---------|
@@ -124,6 +124,7 @@ Optional. It selects your agent and screen behaviour and can supply configuratio
 | `model` | Its model; empty is the CLI's default |
 | `effort` | Its effort; empty is the CLI's default |
 | `screen` | `close` (default) closes the terminal screen when the run and its gate end. `keep` leaves the boxes and keys working until `q` or Ctrl+C. Any other value fails `atm doctor`, naming `screen`, `close` and `keep` |
+| `sandbox` | Sets the machine's [worker write policy](#atmyaml). A repository can override it |
 | `repository_overrides` | Map from `origin`'s `owner/name` to a complete repository configuration, used only when the base ref has no `.atm.yaml` |
 
 ```yaml
