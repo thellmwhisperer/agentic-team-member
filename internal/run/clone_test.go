@@ -94,15 +94,12 @@ func TestRunDiesWhenCloneFails(t *testing.T) {
 	}{
 		{name: "missing base ref", atm: atmYAML, args: []string{"--base-ref", "nope"}, why: `base ref "nope"`},
 		{name: "install fails", atm: atmInstall("echo broken >&2; exit 3"), why: "broken"},
-		{name: "install times out", atm: atmInstall(`while :; do :; done`), why: "timed out"},
+		{name: "install times out", why: "timed out",
+			atm: atmInstall(`while :; do :; done`) + "limits:\n  helper_timeout: 2s\n"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			root := repo(t, "https://example.com/owner/repo.git", c.atm)
-			if c.name == "install times out" {
-				defer func(d time.Duration) { timeout = d }(timeout)
-				timeout = 2 * time.Second
-			}
 			var out bytes.Buffer
 			err := Run("t", append(c.args, issueFile(t, issue)), &out, io.Discard)
 			if err == nil || !strings.Contains(err.Error(), c.why) {

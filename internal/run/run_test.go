@@ -454,7 +454,7 @@ func Run(label string, args []string, out, summary io.Writer) error {
 	}
 	root, err := git("", "rev-parse", "--show-toplevel")
 	if err != nil {
-		return runAt(label, "main", args, out, summary)
+		return runAt(label, "main", args, nil, out, summary)
 	}
 	if *base == "" {
 		*base = "main"
@@ -463,7 +463,7 @@ func Run(label string, args []string, out, summary io.Writer) error {
 	if _, _, err = resuming(root, *resume, base); err != nil {
 		return err
 	}
-	return runAt(label, *base, args, out, summary)
+	return runAt(label, *base, args, nil, out, summary)
 }
 
 func localFetch(t *testing.T, root, origin, source string) {

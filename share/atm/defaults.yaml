@@ -1,0 +1,16 @@
+sandbox:
+  write_allowed: any
+limits:
+  hang: 10m
+  helper_timeout: 10m
+  checks_timeout: 0s
+  delivery_timeout: 0s
+  agent_timeout: 0s
+  scratch_retention: 168h
+  scratch_per_call: true
+  history_runs: 200
+  server_idle: 10m
+  hello_limit: 2m
+  plan_poll: 1m
+  plan_remind: 30m
+  plan_depends_heading: Depends on

@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/thellmwhisperer/agentic-team-member/internal/config"
 	"github.com/thellmwhisperer/agentic-team-member/internal/run"
 )
 
@@ -30,22 +31,19 @@ type Plan struct {
 
 // Ticket is an issue of a plan.
 type Ticket struct {
-	Issue         *int   `json:"issue"`
-	DependsOn     []int  `json:"depends_on"`
-	ConflictsWith []int  `json:"conflicts_with"`
-	Hold          any    `json:"hold"` // a reason; none, false or "" is no hold
-	HoldOwner     string `json:"hold_owner"`
+	Issue         *int  `json:"issue"`
+	DependsOn     []int `json:"depends_on"`
+	ConflictsWith []int `json:"conflicts_with"`
+	Hold          any   `json:"hold"` // a reason; none, false or "" is no hold
 }
 
-// Status is what a plan says now: its open tickets, those that can launch, those that wait, on the CoS or on
-// Javi, those going, and the free slots.
+// Status lists the open, ready, held and working tickets, and the free slots.
 type Status struct {
-	Open      []int `json:"open"`
-	Ready     []int `json:"ready"`
-	CosHolds  []int `json:"cos_holds"`
-	JaviHolds []int `json:"javi_holds"`
-	Working   []int `json:"working"`
-	Free      int   `json:"free"`
+	Open    []int `json:"open"`
+	Ready   []int `json:"ready"`
+	Holds   []int `json:"holds"`
+	Working []int `json:"working"`
+	Free    int   `json:"free"`
 }
 
 // Issue is a GitHub issue as the plan needs it.
@@ -101,20 +99,19 @@ func GitHub(repo string) func(int) (Issue, error) {
 	}
 }
 
-var (
-	dependsSection = regexp.MustCompile(`(?ms)^##[ \t]+Depends on[ \t]*\r?$(.*?)(?:^##[ \t]|\z)`)
-	issueRef       = regexp.MustCompile(`#(\d+)`)
-)
+var issueRef = regexp.MustCompile(`#(\d+)`)
 
 // Read is plan p's status now in the repository at root, its issues read with issue.
-func Read(p Plan, root string, issue func(int) (Issue, error)) (Status, error) {
-	s := Status{Open: []int{}, Ready: []int{}, CosHolds: []int{}, JaviHolds: []int{}, Working: []int{}}
+func Read(p Plan, root string, issue func(int) (Issue, error), heading string) (Status, error) {
+	s := Status{Open: []int{}, Ready: []int{}, Holds: []int{}, Working: []int{}}
 	last, agents, err := runs(root)
 	if err != nil {
 		return s, err
 	}
 	s.Free = *p.MaxActive - agents
-	r := &reader{issue: issue, issues: map[int]Issue{}, last: last}
+	heading = regexp.QuoteMeta(strings.TrimSpace(heading))
+	section := regexp.MustCompile(`(?ms)^##[ \t]+` + heading + `[ \t]*\r?$(.*?)(?:^##[ \t]|\z)`)
+	r := &reader{issue: issue, issues: map[int]Issue{}, last: last, dependsSection: section}
 	for _, t := range p.Tickets {
 		n := *t.Issue
 		if slices.Contains(p.Excluded, n) || !r.open(n) {
@@ -122,11 +119,8 @@ func Read(p Plan, root string, issue func(int) (Issue, error)) (Status, error) {
 		}
 		s.Open = append(s.Open, n)
 		held := t.Hold != nil && t.Hold != false && t.Hold != ""
-		switch {
-		case held && t.HoldOwner == "javi":
-			s.JaviHolds = append(s.JaviHolds, n)
-		case held:
-			s.CosHolds = append(s.CosHolds, n)
+		if held {
+			s.Holds = append(s.Holds, n)
 		}
 		going := r.going(n)
 		if going {
@@ -141,10 +135,11 @@ func Read(p Plan, root string, issue func(int) (Issue, error)) (Status, error) {
 
 // reader reads each issue once, and keeps the first error.
 type reader struct {
-	issue  func(int) (Issue, error)
-	issues map[int]Issue
-	last   map[string]string // how the last run of each issue stands
-	err    error
+	issue          func(int) (Issue, error)
+	issues         map[int]Issue
+	last           map[string]string // how the last run of each issue stands
+	err            error
+	dependsSection *regexp.Regexp
 }
 
 func (r *reader) get(n int) Issue {
@@ -169,7 +164,7 @@ func (r *reader) going(n int) bool {
 // with a ticket going, named in either one's conflicts_with.
 func (r *reader) blocked(p Plan, t Ticket) bool {
 	n, deps := *t.Issue, slices.Clone(t.DependsOn)
-	if m := dependsSection.FindStringSubmatch(r.get(n).Body); m != nil {
+	if m := r.dependsSection.FindStringSubmatch(r.get(n).Body); m != nil {
 		for _, ref := range issueRef.FindAllStringSubmatch(m[1], -1) {
 			d, _ := strconv.Atoi(ref[1])
 			deps = append(deps, d)
@@ -197,24 +192,18 @@ func runs(root string) (last map[string]string, agents int, err error) {
 	return last, agents, nil
 }
 
-const (
-	poll   = time.Minute
-	remind = 30 * time.Minute
-)
-
-// Follow reads the plan at path and its status every minute until no ticket is open, then writes plan_closed.
-// It writes the status to out, a JSON line, when it changes, and again every 30 minutes while a ticket can launch
-// or the CoS holds one. Issue and runs-file errors go to errOut and it tries again.
+// Follow reads the plan until no ticket is open, then writes plan_closed. It writes the status
+// when it changes or when a reminder is due for ready or held tickets.
 func Follow(path, root string, issue func(int) (Issue, error), out, errOut io.Writer, now func() time.Time,
-	sleep func(time.Duration)) error {
+	sleep func(time.Duration), limits config.Limits) error {
 	var last []byte
 	var wrote time.Time
-	for ; ; sleep(poll) {
+	for ; ; sleep(limits.PlanPoll) {
 		p, err := Load(path)
 		if err != nil {
 			return err
 		}
-		s, err := Read(p, root, issue)
+		s, err := Read(p, root, issue, limits.PlanDependsHeading)
 		if err != nil {
 			_, _ = fmt.Fprintln(errOut, "atm:", err)
 			continue
@@ -224,8 +213,8 @@ func Follow(path, root string, issue func(int) (Issue, error), out, errOut io.Wr
 			return err
 		}
 		line, _ := json.Marshal(s)
-		urgent := len(s.Ready) > 0 && s.Free > 0 || len(s.CosHolds) > 0
-		if bytes.Equal(line, last) && (!urgent || now().Sub(wrote) < remind) {
+		urgent := len(s.Ready) > 0 && s.Free > 0 || len(s.Holds) > 0
+		if bytes.Equal(line, last) && (!urgent || limits.PlanRemind == 0 || now().Sub(wrote) < limits.PlanRemind) {
 			continue
 		}
 		if _, err := out.Write(append(line, '\n')); err != nil {

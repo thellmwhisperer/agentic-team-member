@@ -252,9 +252,8 @@ func checkCommands(t *testing.T, name string, rep obj, pre string) {
 }
 
 func TestTimeoutsUseTheFormatter(t *testing.T) {
-	defer func(d time.Duration) { timeout = d }(timeout)
-	timeout = 2 * time.Second
-	if _, err := sh(t.TempDir(), "while :; do :; done"); err == nil || !strings.Contains(err.Error(), "after 2.0 s") {
+	_, _, err := shOutput(t.TempDir(), "while :; do :; done", 2*time.Second)
+	if err == nil || !strings.Contains(err.Error(), "after 2.0 s") {
 		t.Fatalf("want the timeout in the formatter's words, got %v", err)
 	}
 }

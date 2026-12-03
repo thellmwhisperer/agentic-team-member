@@ -37,7 +37,7 @@ const Usage = "usage: atm run [--follow] [--base-ref r] [--harness h] [--model m
 // Its report, briefs and logs go to .atm/runs/<label>/ (runDir): each node's start and end go to out, one JSON
 // object a line, and to report.json there; the summary goes to summary. ExitCode turns its error into atm's
 // exit code. With --resume, it picks up the work a failed run kept.
-func runAt(label, ref string, args []string, out, summary io.Writer) (err error) {
+func runAt(label, ref string, args []string, limits *config.Limits, out, summary io.Writer) (err error) {
 	args, base, resume, a, skips, err := parseArgs(args)
 	if err != nil {
 		return err
@@ -59,7 +59,7 @@ func runAt(label, ref string, args []string, out, summary io.Writer) (err error)
 		return err
 	}
 	repo := GitHubRepo()
-	c, err := configureAgent(root, start, label, a)
+	c, err := configureAgent(root, start, label, a, limits)
 	if err != nil {
 		return err
 	}
@@ -84,7 +84,7 @@ func runAt(label, ref string, args []string, out, summary io.Writer) (err error)
 	r.step("clone", func() (ev map[string]any, err error) {
 		r.sweep(root, repo)
 		var install []cmdResult
-		dir, sha, install, err = clone(root, start, c.Install, repo, r.live)
+		dir, sha, install, err = clone(root, start, c.Install, repo, r.live, c.Limits.HelperTimeout)
 		r.node("clone").ClonePath = dir
 		return map[string]any{"clone": dir, "sha": sha, "commands": install}, err
 	})
@@ -111,6 +111,7 @@ func prepareSkippedRun(a *agent, c config.Config, skips []string, out io.Writer)
 	c = skipping(c, skips)
 	r := a.verdict(out)
 	r.Agent.TextOverrides = a.textMetadata()
+	r.Limits = &c.Limits
 	policy := "sandbox.write_allowed: any"
 	if c.Sandbox.RestrictWrites {
 		policy = "sandbox.write_allowed: [clone, scratch]"
@@ -163,7 +164,7 @@ func (a *agent) ponytailStep(r *verdict, root, dir, sha string, i Issue, c confi
 	}
 }
 
-func configureAgent(root, ref, label string, a *agent) (config.Config, error) {
+func configureAgent(root, ref, label string, a *agent, limits *config.Limits) (config.Config, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return config.Config{}, err
@@ -174,6 +175,8 @@ func configureAgent(root, ref, label string, a *agent) (config.Config, error) {
 	}
 	a.Agent, a.root, a.dir = c.Agent, root, runDir(root, label)
 	a.restrictWrites = bool(c.Sandbox.RestrictWrites)
+	c.Limits = *cmp.Or(limits, &c.Limits)
+	a.limits = c.Limits
 	return c, nil
 }
 
@@ -420,8 +423,7 @@ var nonSlug = regexp.MustCompile(`[^a-z0-9]+`)
 // deliver puts the run's work in clone, at base commit sha, on branch atm/<slug>-<timestamp> (onBranch),
 // rewrites report.json with its SHA and runs the delivery command line in clone, its output on screen and in
 // delivery-output.txt next to report.json. ATM never pushes: that is line's business.
-// line has no ceiling: it lasts as long as what it hands the work to. SIGINT and SIGTERM cancel its
-// process group. Its exit status is the delivery result.
+// The policy deadline, SIGINT and SIGTERM cancel its process group. Its exit status is the delivery result.
 // ponytail: line gets the clone after the slop detector.
 func deliver(r *verdict, root, clone, sha, base, line string, i Issue, screen io.Writer) {
 	if line == "" {
@@ -452,7 +454,9 @@ func deliver(r *verdict, root, clone, sha, base, line string, i Issue, screen io
 		// Its sub-row carries state and time only: emitting the output in a nested check event would duplicate it.
 		r.live(map[string]any{"check": "command", "state": "started"})
 		took := timed(func() {
-			tail, err = tee(ctx, io.MultiWriter(f, screen), clone, line, "ATM_TITLE="+i.Title, "ATM_ISSUE="+issue,
+			ctx, cancel := withLimit(ctx, r.Limits.DeliveryTimeout, "delivery_timeout")
+			defer cancel()
+			tail, _, err = teeRun(ctx, io.MultiWriter(f, screen), clone, line, "ATM_TITLE="+i.Title, "ATM_ISSUE="+issue,
 				"ATM_ISSUE_TEXT="+i.Text, "ATM_INTENT="+intent(i.Text, tombs), "ATM_BRANCH="+branch,
 				"ATM_CLONE="+clone, "ATM_REPORT="+r.path, "ATM_PONYTAIL="+cuts)
 		})
@@ -586,9 +590,17 @@ func writeBrief(path string, i Issue, c config.Config, text string) (string, map
 // runDir is the directory of run label in the repository at root, which nothing removes.
 func runDir(root, label string) string { return filepath.Join(root, ".atm", "runs", label) }
 
-// timeout is the limit for commands other than the agent, the checks and delivery.
-// ponytail: command kills only the command itself; a process group, as sh uses, is the upgrade.
-var timeout = 10 * time.Minute
+// helperLimit finds the policy of the run owning dir, or the installed policy for bootstrap commands.
+func helperLimit(dir string) time.Duration {
+	if r, ok := byClone.Load(dir); ok && r.(*verdict).Limits != nil {
+		return r.(*verdict).Limits.HelperTimeout
+	}
+	limits, err := config.InstalledLimits()
+	if err != nil {
+		return config.DefaultLimits().HelperTimeout // the config preflight reports the read error
+	}
+	return limits.HelperTimeout
+}
 
 // command runs name in dir, "" for the working directory, and returns its trimmed stdout; a failure or a
 // timeout carries stderr.
@@ -599,19 +611,30 @@ func command(dir, name string, args ...string) (string, error) {
 
 // commandIn is command with stdin, nil for none, and its stdout as it came.
 func commandIn(stdin io.Reader, dir, name string, args ...string) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	return commandWithLimit(stdin, dir, helperLimit(dir), name, args...)
+}
+
+func commandWithLimit(stdin io.Reader, dir string, limit time.Duration, name string, args ...string) (string, error) {
+	ctx, cancel := withLimit(context.Background(), limit, "helper_timeout")
 	defer cancel()
 	cmd := exec.CommandContext(ctx, name, args...)
 	var stderr bytes.Buffer
 	cmd.Dir, cmd.Stdin, cmd.Stderr, cmd.WaitDelay = dir, stdin, &stderr, time.Second
-	out, err := cmd.Output()
-	if ctx.Err() != nil {
-		err = fmt.Errorf("timed out after %s", Human(timeout))
-	}
+	out, err := helperOutput(ctx, cmd)
 	if err != nil {
 		return "", fmt.Errorf("%s %s: %w: %s", name, strings.Join(args, " "), err, strings.TrimSpace(stderr.String()))
 	}
 	return string(out), nil
+}
+
+func helperOutput(ctx context.Context, cmd *exec.Cmd) ([]byte, error) {
+	_, closeGroup, _ := ownGroup(cmd)
+	defer closeGroup()
+	out, err := cmd.Output()
+	if ctx.Err() != nil {
+		err = context.Cause(ctx)
+	}
+	return out, err
 }
 
 func git(dir string, args ...string) (string, error) {

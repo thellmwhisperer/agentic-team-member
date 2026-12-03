@@ -75,8 +75,7 @@ jobs:
             go build -ldflags "-X github.com/thellmwhisperer/agentic-team-member/internal/buildinfo.Version=${TAG} -X github.com/thellmwhisperer/agentic-team-member/internal/buildinfo.Commit=${COMMIT} -X github.com/thellmwhisperer/agentic-team-member/internal/buildinfo.Date=${DATE}" \
             -o dist/atm ./cmd/atm
           ARCHIVE="dist/atm-${TAG}-${GOOS}-${GOARCH}.tar.gz"
-          cp -R share dist/share
-          tar -C dist -czf "$ARCHIVE" atm share
+          tar -C dist -czf "$ARCHIVE" atm -C "$PWD" share/atm
           echo "ARCHIVE=$ARCHIVE" >> "$GITHUB_ENV"
 
       - name: Upload release asset

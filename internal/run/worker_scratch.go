@@ -9,11 +9,9 @@ import (
 	"time"
 )
 
-const workerScratchRetention = 7 * 24 * time.Hour
-
 // Both snapshots come from the server's lock, so a newly started run cannot look archived.
-func sweepWorkerScratch(runs string, entries []os.DirEntry, outcomes map[string]Outcome) {
-	cutoff := time.Now().Add(-workerScratchRetention)
+func sweepWorkerScratch(runs string, entries []os.DirEntry, outcomes map[string]Outcome, retention time.Duration) {
+	cutoff := time.Now().Add(-retention)
 	for _, entry := range entries {
 		if !entry.IsDir() {
 			continue

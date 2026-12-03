@@ -3,6 +3,7 @@
 package run
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"fmt"
 	"os"
@@ -42,8 +43,12 @@ func TestWorkerWritesOutsideTheCloneAsConfigured(t *testing.T) {
 			}
 		})
 	}
-	if b, err := os.ReadFile(defaults); err != nil || string(b) != allowWorkerWrites {
-		t.Fatalf("installed defaults = %q, %v", b, err)
+	want, err := os.ReadFile(filepath.Join(repoShare, "defaults.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(defaults); err != nil || !bytes.Equal(b, want) {
+		t.Fatalf("installed defaults = %q, %v; want %q", b, err, want)
 	}
 }
 

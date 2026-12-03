@@ -41,7 +41,7 @@ func TestCloneCopiesOnlySlopslintCache(t *testing.T) {
 					}
 				}
 			}
-			dir, _, _, err := clone(root, "main", "", "", nil)
+			dir, _, _, err := clone(root, "main", "", "", nil, helperLimit(root))
 			t.Cleanup(func() {
 				if err := release(dir, ""); err != nil {
 					t.Error(err)

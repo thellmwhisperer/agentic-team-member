@@ -52,7 +52,7 @@ func TestPlanCountsRunWaitingForAnswerAsWorking(t *testing.T) {
 	t.Setenv("PATH", tools+string(os.PathListSeparator)+os.Getenv("PATH"))
 	cmd := exec.Command(bin, "axi", "plan", "--json", filepath.Join(tools, "plan.json"))
 	cmd.Dir = top
-	want := `{"open":[2],"ready":[],"cos_holds":[],"javi_holds":[],"working":[2],"free":3}` + "\n"
+	want := `{"open":[2],"ready":[],"holds":[],"working":[2],"free":3}` + "\n"
 	if out, err := cmd.CombinedOutput(); err != nil || string(out) != want {
 		t.Fatalf("atm axi plan: %v\n%s\nwant\n%s", err, out, want)
 	}

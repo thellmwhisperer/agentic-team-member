@@ -3,6 +3,7 @@ package plan
 import (
 	"errors"
 	"fmt"
+	"github.com/thellmwhisperer/agentic-team-member/internal/config"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -56,7 +57,7 @@ func status(t *testing.T, g *gh, plan string, runs ...string) Status {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := Read(p, root, g.issue)
+	s, err := Read(p, root, g.issue, config.DefaultLimits().PlanDependsHeading)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +98,7 @@ func TestReadSaysWhichTicketsCanLaunch(t *testing.T) {
 			Status{Open: ints(), Ready: ints(), Free: 3}},
 		{"holds wait on the CoS or on Javi", gh{}, `{"version":1,"max_active":2,"tickets":[{"issue":1,"hold":"PR first"},` +
 			`{"issue":2,"hold":"his call","hold_owner":"javi"}]}`,
-			nil, Status{Open: ints(1, 2), Ready: ints(), CosHolds: ints(1), JaviHolds: ints(2), Free: 2}},
+			nil, Status{Open: ints(1, 2), Ready: ints(), Holds: ints(1, 2), Free: 2}},
 		{"closed and excluded tickets are in no list", gh{closed: map[int]bool{1: true}},
 			`{"version":1,"max_active":2,"tickets":[{"issue":1},{"issue":2,"hold":"x"},{"issue":3}],"excluded":[2,3]}`,
 			nil, Status{Open: ints(), Ready: ints(), Free: 2}},
@@ -113,7 +114,7 @@ func TestReadSaysWhichTicketsCanLaunch(t *testing.T) {
 			[]string{runLine("2", "running", "delivery")}, Status{Open: ints(1), Ready: ints(1), Free: 2}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			for _, l := range []*[]int{&c.want.CosHolds, &c.want.JaviHolds, &c.want.Working} {
+			for _, l := range []*[]int{&c.want.Holds, &c.want.Working} {
 				if *l == nil {
 					*l = ints()
 				}
@@ -161,7 +162,8 @@ func follow(t *testing.T, g *gh, plan string, at map[int]func()) (lines []string
 	out := writer(func(b []byte) {
 		lines = append(lines, fmt.Sprintf("%d %s", minute(), strings.TrimSuffix(string(b), "\n")))
 	})
-	if err := Follow(path, root, g.issue, out, &errOut, func() time.Time { return clock }, sleep); err != nil {
+	if err := Follow(path, root, g.issue, out, &errOut, func() time.Time { return clock }, sleep,
+		config.DefaultLimits()); err != nil {
 		t.Fatal(err)
 	}
 	return lines, errOut.String()
@@ -173,9 +175,9 @@ func (w writer) Write(b []byte) (int, error) { w(b); return len(b), nil }
 
 func TestFollowWritesWhenThePlanChangesUntilItCloses(t *testing.T) {
 	const (
-		ready   = `{"open":[1],"ready":[1],"cos_holds":[],"javi_holds":[],"working":[],"free":2}`
-		blocked = `{"open":[2],"ready":[],"cos_holds":[],"javi_holds":[],"working":[],"free":2}`
-		javi    = `{"open":[3],"ready":[],"cos_holds":[],"javi_holds":[3],"working":[],"free":2}`
+		ready   = `{"open":[1],"ready":[1],"holds":[],"working":[],"free":2}`
+		blocked = `{"open":[2],"ready":[],"holds":[],"working":[],"free":2}`
+		javi    = `{"open":[3],"ready":[],"holds":[3],"working":[],"free":2}`
 		closed  = `{"event":"plan_closed"}`
 	)
 	for _, c := range []struct {
@@ -194,10 +196,10 @@ func TestFollowWritesWhenThePlanChangesUntilItCloses(t *testing.T) {
 				return map[int]func(){5: func() { g.closed[1] = true }, 10: func() { g.closed[2] = true }}
 			},
 			[]string{"0 " + blocked, "5 " + strings.Replace(blocked, `"ready":[]`, `"ready":[2]`, 1), "10 " + closed}, ""},
-		{"holds on Javi alone are not repeated",
+		{"holds are repeated regardless of owner",
 			`{"version":1,"max_active":2,"tickets":[{"issue":3,"hold":"his call","hold_owner":"javi"}]}`,
 			func(g *gh) map[int]func() { return map[int]func(){90: func() { g.closed[3] = true }} },
-			[]string{"0 " + javi, "90 " + closed}, ""},
+			[]string{"0 " + javi, "30 " + javi, "60 " + javi, "90 " + closed}, ""},
 		{"a gh that fails once does not end it",
 			`{"version":1,"max_active":2,"tickets":[{"issue":3,"hold":"his call","hold_owner":"javi"}]}`,
 			func(g *gh) map[int]func() {

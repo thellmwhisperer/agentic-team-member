@@ -119,7 +119,7 @@ func checksStashRunDir(t *testing.T, root string) string {
 
 func checksStashClone(t *testing.T, root string) (string, string) {
 	t.Helper()
-	dir, sha, _, err := clone(root, "main", "", "", nil)
+	dir, sha, _, err := clone(root, "main", "", "", nil, helperLimit(root))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -608,7 +608,7 @@ func TestRedClassificationUsesOutputBeyondTheDisplayedTail(t *testing.T) {
 	command.WriteString("printf '%s\\n' ")
 	command.WriteString("'_________________________ ERROR collecting test_bad.py _________________________'; ")
 	command.WriteString("i=0; while [ $i -lt 65 ]; do printf 'line %s\\n' \"$i\"; i=$((i+1)); done")
-	tail, output, err := shOutput(t.TempDir(), command.String(), timeout)
+	tail, output, err := shOutput(t.TempDir(), command.String(), helperLimit(""))
 	if err != nil || strings.Contains(tail, "ERROR collecting") || !strings.Contains(output, "ERROR collecting") {
 		t.Fatalf("want only the full output to retain the collection error; tail: %q", tail)
 	}
@@ -621,17 +621,17 @@ func TestRunChecksTheProofOfEachTaskType(t *testing.T) {
 			if c.binary {
 				t.Setenv("ATM_TEST_BINARY", executedBinary(t))
 			}
-			root := repo(t, "https://example.com/owner/repo.git", cmp.Or(c.atm, atmYAML))
+			cfg := cmp.Or(c.atm, atmYAML)
+			if c.hang {
+				cfg += "limits:\n  helper_timeout: 2s\n"
+			}
+			root := repo(t, "https://example.com/owner/repo.git", cfg)
 			commitBase(t, root, "lib.sh", c.lib)
 			commitBase(t, root, ".gitignore", c.ignore)
 			commitBase(t, root, "hooks_test.sh", c.hooks)
 			commitFiles(t, root, "", c.files)
 			if c.work != "" {
 				t.Setenv("FAKE_AGENT_WORK", c.work)
-			}
-			if c.hang {
-				defer func(d time.Duration) { timeout = d }(timeout)
-				timeout = 2 * time.Second
 			}
 			var out bytes.Buffer
 			err := Run("t", []string{issueFile(t, "# Retry\nType: "+c.typ+"\nRetry once.\n")}, &out, io.Discard)

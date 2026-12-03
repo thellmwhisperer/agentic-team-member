@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/thellmwhisperer/agentic-team-member/internal/buildinfo"
+	"github.com/thellmwhisperer/agentic-team-member/internal/config"
 )
 
 // verdict is report.json, written at every node's start and end: why the run stopped, then each node's result,
@@ -22,6 +23,7 @@ type verdict struct {
 	FailedNode string         `json:"failed_node"`
 	Reason     string         `json:"reason"`
 	Agent      *AgentSettings `json:"agent,omitempty"`
+	Limits     *config.Limits `json:"limits,omitempty"`
 	Nodes      []*node        `json:"nodes"`
 	Units      []unitResult   `json:"units"`
 	Reproofs   []unitResult   `json:"reproofs"`

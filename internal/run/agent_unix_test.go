@@ -30,11 +30,11 @@ func TestRunKillsTheAgentGroup(t *testing.T) {
 		{name: "SIGTERM, orphan", why: "interrupted", mode: "hang-orphan", sig: syscall.SIGTERM},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			root := repo(t, "https://example.com/owner/repo.git", atmYAML)
+			cfg := atmYAML
 			if c.sig == 0 {
-				defer func(d string) { hangAfter = d }(hangAfter)
-				hangAfter = "3s"
+				cfg += "limits:\n  hang: 3s\n"
 			}
+			root := repo(t, "https://example.com/owner/repo.git", cfg)
 			// The grandchild writes its pid to a fifo: reading it blocks until the agent's group is up.
 			fifo := filepath.Join(t.TempDir(), "pid")
 			if err := syscall.Mkfifo(fifo, 0o600); err != nil {

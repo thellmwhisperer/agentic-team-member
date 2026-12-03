@@ -49,6 +49,7 @@ type agent struct {
 	texts            map[string]*runSystemPrompt
 	scratch          string // the call's scratch directory, also its TMPDIR
 	restrictWrites   bool
+	limits           config.Limits
 	root, dir        string
 	follow           bool // atm run --follow: the launching process watches the run itself
 	// installed are the defaults installed beside atm, by text name.
@@ -370,11 +371,8 @@ func (a agent) exec(
 		return nil, "", "", err
 	}
 	defer func() { _ = stderr.Close() }()
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	ctx, hang, stop := a.processContext()
 	defer stop()
-	ctx, hang := context.WithCancelCause(ctx)
-	defer hang(nil)
-	defer context.AfterFunc(runCtx(a.dir), func() { hang(errStopped) })() // atm stop kills its group too
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 	cmd.Dir, cmd.Stdin, cmd.WaitDelay = clone, strings.NewReader(stdin), time.Second
 	cmd.Env = append(slices.DeleteFunc(os.Environ(), func(kv string) bool {
@@ -396,7 +394,9 @@ func (a agent) exec(
 	}
 	s := a.newStream(clone, cmd.Environ())
 	s.restrictWrites = a.restrictWrites
-	s.started = func(pid int) { go watchHang(ctx, hang, pid, &s.heard) }
+	if limit := a.limits.Hang; limit > 0 {
+		s.started = func(pid int) { go watchHang(ctx, hang, pid, &s.heard, limit) }
+	}
 	if err := s.talk(cmd, f, a.Harness, stdin); err != nil {
 		return nil, "", "", err
 	}
@@ -405,12 +405,26 @@ func (a agent) exec(
 	return s.acpEnded(exit, cause, err)
 }
 
+func (a agent) processContext() (context.Context, context.CancelCauseFunc, func()) {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	ctx, deadline := withLimit(ctx, a.limits.AgentTimeout, "agent_timeout")
+	ctx, cancel := context.WithCancelCause(ctx)
+	leave := context.AfterFunc(runCtx(a.dir), func() { cancel(errStopped) })
+	return ctx, cancel, func() {
+		leave()
+		cancel(nil)
+		deadline()
+		stop()
+	}
+}
+
 // ended is how the agent run under ctx ended, its exit, "" when it never ran, and the cause its step fails
 // with, "" when it exited 0.
 func ended(ctx context.Context, p *os.ProcessState) (exit, cause string) {
+	causeErr := context.Cause(ctx)
 	switch {
-	case errors.Is(context.Cause(ctx), errHung):
-		exit = "hung: no output and no child process working for " + hangAfter
+	case errors.Is(causeErr, errHung), errors.Is(causeErr, errTimeout):
+		exit = causeErr.Error()
 	case ctx.Err() != nil:
 		exit = "interrupted"
 	case p == nil:

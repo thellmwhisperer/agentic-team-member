@@ -37,3 +37,8 @@ func writeFixture(t *testing.T, path, content string, modes ...os.FileMode) {
 		t.Fatal(err)
 	}
 }
+
+func sh(dir, line string, env ...string) (string, error) {
+	tail, _, err := shOutput(dir, line, helperLimit(dir), env...)
+	return tail, err
+}

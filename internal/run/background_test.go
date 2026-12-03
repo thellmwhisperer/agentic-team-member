@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/thellmwhisperer/agentic-team-member/internal/config"
 	"net"
 	"os"
 	"path/filepath"
@@ -28,7 +29,7 @@ func background(t *testing.T, root string) (stop func()) {
 		t.Fatal(err)
 	}
 	done := make(chan struct{})
-	go func() { _ = serve(l.(*net.UnixListener), root, sock, moved); close(done) }()
+	go func() { _ = serve(l.(*net.UnixListener), root, sock, moved, config.DefaultLimits()); close(done) }()
 	stop = func() { _ = l.Close(); <-done }
 	t.Cleanup(stop)
 	return stop
@@ -214,15 +215,15 @@ func TestServeLeavesTheRepositoryToTheStartThatHoldsTheLock(t *testing.T) {
 	if err != nil || held == nil {
 		t.Fatalf("lock = %v, %v", held, err)
 	}
-	defer func(i, k time.Duration) { idle, tick = i, k }(idle, tick)
-	idle, tick = 0, time.Millisecond // a start that serves ends at its first tick
-	if err := Serve(top); err == nil {
+	limits := config.DefaultLimits()
+	limits.ServerIdle = 0 // a start that serves ends at its first tick
+	if err := serveRepository(top, limits); err == nil {
 		t.Fatal("Serve served while another start held the lock")
 	}
 	if err := held.Close(); err != nil { // as its holder's death does
 		t.Fatal(err)
 	}
-	if err := Serve(top); err != nil {
+	if err := serveRepository(top, limits); err != nil {
 		t.Fatalf("Serve after the holder died = %v", err)
 	}
 }
@@ -312,9 +313,10 @@ func TestBackgroundKeepsTheLastRunsAndEveryRunning(t *testing.T) {
 
 // A run's end prunes the history too: maxRuns+1 runs that end with no start after them leave maxRuns.
 func TestBackgroundPrunesTheHistoryWhenRunsEnd(t *testing.T) {
-	defer func(n int) { maxRuns = n }(maxRuns)
-	maxRuns = 3 // keeps the runs few, so they all start at once on every OS
-	top := backgroundRepo(t)
+	const maxRuns = 3 // keeps the runs few, so they all start at once on every OS
+	top := atmRepo(t)
+	commitBase(t, top, ".atm.yaml", atmYAML+"limits:\n  history_runs: 3\n")
+	background(t, top)
 	wait, release := holdFakeAgents(t, maxRuns+1)
 	path := issueFile(t, issue)
 	var started []Outcome
@@ -342,7 +344,8 @@ func TestBackgroundPrunesTheHistoryWhenRunsEnd(t *testing.T) {
 
 func TestBackgroundKeepsLabelMonotonicWhenNewestIsPruned(t *testing.T) {
 	top := atmRepo(t)
-	s := &server{root: top}
+	s := &server{root: top, limits: config.DefaultLimits()}
+	maxRuns := s.limits.HistoryRuns
 	for _, outcome := range numberedOutcomes("issue", maxRuns, "running", time.Now(), time.Time{}) {
 		s.runs = append(s.runs, &bgRun{Outcome: outcome})
 	}
@@ -356,7 +359,7 @@ func TestBackgroundKeepsLabelMonotonicWhenNewestIsPruned(t *testing.T) {
 		t.Fatalf("history after newest run ended = %d runs, %v; want 200 with issue-201 pruned", len(saved), err)
 	}
 	t.Setenv("FAKE_AGENT", "fail")
-	started, err := s.start([]string{issueFile(t, issue)}, "main")
+	started, err := s.start([]string{issueFile(t, issue)}, "main", nil)
 	wantReport := filepath.Join(top, ".atm", "runs", "issue-202", "report.json")
 	if err != nil || started.Run != "issue-202" || started.Report != wantReport {
 		t.Fatalf("Start = %+v, %v; want issue-202 and its unique run directory", started, err)

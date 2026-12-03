@@ -35,9 +35,9 @@ func TestAxiPlanSaysWhichTicketsCanLaunch(t *testing.T) {
 		want string
 	}{
 		{[]string{"axi", "plan", "--json", plan},
-			`{"open":[2,3,5,6,7,8],"ready":[2],"cos_holds":[5],"javi_holds":[6],"working":[7],"free":2}` + "\n"},
+			`{"open":[2,3,5,6,7,8],"ready":[2],"holds":[5,6],"working":[7],"free":2}` + "\n"},
 		{[]string{"axi", "plan", plan},
-			"open[6]: 2,3,5,6,7,8\nready[1]: 2\ncos_holds[1]: 5\njavi_holds[1]: 6\nworking[1]: 7\nfree: 2\n"},
+			"open[6]: 2,3,5,6,7,8\nready[1]: 2\nholds[2]: 5,6\nworking[1]: 7\nfree: 2\n"},
 	} {
 		if out, err := atm(t, c.args...); err != nil || out != c.want {
 			t.Fatalf("atm %v: %v\n%s\nwant\n%s", c.args, err, out, c.want)

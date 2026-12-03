@@ -59,6 +59,7 @@ func (w *writeScope) UnmarshalYAML(node *yaml.Node) error {
 type Config struct {
 	Agent        `yaml:",inline"`
 	Policy       `yaml:",inline"`
+	Limits       Limits   `yaml:"limits"`
 	Install      string   `yaml:"install"`
 	Test         string   `yaml:"test"`
 	E2E          string   `yaml:"e2e"`
@@ -193,19 +194,11 @@ func MachineRepo(root, home string, flags Agent) (Config, error) {
 func load(project, home string, flags Agent,
 	decodeProject func(*Config, machine) (map[string]any, error)) (Config, error) {
 	c := Config{Ponytail: true}
-	exe, err := os.Executable()
-	if err == nil {
-		exe, err = filepath.EvalSymlinks(exe)
-	}
+	p, installed, defaults, err := readDefaultsKeys()
 	if err != nil {
 		return c, err
 	}
-	defaults := filepath.Join(filepath.Dir(exe), "..", "share", "atm", "defaults.yaml")
-	installed, err := decode(defaults, &c.Policy)
-	if err != nil {
-		return c, err
-	}
-	c.Sandbox.From = writeSource(installed, defaults, "")
+	c.Policy, c.Limits = p.Policy, p.Limits
 	m, err := readMachine(home, c.Policy)
 	if err != nil {
 		return Config{}, err
@@ -218,9 +211,14 @@ func load(project, home string, flags Agent,
 	}
 	c.Sandbox.From = writeSource(keys, project, c.Sandbox.From)
 	for _, set := range flags.Set {
-		if err := override(&c.Policy, installed, defaults, set); err != nil {
+		view := installedPolicy{Policy: c.Policy, Limits: c.Limits}
+		if err := override(&view, installed, defaults, set); err != nil {
 			return c, err
 		}
+		c.Policy, c.Limits = view.Policy, view.Limits
+	}
+	if err := c.Limits.validate(project); err != nil {
+		return c, err
 	}
 	var missing []string
 	for _, k := range required {
@@ -244,7 +242,7 @@ func load(project, home string, flags Agent,
 
 // override decodes set, key=value with a dotted key, over p. The key must be one the installed defaults file at
 // path, whose keys are installed, has; the value is YAML, as it would follow the key in a file.
-func override(p *Policy, installed map[string]any, path, set string) error {
+func override(p *installedPolicy, installed map[string]any, path, set string) error {
 	key, value, _ := strings.Cut(set, "=")
 	node := installed
 	for _, part := range strings.Split(key, ".") {

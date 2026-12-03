@@ -11,6 +11,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/thellmwhisperer/agentic-team-member/internal/config"
 	"github.com/thellmwhisperer/agentic-team-member/internal/plan"
 	"github.com/thellmwhisperer/agentic-team-member/internal/run"
 )
@@ -56,11 +57,15 @@ func axiPlan() *cobra.Command {
 		if err != nil {
 			return err
 		}
+		limits, err := config.ReadLimits(root)
+		if err != nil {
+			return err
+		}
 		issue := plan.GitHub(run.GitHubRepo())
 		if *follow {
-			return plan.Follow(args[0], root, issue, cmd.OutOrStdout(), cmd.ErrOrStderr(), time.Now, time.Sleep)
+			return plan.Follow(args[0], root, issue, cmd.OutOrStdout(), cmd.ErrOrStderr(), time.Now, time.Sleep, limits)
 		}
-		s, err := plan.Read(p, root, issue)
+		s, err := plan.Read(p, root, issue, limits.PlanDependsHeading)
 		if err != nil {
 			return err
 		}
@@ -72,7 +77,7 @@ func axiPlan() *cobra.Command {
 			for _, l := range []struct {
 				key    string
 				values []int
-			}{{"open", s.Open}, {"ready", s.Ready}, {"cos_holds", s.CosHolds}, {"javi_holds", s.JaviHolds},
+			}{{"open", s.Open}, {"ready", s.Ready}, {"holds", s.Holds},
 				{"working", s.Working}} {
 				numbers := make([]string, len(l.values))
 				for i, n := range l.values {

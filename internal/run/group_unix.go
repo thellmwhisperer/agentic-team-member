@@ -82,17 +82,11 @@ func detach(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 }
 
-// hangAfter is how long an agent may stay silent while no process under it works before ATM stops it as hung.
-// A string, so a build can set it with -ldflags -X.
-var hangAfter = "10m"
-
 var errHung = errors.New("hung")
 
-// watchHang cancels ctx with errHung once, for hangAfter, the agent pid has written no byte to stdout or stderr
-// (out) and no descendant of it has started, ended, used CPU time or transferred bytes.
-func watchHang(ctx context.Context, cancel context.CancelCauseFunc, pid int, out *heard) {
-	limit, _ := time.ParseDuration(hangAfter)
-	tick := time.NewTicker(limit / 10)
+// watchHang stops the agent once it and its descendants have been quiet for limit.
+func watchHang(ctx context.Context, cancel context.CancelCauseFunc, pid int, out *heard, limit time.Duration) {
+	tick := time.NewTicker(max(time.Nanosecond, limit/10))
 	defer tick.Stop()
 	was, quiet := "", time.Now()
 	for {
@@ -105,7 +99,7 @@ func watchHang(ctx context.Context, cancel context.CancelCauseFunc, pid int, out
 		if now := fmt.Sprint(atomic.LoadInt64((*int64)(out)), activity); err != nil || now != was {
 			was, quiet = now, time.Now()
 		} else if time.Since(quiet) >= limit {
-			cancel(errHung)
+			cancel(fmt.Errorf("%w: no output and no child process working for %s (limits.hang)", errHung, limit))
 			return
 		}
 	}
