@@ -73,12 +73,7 @@ func runAt(label, ref string, args []string, limits *config.Limits, out, summary
 	var i Issue
 	r.step("issue", func() (map[string]any, error) {
 		i, err = theIssue(from, args[len(args)-1], repo)
-		ev := map[string]any{"title": i.Title, "ponytail_skipped": !c.Ponytail,
-			"delivery_skipped": skipsStep(skips, "delivery")}
-		if i.Number != 0 {
-			ev["number"] = i.Number
-		}
-		return ev, err
+		return issueEvent(i, c, skips), err
 	})
 	defer func() { err = errors.Join(err, leave(r, root, dir, repo)) }()
 	r.step("clone", func() (ev map[string]any, err error) {
@@ -100,6 +95,16 @@ func runAt(label, ref string, args []string, limits *config.Limits, out, summary
 			deliver(r, root, dir, sha, *base, c.Delivery, c.DeliveryRules, i, c.PonytailRules, summary)
 		})
 	return r.err
+}
+
+// issueEvent is the issue step's event: the issue's title and number, and which of ponytail and delivery are skipped.
+func issueEvent(i Issue, c config.Config, skips []string) map[string]any {
+	ev := map[string]any{"title": i.Title, "ponytail_skipped": !c.Ponytail,
+		"delivery_skipped": skipsStep(skips, "delivery")}
+	if i.Number != 0 {
+		ev["number"] = i.Number
+	}
+	return ev
 }
 
 // skippable are the steps --skip accepts: the Agent step and the checks can't be skipped.

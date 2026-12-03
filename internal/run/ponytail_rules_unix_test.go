@@ -96,6 +96,12 @@ func assertPonytailRule(t *testing.T, bin string, c ruleCase) {
 			t.Errorf("the delivery saw no %q:\n%s", want, delivered)
 		}
 	}
+	assertPonytailRuleCase(t, c, n, delivered, runDir)
+}
+
+// assertPonytailRuleCase checks what is particular to c's key: the brief, the re-checks or the tombstones.
+func assertPonytailRuleCase(t *testing.T, c ruleCase, n obj, delivered, runDir string) {
+	t.Helper()
 	switch c.name {
 	case "require_shorter_diff", "may_add_files":
 		lifted := map[string]string{"require_shorter_diff": "does not get shorter", "may_add_files": "no new files"}
