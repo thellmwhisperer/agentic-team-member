@@ -100,14 +100,14 @@ func TestRunDiesWhenThePonytailAgentFails(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			root := repo(t, "https://example.com/owner/repo.git", atmYAML)
+			cfg := atmYAML
+			if c.hang {
+				cfg += "limits:\n  hang: 3s\n"
+			}
+			root := repo(t, "https://example.com/owner/repo.git", cfg)
 			t.Setenv("FAKE_PONYTAIL", c.mode)
 			t.Setenv("FAKE_PONYTAIL_WORK", c.work)
 			t.Setenv("FAKE_PONYTAIL_REPORT", c.report)
-			if c.hang {
-				defer func(d string) { hangAfter = d }(hangAfter)
-				hangAfter = "3s"
-			}
 			var out bytes.Buffer
 			err := Run("t", []string{issueFile(t, issue)}, &out, io.Discard)
 			if err == nil || !strings.Contains(err.Error(), c.why) {
@@ -130,7 +130,7 @@ func unitDone(t *testing.T, work string) (root, dir, sha string, c config.Config
 	gitT(t, root, "commit", "-q", "-m", "b")
 	c, err := config.Load(root, os.Getenv("HOME"), config.Agent{})
 	if err == nil {
-		dir, sha, _, err = clone(root, "main", "", "", nil)
+		dir, sha, _, err = clone(root, "main", "", "", nil, helperLimit(root))
 	}
 	if err == nil {
 		err = before(dir) // as units does, before the unit's agent

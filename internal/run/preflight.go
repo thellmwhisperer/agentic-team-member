@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/thellmwhisperer/agentic-team-member/internal/config"
@@ -58,6 +59,7 @@ func preflight(root string, ref *string, from resumePoint, a *agent, args, skips
 			if err == nil {
 				configBase = cmp.Or(from.Base, sha)
 				c, b, err = BaseConfig(root, configBase, home, a.Agent)
+				a.limits = c.Limits
 			}
 			if wt, _ := os.ReadFile(filepath.Join(root, ".atm.yaml")); err == nil && string(wt) != b {
 				fmt.Fprintf(os.Stderr, "preflight: config: warning: the working tree's .atm.yaml differs from %s's, "+
@@ -65,7 +67,7 @@ func preflight(root string, ref *string, from resumePoint, a *agent, args, skips
 			}
 			return err
 		}},
-		{"base green", func() error { return baseGreen(sha) }},
+		{"base green", func() error { return baseGreen(sha, c.Limits.HelperTimeout) }},
 		{"worker files", func() error {
 			if err := workerFiles(root, cmp.Or(from.Base, sha), args); err != nil {
 				return err
@@ -76,9 +78,9 @@ func preflight(root string, ref *string, from resumePoint, a *agent, args, skips
 			return a.readPrompts()
 		}},
 		{"delivery", func() error { // sh runs it: its first word is a command sh finds, on PATH or its own
-			return deliveryOnPath(skipping(c, skips).Delivery)
+			return deliveryOnPath(skipping(c, skips).Delivery, c.Limits.HelperTimeout)
 		}},
-		{"compile", func() error { return compile(root, cmp.Or(from.Base, sha), c.Compile) }},
+		{"compile", func() error { return compile(root, cmp.Or(from.Base, sha), c.Compile, c.Limits.HelperTimeout) }},
 	} {
 		if err := check.fn(); err != nil {
 			return "", fmt.Errorf("preflight: %s: %w", check.name, err)
@@ -142,30 +144,30 @@ func systemFlags(appended, systemMD bool, harnesses ...string) error {
 }
 
 // deliveryOnPath checks that the first word of the delivery line is a command sh finds. An empty line passes.
-func deliveryOnPath(line string) error {
+func deliveryOnPath(line string, limit time.Duration) error {
 	word := deliveryWord(line)
 	if strings.TrimSpace(line) == "" {
 		word = "true"
 	}
-	if _, err := command("", "sh", "-c", `command -v "$1"`, "sh", word); err != nil {
-		return fmt.Errorf("%q is not on PATH nor a word of sh", word)
+	if _, err := shellWithLimit("", limit, `command -v "$1"`, word); err != nil {
+		return fmt.Errorf("%q is not on PATH nor a word of sh: %w", word, err)
 	}
 	return nil
 }
 
 // compile is why line, the repository's compile command, fails on commit sha's tree in a scratch directory
 // removed after: its output, whatever stream it writes to, is the reason. An empty line passes.
-func compile(root, sha, line string) error {
+func compile(root, sha, line string, limit time.Duration) error {
 	if strings.TrimSpace(line) == "" {
 		return nil
 	}
 	dir, err := os.MkdirTemp("", "atm-compile-")
 	if err == nil {
 		defer func() { _ = os.RemoveAll(dir) }()
-		_, err = command(root, "sh", "-c", `git archive "$1" | tar -x -C "$2"`, "sh", sha, dir)
+		_, err = shellWithLimit(root, limit, `git archive "$1" | tar -x -C "$2"`, sha, dir)
 	}
 	if err == nil {
-		_, err = command(dir, "sh", "-c", `eval "$1" >&2`, "sh", line)
+		_, err = shellWithLimit(dir, limit, `eval "$1" >&2`, line)
 	}
 	return err
 }
@@ -222,14 +224,14 @@ func baseYAML(root, ref string) (string, bool, error) {
 
 // baseGreen is why commit sha is not green: the latest completed run of one of its workflows did not pass, or
 // none completed, as GitHub says in one call. A repository whose origin is not on GitHub skips it, saying so.
-func baseGreen(sha string) error {
+func baseGreen(sha string, limit time.Duration) error {
 	repo := GitHubRepo()
 	if repo == "" {
 		fmt.Fprintln(os.Stderr, "preflight: base green: skipped, origin is not on GitHub")
 		return nil
 	}
-	out, err := command("", "gh", "run", "list", "--repo", repo, "--commit", sha, "--status", "completed",
-		"--json", "workflowName,conclusion")
+	out, err := commandWithLimit(nil, "", limit, "gh", "run", "list", "--repo", repo, "--commit", sha,
+		"--status", "completed", "--json", "workflowName,conclusion")
 	var runs []struct{ WorkflowName, Conclusion string }
 	if err == nil {
 		err = json.Unmarshal([]byte(out), &runs)

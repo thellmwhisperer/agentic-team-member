@@ -21,10 +21,12 @@ import (
 // Next to each clone, <clone>.lock serializes cleanup. No child process inherits it.
 // <clone>.delivered holds "<branch> <base>": what tells cleanup whether the clone is still needed.
 
-func clone(root, base, install, repo string, live func(map[string]any)) (dir, sha string, ran []cmdResult, err error) {
-	if sha, err = git(root, "rev-parse", "--verify", base+"^{commit}"); err != nil {
+func clone(root, base, install, repo string, live func(map[string]any), limit time.Duration) (
+	dir, sha string, ran []cmdResult, err error) {
+	if sha, err = commandWithLimit(nil, root, limit, "git", "rev-parse", "--verify", base+"^{commit}"); err != nil {
 		return "", "", nil, fmt.Errorf("base ref %q: %w", base, err)
 	}
+	sha = strings.TrimSpace(sha)
 	clones := filepath.Join(root, ".atm", "clones")
 	if dir, err = claim(clones, time.Now()); err != nil {
 		return "", sha, nil, err
@@ -34,7 +36,7 @@ func clone(root, base, install, repo string, live func(map[string]any)) (dir, sh
 		{"-C", dir, "fetch", "-q", root, sha},
 		{"-C", dir, "checkout", "-q", "--detach", sha},
 	} {
-		if _, err = command("", "git", args...); err != nil {
+		if _, err = commandWithLimit(nil, "", limit, "git", args...); err != nil {
 			return dir, sha, nil, err
 		}
 	}
@@ -46,7 +48,7 @@ func clone(root, base, install, repo string, live func(map[string]any)) (dir, sh
 	}
 	var tail string
 	s, err := row(live, "install", func() error {
-		tail, err = sh(dir, install)
+		tail, _, err = shOutput(dir, install, limit)
 		return err
 	})
 	return dir, sha, []cmdResult{{"install", install, outcome(err), tail, s}}, wrap(err, "install")
@@ -283,12 +285,12 @@ func gitAt(dir *os.File, args ...string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	ctx, cancel := withLimit(context.Background(), helperLimit(dir.Name()), "helper_timeout")
 	defer cancel()
 	cmd := exec.CommandContext(ctx, exe, append([]string{cloneGitHelper}, args...)...)
 	cmd.ExtraFiles = []*os.File{dir}
 	cmd.Env = append(os.Environ(), "GIT_DIR=.git")
-	out, err := cmd.Output()
+	out, err := helperOutput(ctx, cmd)
 	return strings.TrimSpace(string(out)), err
 }
 

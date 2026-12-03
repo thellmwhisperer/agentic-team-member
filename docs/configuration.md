@@ -233,7 +233,7 @@ error.
 ## `.atm.yaml`
 
 The repository declares every command a run needs. ATM detects nothing and
-defaults nothing per language. Every key in the table below except `base_ref`, `e2e`, `compile`, `ponytail` and `sandbox` is required: an
+defaults nothing per language. Every key in the table below except `base_ref`, `e2e`, `compile`, `ponytail`, `sandbox` and `limits` is required. An
 empty value is a deliberate "none", a missing key fails with
 `config incomplete`. `harness`, `model` and `effort` may go here too, over
 your machine's file.
@@ -247,6 +247,7 @@ your machine's file.
 | `compile` | Optional. A command [preflight](how-a-run-flows.md#before-the-run) runs on the base commit before any clone or agent, for example `go vet ./...` to compile the tests; non-zero stops the launch. Absent or empty means no check |
 | `ponytail` | Optional boolean, defaults to `true`. Set `ponytail: false` to go from Checks straight to delivery, with no ponytail agent, slop detector pass or screen row. The ponytail node in `report.json` records `result: "skipped"` and `reason: "skipped by configuration: ponytail: false"`. The implementing agent receives no ponytail skill in any run; the enabled ponytail step receives `ponytail-review`. |
 | `sandbox` | Optional. `write_allowed: any` allows the worker to write anywhere, as set by the installed defaults file. Set `sandbox: {write_allowed: [clone, scratch]}` to fail the agent step on writes outside its clone and scratch directory. The run records the value it applies and the file or [`--set`](#one-key-for-one-run) it came from as the `reason` of the `agent` node in `report.json`. |
+| `limits` | Optional [time limits and retention policy](#limits). |
 | `typecheck` | Typechecks |
 | `lint` | Lints |
 | `test_file` | Legacy configuration key, required but not executed. An empty value is allowed; a non-empty value must contain `{file}` or `{dir}`. Tests run through the configured `test` suite. |
@@ -304,8 +305,8 @@ Checks and exports it to `test` and `e2e` only. `scripts/test.sh` does
 not create it. With no counters, `scripts/cover-diff.sh` fails in the `e2e`
 row with its no-coverage-data diagnostic. Counters remain in the run directory.
 
-The retired `check_timeout` and `agent_timeout` keys still load and limit
-nothing. See [Time limits](how-a-run-flows.md#time-limits) for run behavior.
+The retired top-level `check_timeout` and `agent_timeout` keys still load and limit
+nothing; set [`limits`](#limits) instead. See [Time limits](how-a-run-flows.md#time-limits) for run behavior.
 
 ## Commands
 
@@ -344,7 +345,8 @@ The exit codes are in the [README](../README.md#run-it).
 `effort`) with the command line a run builds, in a temporary directory it then
 removes, with pipes and no terminal, and gives it one brief: `Reply with the
 single word OK and nothing else.` It passes when the agent's stream ends within
-2 minutes with a final message containing `OK`, read as a run reads it. For
+`limits.hello_limit`, which defaults to 2 minutes, with a final message
+containing `OK`. For
 Cursor, a result with `is_error: true` fails even after an earlier `OK` and a
 zero process exit. Its last line is
 `ok agent: <harness> <model> answered in <duration>`, or
@@ -369,18 +371,49 @@ when its issue is open and its last run in `.atm/runs.jsonl` is `running` or
 conflicting ticket, even if its last run still says `running`.
 It is ready when it has no `hold`,
 every dependency is closed (`depends_on` and each `#N` under the issue's
-`## Depends on` heading), it is not going, and it does not conflict with a
-ticket going, named in either one's `conflicts_with`. A `hold` waits on the
-CoS, or on Javi with `hold_owner: "javi"`. It prints `open`, `ready`,
-`cos_holds`, `javi_holds`, `working` and `free`: `max_active` minus the runs
+configured dependency heading), it is not going, and it does not conflict with a
+ticket going, named in either one's `conflicts_with`. Every open ticket with a `hold`
+appears in `holds`, regardless of `hold_owner`. It prints `open`, `ready`,
+`holds`, `working` and `free`. The free slots are `max_active` minus the runs
 `running` in their `agent` step.
 
-With `--follow` it reads again every minute and prints a JSON line when that
-changes, and the same line every 30 minutes while a ready ticket has a free
-slot or the CoS holds one. When no ticket is open it prints
+With `--follow` it reads again at `limits.plan_poll` and prints a JSON line
+when the status changes. It repeats the same line at `limits.plan_remind`
+while a ready ticket has a free slot or a ticket is held. When no ticket is open it prints
 `{"event":"plan_closed"}` and exits 0. A `gh` error goes to stderr and it tries
 again. An invalid plan (no `version: 1`, no `max_active` above 0, a ticket
 without `issue`) exits 2 naming the field.
+
+## Limits
+
+The installed `share/atm/defaults.yaml` sets the values below. Override
+individual keys under `limits` in `.atm.yaml`. A run reads the selected
+base commit. `atm doctor --agent` and `atm axi plan` read the working
+tree. The server takes its history size and idle delay from the most
+recently started run. Each `report.json` records the limits that run
+loaded. Durations in the JSON report are in nanoseconds.
+
+| Key | Default | Applies to |
+|-----|---------|------------|
+| `hang` | `10m` | Silence and inactivity before ATM treats an agent as hung |
+| `helper_timeout` | `10m` | Each helper command, including install and preflight compile |
+| `checks_timeout` | `0s` | Each configured check command |
+| `delivery_timeout` | `0s` | The delivery command |
+| `agent_timeout` | `0s` | Each agent call, including calls that are active |
+| `scratch_retention` | `168h` | How long a failed run keeps worker scratch |
+| `scratch_per_call` | `true` | Empty worker scratch before a new worker turn |
+| `history_runs` | `200` | Target size of run history. Active and waiting runs are retained |
+| `server_idle` | `10m` | How long the background process stays up without a run |
+| `hello_limit` | `2m` | The agent call in `atm doctor --agent` |
+| `plan_poll` | `1m` | How often `atm axi plan --follow` reads the plan |
+| `plan_remind` | `30m` | How often plan follow repeats an unchanged status that needs attention |
+| `plan_depends_heading` | `Depends on` | The issue's level-two Markdown heading for dependencies |
+
+Use Go durations such as `250ms`, `30s` or `10m`. A value of `0s`
+disables a command timeout, the hang detector or plan reminders. For
+`scratch_retention` and `server_idle`, `0s` ends retention or idle
+waiting immediately. Both `plan_poll` and `history_runs` require a
+positive value.
 
 ## `atm run` flags
 
@@ -485,9 +518,9 @@ ignores.
 | Path | Holds | Kept |
 |------|-------|------|
 | `.atm/runs/<label>/` | `report.json`, the briefs, the agent logs, `delivery-output.txt`, and `resume/` when the run is resumable | Always |
-| `.atm/runs/<label>/worker-scratch/` | The worker's scratch directory, its `$TMPDIR` | Removed when the run passes or is stopped; after a failure for any other reason, until the next `atm run` in the repository more than 7 days after the run ended. Each removal is logged in `.atm/runs/<label>/scratch-cleanup.log` |
+| `.atm/runs/<label>/worker-scratch/` | The worker's scratch directory, its `$TMPDIR` | Removed when the run passes or is stopped; after a failure for any other reason, until the next `atm run` in the repository more than `limits.scratch_retention` after the run ended. Each removal is logged in `.atm/runs/<label>/scratch-cleanup.log` |
 | `.atm/clones/atm-run-<timestamp>/` | The run's isolated clone | Removed after the run when no longer needed and cleanup can verify its identity |
-| `.atm/runs.jsonl` | The last state of each retained run, so `atm runs` survives the background process | Every run going and the newest 200 that ended |
+| `.atm/runs.jsonl` | The last state of each retained run, so `atm runs` survives the background process | Up to `limits.history_runs` runs. Active and waiting runs are retained |
 | `.atm/atm.sock`, `.atm/atm.lock`, `.atm/serve.log` | The background process | While it runs; the log stays |
 
 A run's label is `<issue name>-<n>`, `n` counting the repository's runs; it is

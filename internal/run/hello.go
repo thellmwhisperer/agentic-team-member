@@ -47,7 +47,7 @@ func Hello(c config.Agent, limit time.Duration) (time.Duration, error) {
 	argv, stdin := a.argv(dir, skill, final, helloBrief)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	ctx, cancel := context.WithTimeout(ctx, limit)
+	ctx, cancel := withLimit(ctx, limit, "hello_limit")
 	defer cancel()
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 	cmd.Dir, cmd.Stdin, cmd.WaitDelay = dir, strings.NewReader(stdin), time.Second
@@ -64,7 +64,7 @@ func Hello(c config.Agent, limit time.Duration) (time.Duration, error) {
 		b, _ := os.ReadFile(final)
 		s.final = string(b)
 	}
-	return helloResult(ctx, err, &log, s.final, took, limit)
+	return helloResult(ctx, err, &log, s.final, took)
 }
 
 // agentEnv is the agent's environment: atm's, but CLAUDE_CODE_CHILD_SESSION.
@@ -75,12 +75,12 @@ func agentEnv() []string {
 }
 
 func helloResult(
-	ctx context.Context, err error, log *bytes.Buffer, final string, took, limit time.Duration,
+	ctx context.Context, err error, log *bytes.Buffer, final string, took time.Duration,
 ) (time.Duration, error) {
 	var exit *exec.ExitError
 	switch {
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
-		err = fmt.Errorf("timed out after %s", Human(limit))
+		err = context.Cause(ctx)
 	case ctx.Err() != nil:
 		err = errors.New("interrupted")
 	case errors.As(err, &exit) && exit.ExitCode() >= 0:

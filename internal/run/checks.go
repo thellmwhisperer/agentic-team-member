@@ -30,7 +30,9 @@ func checks(clone, runDir, sha, base, test string, issue *string, needChange boo
 		Command: func(name, line string, env ...string) (cmdResult, error) {
 			var tail string
 			s, err := row(live, name, func() (err error) {
-				tail, _, err = teeRun(runCtx(runDir), io.Discard, clone, line, 0, env...) // atm stop kills it
+				ctx, cancel := withLimit(runCtx(runDir), c.Limits.ChecksTimeout, "checks_timeout")
+				defer cancel()
+				tail, _, err = teeRun(ctx, io.Discard, clone, line, env...)
 				return err
 			})
 			return cmdResult{name, line, outcome(err), tail, s}, wrap(err, name)
@@ -407,28 +409,22 @@ func wrap(err error, msg string) error {
 
 var errTimeout = errors.New("timed out")
 
-// sh runs line with sh -c in dir, env added to its environment, in its own process group, killed past timeout.
-// tail is the last 60 lines of its output, which its error carries too.
-func sh(dir, line string, env ...string) (tail string, err error) {
-	tail, _, err = shOutput(dir, line, timeout, env...)
-	return tail, err
+// withLimit applies an optional policy deadline and keeps the key in the error written to the report.
+func withLimit(ctx context.Context, limit time.Duration, key string) (context.Context, context.CancelFunc) {
+	if limit == 0 {
+		return context.WithCancel(ctx)
+	}
+	return context.WithTimeoutCause(ctx, limit, fmt.Errorf("%w after %s (limits.%s)", errTimeout, Human(limit), key))
 }
 
 func shOutput(dir, line string, limit time.Duration, env ...string) (tail, output string, err error) {
-	ctx, cancel := context.WithTimeout(context.Background(), limit)
+	ctx, cancel := withLimit(context.Background(), limit, "helper_timeout")
 	defer cancel()
-	return teeRun(ctx, io.Discard, dir, line, limit, env...)
+	return teeRun(ctx, io.Discard, dir, line, env...)
 }
 
-// tee is sh killed when ctx ends rather than past timeout, its output copied to w as it comes and, a line at a
-// time, to the screen of the run in dir.
-func tee(ctx context.Context, w io.Writer, dir, line string, env ...string) (tail string, err error) {
-	tail, _, err = teeRun(ctx, w, dir, line, timeout, env...)
-	return tail, err
-}
-
-func teeRun(ctx context.Context, w io.Writer, dir, line string, limit time.Duration,
-	env ...string) (tail, output string, err error) {
+// teeRun copies the command's output to w and the screen, and returns its last 60 lines and full output.
+func teeRun(ctx context.Context, w io.Writer, dir, line string, env ...string) (tail, output string, err error) {
 	cmd := exec.CommandContext(ctx, "sh", "-c", line)
 	var out bytes.Buffer
 	live := liveIn(dir)
@@ -447,7 +443,7 @@ func teeRun(ctx context.Context, w io.Writer, dir, line string, limit time.Durat
 	log.flush()
 	switch {
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
-		err = fmt.Errorf("%w after %s", errTimeout, Human(limit))
+		err = context.Cause(ctx)
 	case ctx.Err() != nil:
 		err = errors.New("interrupted")
 	}

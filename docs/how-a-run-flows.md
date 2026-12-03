@@ -112,10 +112,11 @@ logged tool call in every harness. The check fails the step when a call writes o
 scratch directory with an absolute path, such as `/tmp`, the repository around
 the clone or `$HOME`: a write or edit tool's destination, or a shell command's output
 redirection or the paths `tee`, `cp`, `mv`, `sed -i` and the like write. A
-worker call gets an empty scratch directory under the run's directory, outside
-the clone, named in its brief and set as its `TMPDIR`. Logs, outputs and files
-the worker sets aside go there, including on an agent turn after an e2e failure
-in a resumed run. The restricted setting excludes the system temp directory.
+worker call gets a scratch directory under the run's directory, outside the
+clone. The brief names it and ATM sets it as `TMPDIR`. ATM empties it before a
+new worker turn when `limits.scratch_per_call` is true. Logs, outputs and
+files the worker sets aside go there, including on a turn after an e2e
+failure in a resumed run. The restricted setting excludes the system temp directory.
 Reading outside the clone, writing inside it by any means, and URLs pass. The error
 names the first offending call. Missing or invalid reports follow
 [Rejected reports](#rejected-reports).
@@ -159,16 +160,15 @@ calls fail without returning the report.
 
 ### Hung agents
 
-An agent call is hung when a periodic sample finds at least 10 minutes with no
-output and no observed child activity. ATM samples descendants for process
+An agent call is hung when a periodic sample finds no output or child activity
+for `limits.hang`, which defaults to 10 minutes. ATM samples descendants for process
 starts and exits, cumulative subsecond CPU time, and I/O byte transfers on
 Linux and macOS.
 An incomplete observation cannot establish inactivity: readable counters and
 output are retained, and the inactivity interval starts again.
-ATM kills it with every process it started,
-and its step fails with `hung: no output and no child process working for 10m`.
-An agent that is silent while a child works, such as a test pass, is never
-stopped. A hung worker asks its launcher as a failed check does (see
+ATM kills the agent and its process group. The failure names `limits.hang`.
+Child activity keeps the call from being marked hung. `limits.agent_timeout`
+applies to the whole call when configured. A hung worker asks its launcher as a failed check does (see
 [Checks](#checks)): `approve` runs Checks on the work it left, `fix` gives it
 one turn with the finding. Any other hung agent call fails its step.
 
@@ -397,9 +397,12 @@ ATM runs on Linux and macOS, and on Windows through WSL.
 | What | Limit |
 |------|-------|
 | Reading a GitHub issue | 60 s |
-| Each checks command (`install`, `test`, `e2e`, `typecheck`, `lint`) | none |
-| Each agent call, the slop detector's included | none; stopped when [hung](#hung-agents) |
-| The delivery command | none |
+| Each helper command, including the clone step's `install` and preflight's `compile` | `limits.helper_timeout` |
+| Each checks command (`install`, `test`, `e2e`, `typecheck`, `lint`) | `limits.checks_timeout` |
+| Each agent call, the slop detector's included | `limits.agent_timeout`; stopped when [hung](#hung-agents) |
+| The delivery command | `limits.delivery_timeout` |
+
+The defaults are in [Limits](configuration.md#limits).
 
 Past its limit, or when the background process executing the run gets
 Ctrl-C or SIGTERM, a process is killed with

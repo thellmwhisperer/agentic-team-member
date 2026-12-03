@@ -27,10 +27,9 @@ func TestDeliveryOutlastsTheCeilingAndDiesOnInterrupt(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			// The delivery's grandchild writes its pid to a fifo, then waits on another until the test opens it.
 			pidFifo, gate := fifos(t)
-			repo(t,"https://example.com/owner/repo.git", atmSet(atmYAML, "delivery",
-				`cat "$ATM_TEST_GATE" & echo $! > "$ATM_TEST_PID"; wait $!`))
-			defer func(d time.Duration) { timeout = d }(timeout)
-			timeout = 2 * time.Second
+			repo(t, "https://example.com/owner/repo.git", atmSet(atmYAML, "delivery",
+				`cat "$ATM_TEST_GATE" & echo $! > "$ATM_TEST_PID"; wait $!`)+
+				"limits:\n  helper_timeout: 2s\n")
 			pids := make(chan int, 1)
 			go func() {
 				b, _ := os.ReadFile(pidFifo)
@@ -40,7 +39,7 @@ func TestDeliveryOutlastsTheCeilingAndDiesOnInterrupt(t *testing.T) {
 					_ = syscall.Kill(os.Getpid(), c.sig)
 					return
 				}
-				<-time.After(2 * timeout)
+				<-time.After(4 * time.Second)
 				_ = os.WriteFile(gate, nil, 0) // blocks until cat reads: forever once it is dead
 			}()
 			var out bytes.Buffer

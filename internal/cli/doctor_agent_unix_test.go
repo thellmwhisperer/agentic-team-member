@@ -4,6 +4,7 @@ package cli
 
 import (
 	"bytes"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -200,9 +201,16 @@ esac
 // it times out again with twice the limit, up to 64 s.
 func sayHello(t *testing.T, mode, want, call string) string {
 	t.Helper()
+	cfg, err := os.ReadFile(".atm.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
 	for limit := time.Second; ; limit *= 2 {
 		if mode == "hang" {
-			helloLimit = limit
+			policy := fmt.Sprintf("limits:\n  hello_limit: %s\n", limit)
+			if err := os.WriteFile(".atm.yaml", append(cfg, policy...), 0o600); err != nil {
+				t.Fatal(err)
+			}
 		}
 		out, err := atm(t, "doctor", "--agent")
 		got := lastLine(out)
@@ -227,7 +235,6 @@ func TestDoctorAgentSaysHelloTheWayARunDoes(t *testing.T) {
 		{"hang", "FAIL agent: claude: timed out"},
 	} {
 		t.Run(c.mode, func(t *testing.T) {
-			defer func(d time.Duration) { helloLimit = d }(helloLimit)
 			dir, call := helloRepo(t, c.mode)
 			got := sayHello(t, c.mode, c.want, call)
 			if c.mode == "no-auth" && !strings.Contains(got, "no auth") {

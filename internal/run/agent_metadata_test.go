@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+
+	"github.com/thellmwhisperer/agentic-team-member/internal/config"
 )
 
 func TestAgentMetadataRequestedAndObserved(t *testing.T) {
@@ -192,9 +194,9 @@ func TestAgentMetadataHistoryWithoutSocket(t *testing.T) {
 	}
 	r := &bgRun{Outcome: Outcome{Run: "metadata-1", Outcome: "running",
 		Report: filepath.Join(root, ".atm", "runs", "metadata-1", "report.json")}, more: make(chan struct{})}
-	s := &server{root: root, runs: []*bgRun{r}}
+	s := &server{root: root, runs: []*bgRun{r}, limits: config.DefaultLimits()}
 	s.run(r, []string{"--harness", "pi", "--model", "m1", "--effort", "high",
-		"--harness-arg", "--x", issueFile(t, issue)}, "main")
+		"--harness-arg", "--x", issueFile(t, issue)}, "main", nil)
 	if r.Outcome.Outcome != "passed" {
 		t.Fatal(r.Reason)
 	}

@@ -1,0 +1,18 @@
+schema: 1
+id: T-PONYTAIL-20261203-040948-1
+status: accepted
+category: alien_code
+title: "Quité la búsqueda duplicada de la carpeta de instalación y reutilicé share.Dir para localizar defaults.yaml."
+created_at: 2026-12-03
+incident:
+  pattern: "Quité la búsqueda duplicada de la carpeta de instalación y reutilicé share.Dir para localizar defaults.yaml."
+  what_went_wrong: "A coding agent wrote it and the ponytail pass cut it before delivery."
+  root_cause: "The coding agent wrote more than the issue needed."
+  rule_established: "Cut by the ponytail pass; it does not come back."
+  evidence:
+    - family: environment_layout_coupling
+      example: "Quité la búsqueda duplicada de la carpeta de instalación y reutilicé share.Dir para localizar defaults.yaml.\nissue_sentence: Expected: each of these lives in the installed defaults file under one area, with today's value as its default."
+      artifact: "internal/config/limits.go"
+match:
+  family: environment_layout_coupling
+  artifact: "internal/config/limits.go"

@@ -1,6 +1,7 @@
 package plan
 
 import (
+	"github.com/thellmwhisperer/agentic-team-member/internal/config"
 	"os"
 	"strings"
 	"testing"
@@ -37,7 +38,7 @@ func TestFollowReturnsWhenPlanBecomesInvalid(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	err := Follow(path, root, g.issue, &out, &errOut, func() time.Time { return clock }, sleep)
+	err := Follow(path, root, g.issue, &out, &errOut, func() time.Time { return clock }, sleep, config.DefaultLimits())
 	if run.ExitCode(err) != 2 || !strings.Contains(err.Error(), "version") || sleeps != 1 ||
 		!strings.Contains(out.String(), `"open":[2]`) || errOut.String() != "" {
 		t.Fatalf("follow output %q, stderr %q, exit %d (%v), sleeps %d", out.String(), errOut.String(),

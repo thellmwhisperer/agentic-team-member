@@ -60,6 +60,7 @@ func machineRepoConfig(t *testing.T, origin string) {
 		strings.ReplaceAll(strings.TrimSpace(machineProject), "\n", "\n    ") + "\n"
 	writeMachineFile(t, filepath.Join(dir, "config.yaml"), machine)
 	want := config.Config{
+		Limits:  config.DefaultLimits(),
 		Agent:   config.Agent{Harness: "codex", Model: "repository-model", Effort: "medium"},
 		Install: "install-command", Test: "test-command", E2E: "e2e-command", Compile: "compile-command",
 		Typecheck: "typecheck-command", Lint: "lint-command", TestFile: "test-command {file}",

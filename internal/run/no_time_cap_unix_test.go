@@ -15,16 +15,15 @@ import (
 	"time"
 )
 
-// hangBuild is the atm build whose agents are hung after 2s of silence with no child process working.
-const hangBuild = "hang-test"
+const hangConfig = "limits:\n  hang: 2s\n"
 
-// busy works, silent, for at least 3s: longer than hangBuild's 2s and the old check_timeout of 2s.
+// busy works, silent, for at least 3s: longer than the configured 2s and the old check_timeout of 2s.
 const busy = `end=$(($(date +%s) + 4)); while [ "$(date +%s)" -lt "$end" ]; do :; done; `
 
 // TestHungAgentAsks: a worker with no output whose one child waits on a fifo nobody writes is hung. The real atm
 // stops it and asks approve, fix or stop, as on a failed check, and goes on from each answer.
 func TestHungAgentAsks(t *testing.T) {
-	sharedATM(t, hangBuild) // before repo's HOME, as builtATM
+	builtATM(t) // before repo's HOME, as builtATM
 	for _, c := range []struct {
 		answer string
 		code   int
@@ -37,8 +36,8 @@ func TestHungAgentAsks(t *testing.T) {
 			call := filepath.Join(t.TempDir(), "call")
 			t.Setenv("FAKE_AGENT_CALL", call)
 			t.Setenv("FAKE_AGENT_WORK", "if test -f first-turn; then "+fixWork+"; else touch first-turn; read x < "+fifo+"; fi")
-			top := gitT(t, repo(t, "local", atmYAML), "rev-parse", "--show-toplevel")
-			bin := versionServer(t, top, hangBuild)
+			top := gitT(t, repo(t, "local", atmYAML+hangConfig), "rev-parse", "--show-toplevel")
+			bin := versionServer(t, top, "follow-test")
 			label := hungQuestion(t, bin, top)
 			answerFailedCheck(t, bin, top, label, c.answer, c.code)
 			rep := readReport(t, filepath.Join(runDir(top, label), "report.json"))
@@ -89,22 +88,22 @@ func hungQuestion(t *testing.T, bin, top string) string {
 // TestWorkingAgentIsNotCut: a worker silent past the hang limit and the retired agent_timeout while its child
 // works is never stopped.
 func TestWorkingAgentIsNotCut(t *testing.T) {
-	sharedATM(t, hangBuild)
+	builtATM(t)
 	t.Setenv("FAKE_AGENT_WORK", busy+fixWork)
-	top := gitT(t, repo(t, "local", atmYAML+"agent_timeout: 1s\n"), "rev-parse", "--show-toplevel")
-	followedRun(t, versionServer(t, top, hangBuild), top, 0, issueFile(t, issue))
+	top := gitT(t, repo(t, "local", atmYAML+hangConfig+"agent_timeout: 1s\n"), "rev-parse", "--show-toplevel")
+	followedRun(t, versionServer(t, top, "follow-test"), top, 0, issueFile(t, issue))
 	lastRun(t, top, "passed")
 }
 
 // TestPartialOutputIsNotSilence: an agent writing to stdout or stderr without ending a line, past the hang limit
 // and with no process under it, is not hung: each run delivers, and one background process serves both.
 func TestPartialOutputIsNotSilence(t *testing.T) {
-	sharedATM(t, hangBuild)
+	builtATM(t)
 	partial, delivered := filepath.Join(t.TempDir(), "partial"), filepath.Join(t.TempDir(), "delivered")
 	t.Setenv("FAKE_AGENT_PARTIAL", partial)
 	cfg := atmSet(atmYAML, "delivery", "cat a.txt > "+delivered)
-	top := gitT(t, repo(t, "local", cfg), "rev-parse", "--show-toplevel")
-	bin := versionServer(t, top, hangBuild)
+	top := gitT(t, repo(t, "local", cfg+hangConfig), "rev-parse", "--show-toplevel")
+	bin := versionServer(t, top, "follow-test")
 	for _, stream := range []string{"stdout", "stderr"} {
 		writeFixture(t, partial, stream)
 		writeFixture(t, delivered, "")
@@ -120,7 +119,7 @@ func TestPartialOutputIsNotSilence(t *testing.T) {
 }
 
 func TestLowCPUChildIsNotCut(t *testing.T) {
-	sharedATM(t, hangBuild)
+	builtATM(t)
 	modes := []string{"cpu", "io"}
 	if runtime.GOOS == "linux" && os.Geteuid() != 0 {
 		modes = append(modes, "private")
@@ -138,8 +137,8 @@ func TestLowCPUChildIsNotCut(t *testing.T) {
 						`grep -q 'Permission denied' %q || exit 1; wait "$child"`, receipt+".error", receipt+".error")
 			}
 			t.Setenv("FAKE_AGENT_WORK", work+" || exit 1; "+fixWork)
-			top := gitT(t, repo(t, "local", atmYAML), "rev-parse", "--show-toplevel")
-			events := followedRun(t, versionServer(t, top, hangBuild), top, 0, issueFile(t, issue))
+			top := gitT(t, repo(t, "local", atmYAML+hangConfig), "rev-parse", "--show-toplevel")
+			events := followedRun(t, versionServer(t, top, "follow-test"), top, 0, issueFile(t, issue))
 			assertNoWorkingChildQuestion(t, events)
 			lastRun(t, top, "passed")
 			verifyLowCPUChildProof(t, mode, receipt)
@@ -189,7 +188,7 @@ func verifyLowCPUChildProof(t *testing.T, mode, receipt string) {
 }
 
 func TestActivityObservationFailuresDoNotStopWork(t *testing.T) {
-	sharedATM(t, hangBuild)
+	builtATM(t)
 	ps, err := exec.LookPath("ps")
 	if err != nil {
 		t.Fatal(err)
@@ -225,8 +224,8 @@ fi`, "", `echo "$PPID" > "$FAKE_AGENT_PID"; ` + busy},
 			}
 			t.Setenv("FAKE_AGENT_PID", filepath.Join(dir, "pid"))
 			t.Setenv("ATM_ACTIVITY_USED", filepath.Join(dir, "used"))
-			top := gitT(t, repo(t, "local", atmYAML), "rev-parse", "--show-toplevel")
-			events := followedRun(t, versionServer(t, top, hangBuild), top, 0, issueFile(t, issue))
+			top := gitT(t, repo(t, "local", atmYAML+hangConfig), "rev-parse", "--show-toplevel")
+			events := followedRun(t, versionServer(t, top, "follow-test"), top, 0, issueFile(t, issue))
 			for _, ev := range events {
 				if ev["step"] == "decision" {
 					t.Fatalf("missing observation caused a question: %v", ev)

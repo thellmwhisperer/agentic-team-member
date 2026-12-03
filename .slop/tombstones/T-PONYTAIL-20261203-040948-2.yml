@@ -1,0 +1,18 @@
+schema: 1
+id: T-PONYTAIL-20261203-040948-2
+status: accepted
+category: alien_code
+title: "Quité el aviso manual de atm stop. La llamada al agente hereda la cancelación del contexto de la run."
+created_at: 2026-12-03
+incident:
+  pattern: "Quité el aviso manual de atm stop. La llamada al agente hereda la cancelación del contexto de la run."
+  what_went_wrong: "A coding agent wrote it and the ponytail pass cut it before delivery."
+  root_cause: "The coding agent wrote more than the issue needed."
+  rule_established: "Cut by the ponytail pass; it does not come back."
+  evidence:
+    - family: speculative_hardening
+      example: "Quité el aviso manual de atm stop. La llamada al agente hereda la cancelación del contexto de la run.\nissue_sentence: `limits.helper_timeout`, `limits.checks_timeout`, `limits.delivery_timeout`, `limits.agent_timeout`: a command slower than the value set in `.atm.yaml` is killed and the report names the key."
+      artifact: "internal/run/agent.go"
+match:
+  family: speculative_hardening
+  artifact: "internal/run/agent.go"

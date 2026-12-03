@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/thellmwhisperer/agentic-team-member/internal/buildinfo"
+	"github.com/thellmwhisperer/agentic-team-member/internal/config"
 )
 
 // The background process of a repository runs its runs, each in itself, so closing the terminal that started
@@ -81,14 +82,15 @@ func (o Outcome) Err() error {
 }
 
 type request struct {
-	BaseSHA string   `json:"base_sha,omitempty"`
-	Answer  string   `json:"answer,omitempty"`
-	By      string   `json:"by,omitempty"`
-	Cmd     string   `json:"cmd"`               // run, attach, runs, answer, steer or stop
-	Message string   `json:"message,omitempty"` // steer: what the working agent is told
-	Args    []string `json:"args,omitempty"`
-	Run     string   `json:"run,omitempty"`
-	From    int      `json:"from,omitempty"` // attach: the first frame to send, after those a screen already has
+	Limits  *config.Limits `json:"limits,omitempty"`
+	BaseSHA string         `json:"base_sha,omitempty"`
+	Answer  string         `json:"answer,omitempty"`
+	By      string         `json:"by,omitempty"`
+	Cmd     string         `json:"cmd"`               // run, attach, runs, answer, steer or stop
+	Message string         `json:"message,omitempty"` // steer: what the working agent is told
+	Args    []string       `json:"args,omitempty"`
+	Run     string         `json:"run,omitempty"`
+	From    int            `json:"from,omitempty"` // attach: the first frame to send, after those a screen already has
 }
 
 // Frame is a piece of a run's screen.
@@ -104,11 +106,8 @@ type reply struct {
 	Error string    `json:"error,omitempty"`
 }
 
-// maxRuns is the target history size; running runs are exempt. ponytail: fixed; a key in .atm.yaml is the upgrade.
-var maxRuns = 200
-
-// idle is how long the background process waits without a run before it ends; tick is how often it checks.
-var idle, tick = 10 * time.Minute, 5 * time.Second
+// tick is how often the server records activity while a run is going.
+const tick = 5 * time.Second
 
 // socket is the background process's socket for the repository at root.
 func socket(root string) string { return filepath.Join(root, ".atm", "atm.sock") }
@@ -127,11 +126,19 @@ func short(path string) string {
 }
 
 // Serve is the background process of the repository at root, its working directory. It ends when it has had
-// no run for idle, when its socket is removed or its file changed while no run goes, or at once when another one
-// serves root. Only
+// no run for limits.server_idle, when its socket is removed or its file changes while idle, or when another
+// process serves root. Only
 // the one that holds .atm/atm.lock serves: another waits for it to answer, then ends, so the atm command that
 // started it connects to that one.
 func Serve(root string) error {
+	limits, err := config.InstalledLimits()
+	if err != nil {
+		return err
+	}
+	return serveRepository(root, limits)
+}
+
+func serveRepository(root string, limits config.Limits) error {
 	moved := changed()
 	sock := socket(root)
 	for start := time.Now(); ; time.Sleep(20 * time.Millisecond) {
@@ -147,7 +154,7 @@ func Serve(root string) error {
 			_ = c.Close()
 			return errors.New("a background process already serves " + root)
 		}
-		if time.Since(start) > idle {
+		if time.Since(start) > limits.ServerIdle {
 			return errors.New("the background process that holds .atm/atm.lock does not answer")
 		}
 	}
@@ -162,7 +169,7 @@ func Serve(root string) error {
 	}
 	fmt.Fprintln(os.Stderr, "atm serve pid:", os.Getpid())
 	fmt.Fprintln(os.Stderr, "atm serve version:", buildinfo.String())
-	return serve(l.(*net.UnixListener), root, sock, moved)
+	return serve(l.(*net.UnixListener), root, sock, moved, limits)
 }
 
 // server is the background process's state, under its lock.
@@ -173,6 +180,8 @@ type server struct {
 	last     time.Time // when it last had a run going
 	handlers int
 	handoff  bool
+	limits   config.Limits
+	wake     chan struct{}
 }
 
 // bgRun is a run of the background process: its outcome, its screen so far, and more, closed and replaced
@@ -192,12 +201,12 @@ func (r *bgRun) add(f Frame) {
 	r.more = make(chan struct{})
 }
 
-func serve(l *net.UnixListener, root, sock string, moved func() bool) error {
+func serve(l *net.UnixListener, root, sock string, moved func() bool, limits config.Limits) error {
 	runs, err := history(root)
 	if err != nil {
 		return err
 	}
-	s := &server{root: root, runs: runs, last: time.Now()}
+	s := &server{root: root, runs: runs, last: time.Now(), limits: limits, wake: make(chan struct{}, 1)}
 	// Accept has no deadline: on Windows one that expires cancels the pending accept, which can lose the connection
 	// arriving then, still open on its client's side, whose read waits forever.
 	conns, failed := make(chan net.Conn), make(chan error, 1)
@@ -217,7 +226,9 @@ func serve(l *net.UnixListener, root, sock string, moved func() bool) error {
 		case c = <-conns:
 		case err := <-failed:
 			return err
-		case <-time.After(tick):
+		case <-s.wake:
+			continue
+		case <-time.After(s.interval()):
 		}
 		if s.shouldExit(c, sock, moved) {
 			_ = l.Close()
@@ -238,11 +249,20 @@ func serve(l *net.UnixListener, root, sock string, moved func() bool) error {
 	}
 }
 
+func (s *server) interval() time.Duration {
+	s.Lock()
+	defer s.Unlock()
+	if s.busy() != 0 || s.handlers != 0 {
+		return tick
+	}
+	return min(tick, max(0, time.Until(s.last.Add(s.limits.ServerIdle))))
+}
+
 func (s *server) shouldExit(c net.Conn, sock string, moved func() bool) bool {
 	_, gone := os.Stat(sock)
 	s.Lock()
 	defer s.Unlock()
-	if moved() || c == nil && s.busy() == 0 && (gone != nil || time.Since(s.last) > idle) {
+	if moved() || c == nil && s.busy() == 0 && (gone != nil || time.Since(s.last) >= s.limits.ServerIdle) {
 		s.handoff = true
 	}
 	if c == nil && s.busy() > 0 {
@@ -263,6 +283,9 @@ func (s *server) handleConnection(c net.Conn) {
 		_ = c.Close()
 		s.Lock()
 		s.handlers--
+		if s.handlers == 0 && s.busy() == 0 {
+			s.wakeIdle()
+		}
 		s.Unlock()
 	}()
 	s.handle(c)
@@ -302,7 +325,7 @@ func (s *server) handle(c net.Conn) {
 	enc := json.NewEncoder(c)
 	switch req.Cmd {
 	case "run":
-		o, err := s.start(req.Args, req.BaseSHA)
+		o, err := s.start(req.Args, req.BaseSHA, req.Limits)
 		if err != nil {
 			if errors.Is(err, errHandoff) {
 				return
@@ -347,7 +370,7 @@ func (s *server) handle(c net.Conn) {
 var errHandoff = errors.New("background process is handing off")
 
 // start runs args, atm run's command line, in the background and returns the run, just started.
-func (s *server) start(args []string, baseSHA string) (Outcome, error) {
+func (s *server) start(args []string, baseSHA string, policy *config.Limits) (Outcome, error) {
 	issue := ""
 	if len(args) > 0 {
 		issue = args[len(args)-1]
@@ -394,16 +417,17 @@ func (s *server) start(args []string, baseSHA string) (Outcome, error) {
 	ctx, stop := context.WithCancelCause(context.Background())
 	r.stop = stop
 	stops.Store(runDir(s.root, r.Run), ctx)
+	s.limits = *cmp.Or(policy, &s.limits)
 	s.runs = append(s.runs, r)
 	s.save()
-	go func() {
-		sweepWorkerScratch(runsDir, entries, outcomes)
-		s.run(r, args, baseSHA)
-	}()
+	go func(limits config.Limits) {
+		sweepWorkerScratch(runsDir, entries, outcomes, limits.ScratchRetention)
+		s.run(r, args, baseSHA, &limits)
+	}(s.limits)
 	return r.Outcome, nil
 }
 
-func (s *server) run(r *bgRun, args []string, baseSHA string) {
+func (s *server) run(r *bgRun, args []string, baseSHA string, limits *config.Limits) {
 	dir := runDir(s.root, r.Run)
 	err := func() (err error) {
 		defer func() {
@@ -411,7 +435,7 @@ func (s *server) run(r *bgRun, args []string, baseSHA string) {
 				err = fmt.Errorf("atm crashed: %v", p)
 			}
 		}()
-		return runAt(r.Run, baseSHA, args, &screen{s: s, r: r, events: true}, &screen{s: s, r: r})
+		return runAt(r.Run, baseSHA, args, limits, &screen{s: s, r: r, events: true}, &screen{s: s, r: r})
 	}()
 	if err == nil || errors.Is(err, errStopped) {
 		removeWorkerScratch(dir)
@@ -444,6 +468,14 @@ func (s *server) run(r *bgRun, args []string, baseSHA string) {
 	}
 	s.save()
 	close(r.more)
+	s.wakeIdle()
+}
+
+// wakeIdle asks the serve loop to reset its timer. Under the server's lock.
+func (s *server) wakeIdle() {
+	if len(s.wake) < cap(s.wake) {
+		s.wake <- struct{}{}
+	}
 }
 
 // attach sends the screen of run req.Run, the last one that runs when it is "", or else the last one, as it
@@ -629,10 +661,10 @@ func recordedRuns(root string) ([]Outcome, time.Time, error) {
 	return runs, info.ModTime(), sc.Err()
 }
 
-// save drops the oldest runs that ended past maxRuns, then writes the runs to runs.jsonl, through a file renamed
-// over it, so a crash leaves the last one whole. Under the server's lock.
+// save prunes ended runs to limits.history_runs and writes runs.jsonl through a rename so a crash leaves
+// the last file whole. Under the server's lock.
 func (s *server) save() {
-	for i := 0; len(s.runs) > maxRuns && i < len(s.runs); {
+	for i := 0; len(s.runs) > s.limits.HistoryRuns && i < len(s.runs); {
 		if s.runs[i].Ended.IsZero() || s.runs[i].answer != nil {
 			i++
 		} else {
@@ -693,7 +725,7 @@ func Start(root string, args []string) (Outcome, error) {
 		}
 	}
 	var o Outcome
-	err = call(root, request{Cmd: "run", Args: args, BaseSHA: sha}, nil, func(r reply) { o = *r.Run })
+	err = call(root, request{Cmd: "run", Args: args, BaseSHA: sha, Limits: &a.limits}, nil, func(r reply) { o = *r.Run })
 	return o, err
 }
 

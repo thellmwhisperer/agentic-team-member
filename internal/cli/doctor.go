@@ -6,16 +6,12 @@ import (
 	"os"
 	"os/exec"
 	"strings"
-	"time"
 
 	"github.com/spf13/cobra"
 
 	"github.com/thellmwhisperer/agentic-team-member/internal/config"
 	"github.com/thellmwhisperer/agentic-team-member/internal/run"
 )
-
-// helloLimit bounds atm doctor --agent's hello.
-var helloLimit = 2 * time.Minute
 
 // doctorCmd checks git, the configured agent CLI, gh when origin is on GitHub, and .atm.yaml.
 // With --agent it also asks the agent to say hello. Every check runs; any failure
@@ -57,7 +53,7 @@ func doctorCmd() *cobra.Command {
 					failed++
 					last = "FAIL agent: " + cmp.Or(c.Harness, "(none)") + ": " + cfgErr.Error()
 				} else {
-					took, err := run.Hello(c.Agent, helloLimit)
+					took, err := run.Hello(c.Agent, c.Limits.HelloLimit)
 					last = "ok agent: " + harness + " " + c.Model + " answered in " + run.Human(took)
 					if err != nil {
 						failed++
