@@ -36,7 +36,7 @@ func TestHungAgentAsks(t *testing.T) {
 			call := filepath.Join(t.TempDir(), "call")
 			t.Setenv("FAKE_AGENT_CALL", call)
 			t.Setenv("FAKE_AGENT_WORK", "if test -f first-turn; then "+fixWork+"; else touch first-turn; read x < "+fifo+"; fi")
-			top := gitT(t, repo(t, "local", atmYAML+hangConfig), "rev-parse", "--show-toplevel")
+			top := gitT(t, repo(t, "local", atmYAML+hangConfig+askAgentFailures), "rev-parse", "--show-toplevel")
 			bin := versionServer(t, top, "follow-test")
 			label := hungQuestion(t, bin, top)
 			answerFailedCheck(t, bin, top, label, c.answer, c.code)

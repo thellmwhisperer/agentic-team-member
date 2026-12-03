@@ -168,8 +168,8 @@ func consistentResult(name, result, reason string, outcome run.Outcome) bool {
 }
 
 func consistentSkip(name, reason string, outcome run.Outcome) bool {
-	if name == "agent" || name == "checks" {
-		return reason == "skipped by flag: --skip "+name &&
+	if name == "checks" {
+		return reason == "skipped by flag: --skip checks" &&
 			(outcome.Outcome == "passed" || outcome.Outcome == "failed")
 	}
 	return name == "delivery" && (outcome.Outcome == "passed" || outcome.Outcome == "failed" &&

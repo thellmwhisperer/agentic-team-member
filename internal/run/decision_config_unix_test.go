@@ -28,7 +28,19 @@ func TestDecisionRulesComeFromConfig(t *testing.T) {
 			func(t *testing.T) { testDecisionAgentResume(t, bin, unit) })
 	}
 	t.Run("askable_steps_excludes_checks", func(t *testing.T) { testDecisionNoQuestion(t, bin) })
+	t.Run("askable_steps_excludes_agent_failures", func(t *testing.T) { testDecisionNoAgentQuestion(t, bin) })
 	t.Run("skippable_steps", func(t *testing.T) { testDecisionSkip(t, bin) })
+	t.Run("skippable_steps_rejects_agent", func(t *testing.T) {
+		top := decisionRepo(t, atmYAML, "skippable_steps: [agent, checks]")
+		f := startFollow(t, bin, top, false, "run", "--skip", "agent", issueFile(t, issue))
+		f.exit(2)
+		if !strings.Contains(f.errors(), `unknown step "agent"; it accepts: checks`) {
+			t.Fatalf("want --skip agent rejected: %s", f.errors())
+		}
+		if _, err := os.Stat(runDir(top, "issue-1")); !os.IsNotExist(err) {
+			t.Fatalf("the rejected skip started a run: %v", err)
+		}
+	})
 	t.Run("skipped_steps_on_screen", func(t *testing.T) { testDecisionSkipScreen(t, bin) })
 	t.Run("resume_message", func(t *testing.T) { testDecisionResumeMessage(t, bin) })
 	for _, policy := range []string{"answer_timeout: -2s", "answers: [unknown]"} {
@@ -241,6 +253,38 @@ func testDecisionNoQuestion(t *testing.T, bin string) {
 	}
 }
 
+func testDecisionNoAgentQuestion(t *testing.T, bin string) {
+	for _, tc := range []struct {
+		name, mode, work, ponytail, failed, finding string
+		code                                        int
+	}{
+		{name: "exit", work: "exit 1", failed: "agent", finding: "exit code 1", code: 1},
+		{name: "outside", work: fixWork, failed: "agent", finding: "the agent reached outside its clone", code: 1},
+		{name: "hung", mode: "silent", failed: "agent", finding: "hung: no output", code: 1},
+		{name: "ponytail", work: fixWork, ponytail: "exit 1", failed: "ponytail", finding: "exit code 1", code: 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := atmYAML + restrictWorkerWrites + "decisions:\n  askable_steps: []\n"
+			if tc.name == "hung" {
+				cfg += hangConfig
+			}
+			top := gitT(t, repo(t, "local", cfg), "rev-parse", "--show-toplevel")
+			t.Setenv("FAKE_AGENT", tc.mode)
+			t.Setenv("FAKE_AGENT_WORK", tc.work)
+			t.Setenv("FAKE_PONYTAIL_WORK", tc.ponytail)
+			if tc.name == "outside" {
+				t.Setenv("FAKE_AGENT_STREAM", bashEvent("claude", "touch "+filepath.Join(t.TempDir(), "outside"), ""))
+			}
+			ponytailConfigServer(t, bin, top)
+			followedRun(t, bin, top, tc.code, issueFile(t, issue))
+			rep := e2eReport(t, top, lastRun(t, top, "failed"))
+			if rep.FailedNode != tc.failed || !strings.Contains(rep.Reason, tc.finding) || len(rep.Decisions) != 0 {
+				t.Fatalf("want %s failure without a question, got %+v", tc.failed, rep)
+			}
+		})
+	}
+}
+
 func testDecisionSkip(t *testing.T, bin string) {
 	cfg := atmSet(atmYAML, "test", "echo should-not-run; exit 1")
 	top := decisionRepo(t, cfg, "skippable_steps: [checks]")
@@ -265,14 +309,13 @@ func testDecisionSkip(t *testing.T, bin string) {
 
 func testDecisionSkipScreen(t *testing.T, bin string) {
 	cfg := atmSet(atmYAML, "delivery", "echo delivery-finding; exit 1")
-	top := decisionRepo(t, cfg, "skippable_steps: [agent, checks]")
+	top := decisionRepo(t, cfg, "skippable_steps: [checks]")
 	t.Setenv("TERM", "xterm-256color")
 	t.Setenv("NO_COLOR", "")
 	ponytailConfigServer(t, bin, top)
 	path := issueFile(t, issue)
-	f := startFollow(t, bin, top, true, "run", "--skip", "agent", "--skip", "checks", path)
+	f := startFollow(t, bin, top, true, "run", "--skip", "checks", path)
 	shown := leftAtDecision(t, f)
-	assertDecisionSkippedScreen(t, shown, "Agent")
 	assertDecisionSkippedScreen(t, shown, "Checks")
 	decisionReply(t, bin, top, "issue-1", "stop", "")
 	startFollow(t, bin, top, false, "attach", "issue-1").exit(4)

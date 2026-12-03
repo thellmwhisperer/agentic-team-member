@@ -16,7 +16,7 @@ func TestRealAttachEndsAfterDecisionServerDies(t *testing.T) {
 			name = "resume"
 		}
 		t.Run(name, func(t *testing.T) {
-			top := gitT(t, repo(t, "local", atmSet(atmYAML, "lint", "echo failed-check-finding; exit 1")),
+			top := gitT(t, repo(t, "local", atmSet(atmYAML, "lint", "echo failed-check-finding; exit 1")+askAgentFailures),
 				"rev-parse", "--show-toplevel")
 			stopServing(t, top)
 			if !resumable {

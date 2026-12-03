@@ -9,6 +9,8 @@ import (
 	"testing"
 )
 
+const askAgentFailures = "decisions:\n  askable_steps: [agent, checks, ponytail, delivery]\n"
+
 func TestRunAsksAtTheAgent(t *testing.T) {
 	builtATM(t)
 	// The fake ponytail pass replays the outside write: approve is proven by Checks passing before it fails.
@@ -17,7 +19,7 @@ func TestRunAsksAtTheAgent(t *testing.T) {
 		{"exit", "fail", "exit code 3", "stop", "agent", "not run"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			top := gitT(t, repo(t, "local", atmYAML+restrictWorkerWrites), "rev-parse", "--show-toplevel")
+			top := gitT(t, repo(t, "local", atmYAML+restrictWorkerWrites+askAgentFailures), "rev-parse", "--show-toplevel")
 			t.Setenv("FAKE_AGENT", tc.mode)
 			if tc.mode == "" {
 				t.Setenv("FAKE_AGENT_STREAM", bashEvent("claude", "printf x > "+filepath.Join(t.TempDir(), "out"), ""))
@@ -71,7 +73,7 @@ func TestRunAsksAtTheAgentAfterFix(t *testing.T) {
 		{"exit", "exit code 3"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			cfg := atmSet(atmYAML, "typecheck", "echo failed-check-finding; exit 1") + restrictWorkerWrites
+			cfg := atmSet(atmYAML, "typecheck", "echo failed-check-finding; exit 1") + restrictWorkerWrites + askAgentFailures
 			top := gitT(t, repo(t, "local", cfg),
 				"rev-parse", "--show-toplevel")
 			script := filepath.Join(t.TempDir(), "agent.sh")
@@ -111,7 +113,7 @@ func TestRunFixesAgentFailure(t *testing.T) {
 		{"exit", "exit"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			top := gitT(t, repo(t, "local", atmYAML+restrictWorkerWrites), "rev-parse", "--show-toplevel")
+			top := gitT(t, repo(t, "local", atmYAML+restrictWorkerWrites+askAgentFailures), "rev-parse", "--show-toplevel")
 			script := filepath.Join(t.TempDir(), "agent.sh")
 			writeFixture(t, script, `brief=$(cat)
 case "$brief" in *ponytail-review*)

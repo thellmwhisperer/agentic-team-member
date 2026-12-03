@@ -69,10 +69,10 @@ repository's `.atm.yaml`. A list replaces the inherited list, and `[]` clears it
 | `max_fix_rounds` | `0` | Maximum operator-requested fix turns. Zero gives no limit |
 | `answer_timeout` | `0s` | How long ATM waits for an answer before recording a stop. Zero waits indefinitely |
 | `answers` | `[approve, fix, stop]` | Which answers the operator can give |
-| `askable_steps` | `[checks, ponytail, delivery]` | Steps whose failures ask the operator. An agent error that already requires operator attention still asks |
+| `askable_steps` | `[checks, ponytail, delivery]` | Steps whose failures ask the operator, including agent errors and hung workers only when `agent` is listed. An empty list asks nothing |
 | `resumable_steps` | `[checks, ponytail, delivery]` | Steps whose failures make saved work available to `atm run --resume`. Add `agent` to continue an interrupted worker |
 | `resume_any_unit` | `false` | Allow a saved follow-up unit to resume |
-| `skippable_steps` | `[delivery, ponytail]` | Steps that `--skip` accepts. The configurable steps are `agent`, `checks`, `ponytail` and `delivery` |
+| `skippable_steps` | `[delivery, ponytail]` | Steps that `--skip` accepts. The configurable steps are `checks`, `ponytail` and `delivery` |
 
 `atm run --system-prompt <file> <issue>` appends the file's full text after
 the installed `SYSTEM.md` in the worker's system instructions. The file is
@@ -447,13 +447,14 @@ Flags go before or after the issue. A second issue is an error.
 | `--harness-arg <arg>` | none | One argument for the agent CLI, before the brief. Repeatable |
 | `--env KEY=VALUE` | none | One variable in the agent's environment. Repeatable |
 | `--set key=value` | none | One key of the installed defaults for this run, over every file. Repeatable. See [one key for one run](#one-key-for-one-run) |
-| `--skip <step>` | none | Repeatable; accepts `ponytail` or `delivery` and overrides `.atm.yaml` for this run. Other names fail before the run starts. The Agent step and checks cannot be skipped. See [step results and screen state](how-a-run-flows.md#the-report) |
+| `--skip <step>` | none | Repeatable; accepts steps listed in `decisions.skippable_steps` and overrides `.atm.yaml` for this run. Defaults to allowing `ponytail` and `delivery`; add `checks` to allow skipping Checks. The Agent step cannot be skipped. Other names fail before the run starts. See [step results and screen state](how-a-run-flows.md#the-report) |
 | `--resume <run>` | none | Runs a resumable run's issue again from its agent's work, in place of an issue |
 
 ### Resuming a failed run
 
-A run that fails at the checks, the slop detector or the delivery keeps its
-agent's work in `.atm/runs/<label>/resume/`: `resume.json` (the issue argument
+A run that fails at a step listed in `decisions.resumable_steps`, by default
+the checks, the slop detector or the delivery, keeps its agent's work in
+`.atm/runs/<label>/resume/`: `resume.json` (the issue argument
 and original issue text, the base commit, accepted ponytail cut commits, the
 failed unit's number, its agent report, the failed row, its `e2e` output,
 and the agent's session and settings) and `work.bundle` (the saved work tree
@@ -464,13 +465,16 @@ Its `report.json` says `"resumable": true` and names the unit in
 attempt. While an answer is pending, `next_step` names `atm answer` and offers
 `atm run --resume <label>` as recovery only when `resumable` is true. After
 `stop`, a resumable run's `next_step` names `atm run --resume <label>`.
-A run that failed before or in the agent is not resumable, including an Agent
-failure awaiting an answer or stopped by one.
+A run that failed before the agent is not resumable. An Agent failure,
+including one awaiting an answer or stopped by one, is resumable when
+`agent` is listed in `decisions.resumable_steps` and its work was saved.
 
 A run kept before follow-ups were retired may have stopped at a later unit.
-`atm run --resume` refuses it before restoring anything, saying follow-ups
-were retired and to launch the issue again; its `report.json`, `resume.json`
-and `work.bundle` stay as they are. Retired fields in a first unit's
+With the default `decisions.resume_any_unit: false`, `atm run --resume`
+refuses it before restoring anything, saying follow-ups were retired and
+to launch the issue again; its `report.json`, `resume.json` and `work.bundle`
+stay as they are. Set `decisions.resume_any_unit: true` to allow resuming
+that saved unit. Retired fields in a first unit's
 `resume.json` (`follow_up`, `pending`, `gross_lines`, `proofs`) are ignored.
 
 `atm run --resume <label>` starts a new run of the same issue under its own
@@ -479,9 +483,11 @@ re-reads the live issue. It reads `.atm.yaml` from the saved base commit,
 the same commit it clones, so a config committed to the base ref since does
 not count, and puts the work back.
 Its Agent row reads `resumed from <label>`, also as `resumed_from` on its unit
-in `report.json`. If the failed row was `e2e` and the saved harness can resume
+in `report.json`. When the Agent step itself failed, ATM runs the worker on
+the restored work with its original brief, using the saved session when the
+harness supports it. If the failed row was `e2e` and the saved harness can resume
 the saved session, ATM gives that agent exactly one turn in the restored
-clone before Checks. The prompt begins:
+clone before Checks. The default prompt begins:
 
 > Checks failed at e2e: these changed lines are not executed by any end-to-end run of the real binary. Delete them, or write the end-to-end test that reaches them from a real command. Do not touch anything else.
 
@@ -495,11 +501,12 @@ prints its start and its result before Checks. Checks starts again at `install`.
 A second `e2e` red asks for an answer without an automatic agent turn; see
 [Checks](how-a-run-flows.md#checks).
 
-Other failures, older bundles without the session fields, missing session
-ids and harnesses without session resume go straight to Checks. The screen
+For failures after the Agent step, other failed rows, older bundles without
+the session fields, missing session ids and harnesses without session resume
+go straight to Checks. The screen
 and `--follow` say `resume: no agent turn (<reason>)`, for example
 `resume: no agent turn (failed row is test)`. No fresh session substitutes
-for a saved session. The other flags apply as usual, `--base-ref`
+for a saved session in the `e2e` recovery turn. The other flags apply as usual, `--base-ref`
 aside: the resumed run keeps the base ref of the one it resumes. A run that
 does not exist, is not resumable, or whose base commit the repository no longer
 has fails before cloning, saying which. Missing or blank saved original issue

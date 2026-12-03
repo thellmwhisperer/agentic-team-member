@@ -258,9 +258,6 @@ func logRejection(path string, invalid error) error {
 	return errors.Join(err, f.Close())
 }
 
-// askError is an agent failure the launcher answers: a write outside the clone, or an exit with an error.
-type askError struct{ error }
-
 // reportError is why an agent step failed when the agent ended cleanly but left its report missing or invalid.
 type reportError struct{ error }
 
@@ -300,9 +297,7 @@ func (a agent) reported(name, path, final, exit, cause string, runErr error, s *
 	}
 	switch {
 	case s.reach != "":
-		return nil, askError{fail(fmt.Errorf("%s; the agent reached outside its clone: %s; log: %s", exit, s.reach, path))}
-	case strings.HasPrefix(cause, "exit code "):
-		return nil, askError{fail(fmt.Errorf("%s; log: %s", cause, path))}
+		return nil, fail(fmt.Errorf("%s; the agent reached outside its clone: %s; log: %s", exit, s.reach, path))
 	case cause != "":
 		return nil, fail(fmt.Errorf("%s; log: %s", cause, path))
 	case runErr != nil:

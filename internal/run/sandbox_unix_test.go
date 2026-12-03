@@ -31,7 +31,7 @@ func TestWorkerWritesOutsideTheCloneAsConfigured(t *testing.T) {
 		{"repository restriction", restrictWorkerWrites, "sandbox.write_allowed: [clone, scratch]", ":.atm.yaml", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			top := repo(t, "local", atmYAML+"ponytail: false\n"+tc.config)
+			top := repo(t, "local", atmYAML+"ponytail: false\n"+tc.config+askAgentFailures)
 			file := outsideWriter(t)
 			rep := assertSandboxRun(t, bin, top, tc.restricted)
 			if got := rep.node("agent").Reason; got == nil || !strings.HasPrefix(*got, tc.policy+", from ") ||
@@ -64,7 +64,7 @@ func TestInstalledWorkerWritePolicy(t *testing.T) {
 		{"repository allows commands", allowWorkerWrites, "execute", "ao", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			top := repo(t, "local", atmYAML+"ponytail: false\nharness: hermes\n"+tc.config)
+			top := repo(t, "local", atmYAML+"ponytail: false\nharness: hermes\n"+tc.config+askAgentFailures)
 			call := sandboxHermes(t, tc.tool)
 			assertSandboxRun(t, bin, top, tc.restricted)
 			want := obj{"jsonrpc": "2.0", "id": 7.0, "result": obj{"outcome": obj{"outcome": "selected", "optionId": tc.option}}}
@@ -94,7 +94,7 @@ func TestMachineConfigSetsThePolicy(t *testing.T) {
 		{"repository allows writes", allowWorkerWrites, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			top := repo(t, "local", atmYAML+"ponytail: false\n"+tc.project)
+			top := repo(t, "local", atmYAML+"ponytail: false\n"+tc.project+askAgentFailures)
 			machine := filepath.Join(os.Getenv("HOME"), ".config", "atm", "config.yaml")
 			if err := os.MkdirAll(filepath.Dir(machine), 0o700); err != nil {
 				t.Fatal(err)

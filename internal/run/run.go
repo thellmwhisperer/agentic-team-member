@@ -105,8 +105,11 @@ func skipReason(step string) string { return "skipped by flag: --skip " + step }
 func skipsStep(skips []string, step string) bool { return slices.Contains(skips, step) }
 
 func validateSkips(skips, allowed []string) error {
+	allowed = slices.DeleteFunc(slices.Clone(allowed), func(step string) bool {
+		return !slices.Contains([]string{"checks", "delivery", "ponytail"}, step)
+	})
 	for _, step := range skips {
-		if !slices.Contains(allowed, step) || !slices.Contains([]string{"agent", "checks", "delivery", "ponytail"}, step) {
+		if !slices.Contains(allowed, step) {
 			return fmt.Errorf("--skip: unknown step %q; it accepts: %s", step, strings.Join(allowed, ", "))
 		}
 	}

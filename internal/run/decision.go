@@ -175,9 +175,7 @@ func (a agent) checkDecision(r *verdict, fixes int) string {
 		return ""
 	}
 	q, ok := r.out.(*screen)
-	hung := r.FailedNode == "agent" && strings.HasPrefix(r.Reason, "hung: ")
-	if !ok || r.err == nil || !slices.Contains(a.decisions.AskableSteps, r.FailedNode) &&
-		!errors.As(r.err, new(askError)) && !hung {
+	if !ok || r.err == nil || !slices.Contains(a.decisions.AskableSteps, r.FailedNode) {
 		return ""
 	}
 	choices := a.decisions.Answers

@@ -279,7 +279,7 @@ func TestStopRunFromAScript(t *testing.T) {
 // The real binary: a run that waits for its launcher's answer is not stopped: x twice on its screen says why
 // there, as atm stop does, and atm answer still ends it.
 func TestStopRunRefusedWhileItWaits(t *testing.T) {
-	top := atmRepo(t)
+	top := gitT(t, repo(t, "https://example.com/owner/repo.git", atmYAML+askAgentFailures), "rev-parse", "--show-toplevel")
 	t.Setenv("FAKE_AGENT", "fail")
 	t.Setenv("TERM", "xterm-256color")
 	t.Setenv("NO_COLOR", "")

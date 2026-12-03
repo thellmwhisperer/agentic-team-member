@@ -40,7 +40,11 @@ func TestLoadLayersEachOverrideTheOneBefore(t *testing.T) {
 	}
 	want := Config{
 		Limits:  DefaultLimits(),
-		Policy:  Policy{Decisions: defaultDecisions()},
+		Policy: Policy{Decisions: Decisions{
+			FlakyReruns: 1, AutoFixRows: []string{"test", "lint"},
+			Answers: []string{"approve", "fix", "stop"}, AskableSteps: []string{"checks", "ponytail", "delivery"},
+			ResumableSteps: []string{"checks", "ponytail", "delivery"}, SkippableSteps: []string{"delivery", "ponytail"},
+		}},
 		Agent:   Agent{Harness: "codex", Model: "gpt-6-mini", Effort: "low"},
 		Install: "npm ci", Test: "npm test", TestFile: "npx vitest run {file}",
 		TestPatterns: []string{"**/*.test.ts"}, DocsPatterns: []string{}, Ponytail: true,

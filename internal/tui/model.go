@@ -513,7 +513,7 @@ func (m *Model) skipSteps(e event) {
 	m.skipPonytail(e.PonytailSkipped)
 	m.skipDelivery(e.DeliverySkipped)
 	for _, step := range e.SkippedSteps {
-		if step == "agent" || step == "checks" {
+		if step == "checks" {
 			m.current(step).state = "skipped"
 		}
 	}
