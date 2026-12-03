@@ -31,7 +31,9 @@ typecheck commands, and e2e when that key is non-empty.
 
 The agent is not sandboxed by ATM. Claude Code, OpenCode and pi run with the
 rights of the user who started ATM. Claude Code loads the target repository's
-project settings and hooks. Codex runs in its `workspace-write` sandbox. Run ATM
+project settings and hooks. With the default
+[harness policy](docs/configuration.md#harness-policy), Codex runs in its
+`workspace-write` sandbox. Run ATM
 only on issues and repositories you would let that agent work on unattended.
 
 Reports in this area are in scope:

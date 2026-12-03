@@ -256,7 +256,7 @@ cloning with `opencode sets effort through the model: use '<provider/model>#<eff
 
 Hermes has no native headless mode ATM uses: ATM speaks ACP (Agent Client
 Protocol, JSON-RPC over the agent's stdin and stdout) with it itself, without
-acpx. It starts `hermes --ignore-rules acp` in the clone, with pipes and no
+acpx. By default it starts `hermes --ignore-rules acp` in the clone, with pipes and no
 terminal, then sends `initialize` (protocol version 1, no `fs`, no
 `terminal`), `session/new` in the clone with no MCP servers, and the brief as
 one `session/prompt`. The step ends at the prompt's reply: `end_turn` is a
