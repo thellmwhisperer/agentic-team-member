@@ -36,6 +36,9 @@ func contextUsed(harness string, line []byte, env []string, dir, model string) [
 	if harness == "opencode" {
 		return openCodeContext(line, env, dir, model)
 	}
+	if harness == "hermes" {
+		return acpContext(line)
+	}
 	var e usageLine
 	if json.Unmarshal(line, &e) != nil || e.Message.Role != "assistant" {
 		return nil
@@ -54,6 +57,25 @@ func contextUsed(harness string, line []byte, env []string, dir, model string) [
 		return nil
 	}
 	return []map[string]any{{"context": map[string]any{"used": used, "window": window}}}
+}
+
+// acpContext is contextUsed for an ACP line: the used and size of hermes's usage_update, the context its last model
+// call used and its window.
+func acpContext(line []byte) []map[string]any {
+	var m struct {
+		Method string
+		Params struct {
+			Update struct {
+				SessionUpdate string
+				Used, Size    int
+			}
+		}
+	}
+	_ = json.Unmarshal(line, &m) // not JSON: no usage
+	if u := m.Params.Update; m.Method == "session/update" && u.SessionUpdate == "usage_update" && u.Used > 0 {
+		return []map[string]any{{"context": map[string]any{"used": u.Used, "window": u.Size}}}
+	}
+	return nil
 }
 
 // openCodeStep is the fields of an OpenCode 2 step_finish line that say how much context its step used: its cache
