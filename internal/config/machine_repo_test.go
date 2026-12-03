@@ -61,7 +61,7 @@ func machineRepoConfig(t *testing.T, origin string) {
 	writeMachineFile(t, filepath.Join(dir, "config.yaml"), machine)
 	want := config.Config{
 		Limits:  config.DefaultLimits(),
-		Policy:  machinePolicy,
+		Policy:  config.TodaysPolicy,
 		Agent:   config.Agent{Harness: "codex", Model: "repository-model", Effort: "medium"},
 		Install: "install-command", Test: "test-command", E2E: "e2e-command", Compile: "compile-command",
 		Typecheck: "typecheck-command", Lint: "lint-command", TestFile: "test-command {file}",
@@ -97,12 +97,6 @@ func machineRepoConfig(t *testing.T, origin string) {
 		t.Fatalf("another repository must not inherit client/project: %v", err)
 	}
 }
-
-var machinePolicy = config.Policy{Decisions: config.Decisions{
-	FlakyReruns: 1, AutoFixRows: []string{"test", "lint"},
-	Answers: []string{"approve", "fix", "stop"}, AskableSteps: []string{"checks", "ponytail", "delivery"},
-	ResumableSteps: []string{"checks", "ponytail", "delivery"}, SkippableSteps: []string{"delivery", "ponytail"},
-}}
 
 func assertMachineConfig(t *testing.T, root, home string, flags config.Agent, want config.Config) {
 	t.Helper()

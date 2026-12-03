@@ -263,14 +263,8 @@ func load(project, home string, flags Agent,
 	if err := c.Decisions.validate(); err != nil {
 		return c, fmt.Errorf("%s: %w", project, err)
 	}
-	var missing []string
-	for _, k := range required {
-		if _, ok := keys[k]; !ok {
-			missing = append(missing, k)
-		}
-	}
-	if len(missing) > 0 {
-		return c, fmt.Errorf("config incomplete: %s lacks %s", project, strings.Join(missing, ", "))
+	if err := missingError(project, keys); err != nil {
+		return c, err
 	}
 	if c.TestFile != "" && !strings.Contains(c.TestFile, "{file}") && !strings.Contains(c.TestFile, "{dir}") {
 		return c, fmt.Errorf("test_file %q: want {file} or {dir} in it", c.TestFile)
@@ -281,6 +275,20 @@ func load(project, home string, flags Agent,
 	c.Harness, c.Model, c.Effort = cmp.Or(flags.Harness, c.Harness), cmp.Or(flags.Model, c.Model),
 		cmp.Or(flags.Effort, c.Effort)
 	return c, harnessError(c.Agent)
+}
+
+// missingError names the required keys that project's keys lack.
+func missingError(project string, keys map[string]any) error {
+	var missing []string
+	for _, k := range required {
+		if _, ok := keys[k]; !ok {
+			missing = append(missing, k)
+		}
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("config incomplete: %s lacks %s", project, strings.Join(missing, ", "))
+	}
+	return nil
 }
 
 // override decodes set, key=value with a dotted key, over p. The key must be one the installed defaults file at

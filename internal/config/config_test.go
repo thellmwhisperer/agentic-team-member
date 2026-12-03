@@ -29,6 +29,13 @@ func write(t *testing.T, path, text string) {
 	}
 }
 
+// TodaysPolicy is the decision policy the installed defaults file holds today; machine_repo_test.go expects it too.
+var TodaysPolicy = Policy{Decisions: Decisions{
+	FlakyReruns: 1, AutoFixRows: []string{"test", "lint"},
+	Answers: []string{"approve", "fix", "stop"}, AskableSteps: []string{"checks", "ponytail", "delivery"},
+	ResumableSteps: []string{"checks", "ponytail", "delivery"}, SkippableSteps: []string{"delivery", "ponytail"},
+}}
+
 func TestLoadLayersEachOverrideTheOneBefore(t *testing.T) {
 	root, home := t.TempDir(), t.TempDir()
 	write(t, filepath.Join(home, ".config", "atm", "config.yaml"), "harness: codex\nmodel: gpt-6\neffort: high\n")
@@ -40,11 +47,7 @@ func TestLoadLayersEachOverrideTheOneBefore(t *testing.T) {
 	}
 	want := Config{
 		Limits:  DefaultLimits(),
-		Policy: Policy{Decisions: Decisions{
-			FlakyReruns: 1, AutoFixRows: []string{"test", "lint"},
-			Answers: []string{"approve", "fix", "stop"}, AskableSteps: []string{"checks", "ponytail", "delivery"},
-			ResumableSteps: []string{"checks", "ponytail", "delivery"}, SkippableSteps: []string{"delivery", "ponytail"},
-		}},
+		Policy:  TodaysPolicy,
 		Agent:   Agent{Harness: "codex", Model: "gpt-6-mini", Effort: "low"},
 		Install: "npm ci", Test: "npm test", TestFile: "npx vitest run {file}",
 		TestPatterns: []string{"**/*.test.ts"}, DocsPatterns: []string{}, Ponytail: true,
