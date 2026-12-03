@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.29.0](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.28.0...v1.29.0) (2026-12-03)
+
+
+### Features
+
+* **config:** read run time limits and retention periods from a limits policy area ([#785](https://github.com/thellmwhisperer/agentic-team-member/issues/785)) ([7105ba6](https://github.com/thellmwhisperer/agentic-team-member/commit/7105ba6d90f28b9d80bb01618a80cfeadcf6f7d7))
+
 ## [1.28.0](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.27.0...v1.28.0) (2026-12-03)
 
 
