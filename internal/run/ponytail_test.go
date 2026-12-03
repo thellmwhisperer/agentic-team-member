@@ -364,18 +364,11 @@ func TestPonytailDiscardsACutThatDoesNotHold(t *testing.T) {
 // Under checks_may_commit and commit_hooks: run (#746), a cut the checks commit on while re-proving it is kept,
 // and the repository's commit-msg hook runs on both of the slop detector's commits.
 func TestPonytailKeepsACutUnderTheDeliveryRules(t *testing.T) {
-	root, clone, sha, c := unitDone(t, "echo fixed > a.txt")
-	noIdentity(t)
-	gitT(t, root, "config", "user.name", "Repo Dev")
-	gitT(t, root, "config", "user.email", "dev@example.com")
 	hooked := filepath.Join(t.TempDir(), "hooked")
-	writeFixture(t, filepath.Join(root, ".git", "hooks", "commit-msg"),
-		"#!/bin/sh\nhead -n 1 \"$1\" >> '"+hooked+"'\n", 0o755)
-	c.DeliveryRules.ChecksMayCommit, c.DeliveryRules.RunHooks = true, true
-	c.Lint = "git -c user.name=Check -c user.email=check@example.com commit -q --allow-empty -m check-commit"
-	t.Setenv("FAKE_PONYTAIL_REPORT", cut)
-	ev, err := agent{installed: defaultTexts(t), Agent: c.Agent, dir: t.TempDir()}.ponytail(root, clone, sha,
-		[]proof{unitProof(t, clone, sha)}, fixIssue, c)
+	clone, sha, ev, err := hookedPonytail(t, "head -n 1 \"$1\" >> '"+hooked+"'", func(c *config.Config) {
+		c.DeliveryRules.ChecksMayCommit = true
+		c.Lint = "git -c user.name=Check -c user.email=check@example.com commit -q --allow-empty -m check-commit"
+	})
 	if err != nil || ev["kept"] != true {
 		t.Fatalf("want the cut kept, got %v, %v", err, ev)
 	}
@@ -390,16 +383,7 @@ func TestPonytailKeepsACutUnderTheDeliveryRules(t *testing.T) {
 
 // A repository hook that refuses the cut's commit after the unit's landed leaves no commit and nothing staged.
 func TestPonytailLeavesNoCommitWhenAHookRefusesTheCut(t *testing.T) {
-	root, clone, sha, c := unitDone(t, "echo fixed > a.txt")
-	noIdentity(t)
-	gitT(t, root, "config", "user.name", "Repo Dev")
-	gitT(t, root, "config", "user.email", "dev@example.com")
-	writeFixture(t, filepath.Join(root, ".git", "hooks", "commit-msg"),
-		"#!/bin/sh\n! grep -q '^ponytail:' \"$1\"\n", 0o755)
-	c.DeliveryRules.RunHooks = true
-	t.Setenv("FAKE_PONYTAIL_REPORT", cut)
-	_, err := agent{installed: defaultTexts(t), Agent: c.Agent, dir: t.TempDir()}.ponytail(root, clone, sha,
-		[]proof{unitProof(t, clone, sha)}, fixIssue, c)
+	clone, sha, _, err := hookedPonytail(t, "! grep -q '^ponytail:' \"$1\"", func(*config.Config) {})
 	if err == nil {
 		t.Fatal("want the refused cut commit to fail the step")
 	}
@@ -409,6 +393,24 @@ func TestPonytailLeavesNoCommitWhenAHookRefusesTheCut(t *testing.T) {
 	if staged := gitT(t, clone, "diff", "--cached", "--name-only"); staged != "" {
 		t.Fatalf("the index was left at a commit's tree: %q", staged)
 	}
+}
+
+// hookedPonytail runs ponytail on a cut with commit_hooks: run, the repository's identity, a commit-msg hook running
+// script and set applied to the configuration.
+func hookedPonytail(t *testing.T, script string, set func(*config.Config)) (clone, sha string, ev map[string]any,
+	err error) {
+	t.Helper()
+	root, clone, sha, c := unitDone(t, "echo fixed > a.txt")
+	noIdentity(t)
+	gitT(t, root, "config", "user.name", "Repo Dev")
+	gitT(t, root, "config", "user.email", "dev@example.com")
+	writeFixture(t, filepath.Join(root, ".git", "hooks", "commit-msg"), "#!/bin/sh\n"+script+"\n", 0o755)
+	c.DeliveryRules.RunHooks = true
+	set(&c)
+	t.Setenv("FAKE_PONYTAIL_REPORT", cut)
+	ev, err = agent{installed: defaultTexts(t), Agent: c.Agent, dir: t.TempDir()}.ponytail(root, clone, sha,
+		[]proof{unitProof(t, clone, sha)}, fixIssue, c)
+	return clone, sha, ev, err
 }
 
 func TestPonytailDiesWithoutTheRepositoryIdentityBeforeCommitting(t *testing.T) {
