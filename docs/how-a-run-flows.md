@@ -37,7 +37,7 @@ On resume, configuration and the clone use the saved base commit instead.
 |-------|-------------|
 | `config` | `.atm.yaml` as the base ref has it, or the run's recorded base commit on resume, is complete. The run uses that file, never the working tree's; a working tree's `.atm.yaml` that differs gets one warning line. A base ref without `.atm.yaml` uses the machine's [`repository_overrides`](configuration.md#configatmconfigyaml) entry instead. A [`--set`](configuration.md#one-key-for-one-run) key the installed defaults lack, or a value its key refuses, also fails it |
 | `base green` | The latest completed CI run of each workflow on the base ref's head, or of each one [`checks.base_green_workflows`](configuration.md#check-rules) names, passed or was skipped, as one `gh run list --commit` call says. No completed run, or a `gh` that does not answer, fails. A repository whose origin is not on GitHub skips it with one line saying so |
-| `worker files` | `--settings` and `--skill` accept either a separate value or `=<value>`. Absolute paths are readable on disk; relative paths exist in the resolved base commit, or the run's recorded base commit on resume, relative to the clone root. Only `--settings` values starting with `{` are inline JSON. A [`--system-prompt`](configuration.md#layers) file is readable and no harness of the run is hermes. Each [text override](configuration.md#text-overrides) file is readable and names a text the run sends. Every [installed text](configuration.md#installed-texts) a run reads is readable |
+| `worker files` | `--settings` and `--skill` accept either a separate value or `=<value>`. Absolute paths are readable on disk; relative paths exist in the resolved base commit, or the run's recorded base commit on resume, relative to the clone root. Only `--settings` values starting with `{` are inline JSON. A [`--system-prompt`](configuration.md#layers) file is readable and no harness of the run is hermes or antigravity. Each [text override](configuration.md#text-overrides) file is readable and names a text the run sends. Every [installed text](configuration.md#installed-texts) a run reads is readable |
 | `delivery` | Unless the run uses `atm run --skip delivery`, the first word of `delivery` is a command `sh` finds, as `command -v` says: on `PATH`, or one of `sh`'s own, as `if` or `cd`. An empty `delivery` passes |
 | `compile` | The optional `compile` command of `.atm.yaml` exits 0 when `sh` runs it, on this machine, in a scratch copy of the resolved base commit, or the run's recorded base commit on resume, that is removed after. Its output, on either stream, is the reason it fails. No key or an empty one passes |
 
@@ -126,7 +126,8 @@ names the first offending call. Missing or invalid reports follow
 For native agents, any non-zero exit
 also fails; Hermes uses the completion rules linked above.
 For Cursor, a stream result with `is_error: true` fails the step with its
-result text even if the process exits zero.
+result text even if the process exits zero; for Antigravity, so does a
+`result` whose status is not `SUCCESS`.
 
 For pi, an assistant `message_end` with `stopReason: "error"` and a nonempty
 `errorMessage` fails the step with `<exit>; pi: <errorMessage>; log: <path>`,
@@ -332,7 +333,7 @@ metadata.
 ## Slop detector
 
 This step runs unless `.atm.yaml` sets [`ponytail: false`](configuration.md#atmyaml) or the run uses `atm run --skip ponytail`. Once the unit passed, the same agent gets `brief-ponytail.md`, the issue,
-the run's diff and the reported test it must not change, with the bundled `ponytail-review` skill: for native agents ATM writes it into the clone, outside git (for Cursor at `.cursor/skills/<skill>/SKILL.md`); Hermes's skill delivery is described in [Hermes](configuration.md#hermes). It may only cut: delete, shrink, or swap in the standard library or
+the run's diff and the reported test it must not change, with the bundled `ponytail-review` skill: for native agents ATM writes it into the clone, outside git (for Cursor at `.cursor/skills/<skill>/SKILL.md`); Antigravity gets it at the end of its brief, and Hermes's skill delivery is described in [Hermes](configuration.md#hermes). It may only cut: delete, shrink, or swap in the standard library or
 an existing helper, in the diff's files. The required
 report format is in the [ponytail brief](../share/atm/brief-ponytail.md.tmpl).
 

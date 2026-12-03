@@ -177,7 +177,7 @@ without a new build.
 | `brief-ponytail.md.tmpl` | The ponytail brief's Go template | `--ponytail-brief-template` |
 | `skills/ponytail/SKILL.md` | The `ponytail` skill, placed by `atm doctor --agent` | `--ponytail-skill` |
 | `skills/ponytail-review/SKILL.md` | The `ponytail-review` skill of the ponytail step | `--ponytail-review-skill` |
-| `acp-skill.md.tmpl` | The Go template ending an ACP agent's brief with its skill, given `Name` and `Text` | none |
+| `acp-skill.md.tmpl` | The Go template ending a Hermes or Antigravity brief with its skill, given `Name` and `Text` | none |
 | `skills/atm/SKILL.md` | ATM's driving skill, printed and installed by [`atm skill`](#skill) | none |
 | `issue.md.tmpl` | The Go template of a GitHub issue's whole text, `ATM_ISSUE_TEXT`, given `Title` and `Body` | none |
 
