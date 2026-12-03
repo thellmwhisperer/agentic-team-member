@@ -40,7 +40,8 @@ func TestReleaseArchivesCarryTheInstalledTexts(t *testing.T) {
 }
 
 // buildReleaseArchive runs the Build archive step in a temp checkout holding the repository's share and returns
-// the archive's path.
+// the archive's path. COPYFILE_DISABLE=1 stops macOS tar from writing an AppleDouble `._<name>` entry before
+// each file carrying an extended attribute such as com.apple.provenance, which xattr -c cannot remove.
 func buildReleaseArchive(t *testing.T) string {
 	t.Helper()
 	var script string
