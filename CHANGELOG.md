@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.28.0](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.27.0...v1.28.0) (2026-12-03)
+
+
+### Features
+
+* **run:** add atm run --set key=value to override a policy key for one run ([#780](https://github.com/thellmwhisperer/agentic-team-member/issues/780)) ([9ae457d](https://github.com/thellmwhisperer/agentic-team-member/commit/9ae457d3acd8ec3aa96c6ed2f90ed153b4e0384b))
+
 ## [1.27.0](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.26.1...v1.27.0) (2026-12-03)
 
 
