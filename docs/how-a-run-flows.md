@@ -338,7 +338,8 @@ report format is in the [ponytail brief](../share/atm/brief-ponytail.md.tmpl).
 ATM snapshots the clone first, including the contents of ignored nested
 repositories even when they have no commit, then judges the cut per file. It rejects
 a file when a finding naming it has no `issue_sentence` key, or the cut adds it,
-deletes a non-test file, or changes it outside the run's diff. The sentence a
+deletes a non-test file, unless the [ponytail rules](configuration.md#ponytail-rules)
+allow it, or changes it outside the run's diff. The sentence a
 finding quotes is recorded and decides nothing.
 Only rejected files return to their contents before the cut;
 newly added rejected files are removed. Other files' cuts stay for validation.
