@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.23.3](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.23.2...v1.23.3) (2026-12-03)
+
+
+### Bug Fixes
+
+* **cli:** pass --closes from the delivery script so merged PRs close their issue ([#769](https://github.com/thellmwhisperer/agentic-team-member/issues/769)) ([8bb652a](https://github.com/thellmwhisperer/agentic-team-member/commit/8bb652a36909b08b20ca1ca6639b294b5bbfad8a))
+
 ## [1.23.2](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.23.1...v1.23.2) (2026-12-03)
 
 
