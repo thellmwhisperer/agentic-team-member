@@ -284,7 +284,7 @@ section is a [`checks`](configuration.md#check-rules) key with today's value as 
 `e2e` runs `scripts/cover-diff.sh` on the counters `test`
 wrote in ATM's fresh `GOCOVERDIR`. Which lines fail,
 and the ways out, are under [`e2e`](configuration.md#atmyaml). The first
-failed command asks the launcher with its last 60 lines as the finding. A
+failed command asks the launcher with its last `failure_tail_lines` lines as the finding. A
 command that commits fails the checks too, unless the delivery rules set
 `checks_may_commit`.
 
