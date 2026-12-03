@@ -23,10 +23,12 @@ import (
 )
 
 // Agent is the agent selection shared by configuration layers. Empty model or effort: the harness's default.
+// Set is the key=value pairs of atm run --set, which win over every file for one run.
 type Agent struct {
-	Harness string `yaml:"harness"`
-	Model   string `yaml:"model"`
-	Effort  string `yaml:"effort"`
+	Harness string   `yaml:"harness"`
+	Model   string   `yaml:"model"`
+	Effort  string   `yaml:"effort"`
+	Set     []string `yaml:"-"`
 }
 
 // Policy holds the optional settings shared by the installed defaults, machine and repository.
@@ -199,22 +201,27 @@ func load(project, home string, flags Agent,
 		return c, err
 	}
 	defaults := filepath.Join(filepath.Dir(exe), "..", "share", "atm", "defaults.yaml")
-	keys, err := decode(defaults, &c.Policy)
+	installed, err := decode(defaults, &c.Policy)
 	if err != nil {
 		return c, err
 	}
-	c.Sandbox.From = writeSource(keys, defaults, "")
+	c.Sandbox.From = writeSource(installed, defaults, "")
 	m, err := readMachine(home, c.Policy)
 	if err != nil {
 		return Config{}, err
 	}
 	c.Policy = m.Policy
 	c.Agent = Agent{Harness: m.Harness, Model: m.Model, Effort: m.Effort}
-	keys, err = decodeProject(&c, m)
+	keys, err := decodeProject(&c, m)
 	if err != nil {
 		return c, err
 	}
 	c.Sandbox.From = writeSource(keys, project, c.Sandbox.From)
+	for _, set := range flags.Set {
+		if err := override(&c.Policy, installed, defaults, set); err != nil {
+			return c, err
+		}
+	}
 	var missing []string
 	for _, k := range required {
 		if _, ok := keys[k]; !ok {
@@ -233,6 +240,24 @@ func load(project, home string, flags Agent,
 	c.Harness, c.Model, c.Effort = cmp.Or(flags.Harness, c.Harness), cmp.Or(flags.Model, c.Model),
 		cmp.Or(flags.Effort, c.Effort)
 	return c, harnessError(c.Agent)
+}
+
+// override decodes set, key=value with a dotted key, over p. The key must be one the installed defaults file at
+// path, whose keys are installed, has; the value is YAML, as it would follow the key in a file.
+func override(p *Policy, installed map[string]any, path, set string) error {
+	key, value, _ := strings.Cut(set, "=")
+	node := installed
+	for _, part := range strings.Split(key, ".") {
+		next, found := node[part]
+		if !found {
+			return fmt.Errorf("--set %s: %s has no key %s", key, path, key)
+		}
+		node, _ = next.(map[string]any)
+	}
+	doc := "{" + strings.ReplaceAll(key, ".", ": {") + ": " + value + strings.Repeat("}", strings.Count(key, ".")+1)
+	keys, err := decodeBytes("--set "+set, []byte(doc), p)
+	p.Sandbox.From = writeSource(keys, "--set "+set, p.Sandbox.From)
+	return err
 }
 
 // writeSource is file when its keys set sandbox.write_allowed, else from.

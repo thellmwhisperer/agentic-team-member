@@ -39,10 +39,22 @@ a required `.atm.yaml` key there still fails.
 | Installed defaults | `../share/atm/defaults.yaml` relative to the binary's directory | `sandbox.write_allowed: any` |
 | Your machine | `~/.config/atm/config.yaml` | Any policy key from the installed defaults, plus `harness`, `model`, `effort`, `screen`, `repository_overrides` |
 | The repository | `.atm.yaml` at its root, as the base ref has it committed; otherwise the machine's matching `repository_overrides` entry | keys in [`.atm.yaml`](#atmyaml) below |
-| One run | `atm run` flags | [`--follow`](how-a-run-flows.md#following-one-run), `--base-ref`, `--harness`, `--model`, `--effort`, `--system-prompt`, [text overrides](#text-overrides), `--harness-arg`, `--env`, `--skip`, `--resume` |
+| One run | `atm run` flags | [`--follow`](how-a-run-flows.md#following-one-run), `--base-ref`, `--harness`, `--model`, `--effort`, `--system-prompt`, [text overrides](#text-overrides), `--harness-arg`, `--env`, [`--set`](#one-key-for-one-run), `--skip`, `--resume` |
 
 `install.sh` creates the defaults file and preserves it on reinstall.
 If no layer sets a write policy, writes are allowed anywhere.
+
+### One key for one run
+
+`atm run --set key=value` sets one key of the installed defaults file for
+that run only, and wins over every file: the installed defaults, your machine
+and `.atm.yaml`. The key is dotted and the value is YAML, as it would follow
+the key in a file: `--set sandbox.write_allowed=any` lets the agent write
+anywhere even when `.atm.yaml` says `[clone, scratch]`. The flag is
+repeatable. A key the defaults file
+does not have, or a value its key refuses, fails the `config` pre-run check
+with exit 2 and no clone, naming the key. The Agent step's recorded write
+policy names the flag, as `from --set sandbox.write_allowed=any`.
 
 `atm run --system-prompt <file> <issue>` appends the file's full text after
 the installed `SYSTEM.md` in the worker's system instructions. The file is
@@ -234,7 +246,7 @@ your machine's file.
 | `e2e` | Optional command after `test` and before `typecheck`; absent or empty means no row. In this repository it is `scripts/cover-diff.sh`. A changed line inside a coverage block that no end-to-end run of the real `atm` binary executed fails; the check names those lines. Delete them, or write the end-to-end test that reaches them from a real `atm` command. Lines that no coverage block spans, `_test.go` files, files under `testdata/` and deletions do not fail it. It reads the diff and the coverage blocks, not the text of a line |
 | `compile` | Optional. A command [preflight](how-a-run-flows.md#before-the-run) runs on the base commit before any clone or agent, for example `go vet ./...` to compile the tests; non-zero stops the launch. Absent or empty means no check |
 | `ponytail` | Optional boolean, defaults to `true`. Set `ponytail: false` to go from Checks straight to delivery, with no ponytail agent, slop detector pass or screen row. The ponytail node in `report.json` records `result: "skipped"` and `reason: "skipped by configuration: ponytail: false"`. The implementing agent receives no ponytail skill in any run; the enabled ponytail step receives `ponytail-review`. |
-| `sandbox` | Optional. `write_allowed: any` allows the worker to write anywhere, as set by the installed defaults file. Set `sandbox: {write_allowed: [clone, scratch]}` to fail the agent step on writes outside its clone and scratch directory. The run records the value it applies and the file it came from as the `reason` of the `agent` node in `report.json`. |
+| `sandbox` | Optional. `write_allowed: any` allows the worker to write anywhere, as set by the installed defaults file. Set `sandbox: {write_allowed: [clone, scratch]}` to fail the agent step on writes outside its clone and scratch directory. The run records the value it applies and the file or [`--set`](#one-key-for-one-run) it came from as the `reason` of the `agent` node in `report.json`. |
 | `typecheck` | Typechecks |
 | `lint` | Lints |
 | `test_file` | Legacy configuration key, required but not executed. An empty value is allowed; a non-empty value must contain `{file}` or `{dir}`. Tests run through the configured `test` suite. |
@@ -382,6 +394,7 @@ Flags go before or after the issue. A second issue is an error.
 | `--effort <effort>` | from the layers | The agent's effort |
 | `--harness-arg <arg>` | none | One argument for the agent CLI, before the brief. Repeatable |
 | `--env KEY=VALUE` | none | One variable in the agent's environment. Repeatable |
+| `--set key=value` | none | One key of the installed defaults for this run, over every file. Repeatable. See [one key for one run](#one-key-for-one-run) |
 | `--skip <step>` | none | Repeatable; accepts `ponytail` or `delivery` and overrides `.atm.yaml` for this run. Other names fail before the run starts. The Agent step and checks cannot be skipped. See [step results and screen state](how-a-run-flows.md#the-report) |
 | `--resume <run>` | none | Runs a resumable run's issue again from its agent's work, in place of an issue |
 

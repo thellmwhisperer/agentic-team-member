@@ -31,10 +31,7 @@ func TestWorkerWritesOutsideTheCloneAsConfigured(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			top := repo(t, "local", atmYAML+"ponytail: false\n"+tc.config)
-			file := filepath.Join(t.TempDir(), "worker-output")
-			command := fmt.Sprintf("printf outside > %q", file)
-			t.Setenv("FAKE_AGENT_WORK", command+" && "+fixWork)
-			t.Setenv("FAKE_AGENT_STREAM", bashEvent("claude", command, ""))
+			file := outsideWriter(t)
 			rep := assertSandboxRun(t, bin, top, tc.restricted)
 			if got := rep.node("agent").Reason; got == nil || !strings.HasPrefix(*got, tc.policy+", from ") ||
 				!strings.HasSuffix(*got, tc.from) {
@@ -117,6 +114,16 @@ func TestMachineConfigSetsThePolicy(t *testing.T) {
 	}
 }
 
+// outsideWriter sets the fake claude worker to write a file outside its clone and scratch, and returns its path.
+func outsideWriter(t *testing.T) string {
+	t.Helper()
+	file := filepath.Join(t.TempDir(), "worker-output")
+	command := fmt.Sprintf("printf outside > %q", file)
+	t.Setenv("FAKE_AGENT_WORK", command+" && "+fixWork)
+	t.Setenv("FAKE_AGENT_STREAM", bashEvent("claude", command, ""))
+	return file
+}
+
 func sandboxHermes(t *testing.T, tool string) string {
 	t.Helper()
 	dir := fakeHermesOnPath(t)
@@ -135,7 +142,9 @@ func sandboxHermes(t *testing.T, tool string) string {
 	return call
 }
 
-func assertSandboxRun(t *testing.T, bin, top string, restricted bool) *verdict {
+// assertSandboxRun runs atm run --follow with args and the issue at top, and checks its agent step failed for
+// reaching outside its clone when restricted, else passed.
+func assertSandboxRun(t *testing.T, bin, top string, restricted bool, args ...string) *verdict {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Join(top, ".atm"), 0o755); err != nil {
 		t.Fatal(err)
@@ -143,9 +152,10 @@ func assertSandboxRun(t *testing.T, bin, top string, restricted bool) *verdict {
 	server := startVersionServe(t, bin, top)
 	defer endServe(bin, top, server)
 	path := issueFile(t, issue)
+	args = append(args, path)
 	if restricted {
 		const finding = "the agent reached outside its clone"
-		_, label := question(t, bin, top, finding, 1, "run", "--follow", path)
+		_, label := question(t, bin, top, finding, 1, append([]string{"run", "--follow"}, args...)...)
 		rep := e2eReport(t, top, label)
 		if rep.FailedNode != "agent" || rep.node("agent").Result != "failed" {
 			t.Fatalf("want an agent failure, got %+v", rep)
@@ -154,7 +164,7 @@ func assertSandboxRun(t *testing.T, bin, top string, restricted bool) *verdict {
 		t.Log(finding)
 		return rep
 	}
-	followedRun(t, bin, top, 0, path)
+	followedRun(t, bin, top, 0, args...)
 	rep := e2eReport(t, top, lastRun(t, top, "passed"))
 	if got := rep.node("agent").Result; got != "passed" {
 		t.Fatalf("agent step = %q, want passed", got)
