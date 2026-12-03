@@ -42,9 +42,7 @@ a required `.atm.yaml` key there still fails.
 | One run | `atm run` flags | [`--follow`](how-a-run-flows.md#following-one-run), `--base-ref`, `--harness`, `--model`, `--effort`, `--system-prompt`, [text overrides](#text-overrides), `--harness-arg`, `--env`, `--skip`, `--resume` |
 
 `install.sh` creates the defaults file and preserves it on reinstall.
-ATM applies policy from the installed defaults, then `~/.config/atm/config.yaml`,
-then `.atm.yaml` or its repository override. If none of these layers sets
-a write policy, writes are allowed anywhere.
+If no layer sets a write policy, writes are allowed anywhere.
 
 `atm run --system-prompt <file> <issue>` appends the file's full text after
 the installed `SYSTEM.md` in the worker's system instructions. The file is
@@ -118,9 +116,7 @@ file; a run of a GitHub issue reads the issue template when it reads the issue.
 
 ## `~/.config/atm/config.yaml`
 
-Optional. It sets policy for every repository on your machine, selects your agent
-and screen behaviour, and can supply configuration for repositories without a
-committed `.atm.yaml`.
+Optional. It selects your agent and screen behaviour and can supply configuration for repositories without a committed `.atm.yaml`.
 
 | Key | Meaning |
 |-----|---------|
