@@ -406,12 +406,10 @@ func (a agent) exec(
 }
 
 func (a agent) processContext() (context.Context, context.CancelCauseFunc, func()) {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	ctx, stop := signal.NotifyContext(runCtx(a.dir), os.Interrupt, syscall.SIGTERM)
 	ctx, deadline := withLimit(ctx, a.limits.AgentTimeout, "agent_timeout")
 	ctx, cancel := context.WithCancelCause(ctx)
-	leave := context.AfterFunc(runCtx(a.dir), func() { cancel(errStopped) })
 	return ctx, cancel, func() {
-		leave()
 		cancel(nil)
 		deadline()
 		stop()

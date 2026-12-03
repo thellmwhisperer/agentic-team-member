@@ -3,7 +3,6 @@ package config
 import (
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -51,14 +50,11 @@ func readDefaults() (installedPolicy, error) {
 // file is absent.
 func readDefaultsKeys() (installedPolicy, map[string]any, string, error) {
 	p := defaults
-	exe, err := os.Executable()
-	if err == nil {
-		exe, err = filepath.EvalSymlinks(exe)
-	}
+	dir, err := installed.Dir()
 	if err != nil {
 		return p, nil, "", err
 	}
-	path := filepath.Join(installed.Beside(exe), "defaults.yaml")
+	path := filepath.Join(dir, "defaults.yaml")
 	keys, err := decode(path, &p)
 	p.Sandbox.From = writeSource(keys, path, "")
 	if keys == nil && err == nil {
