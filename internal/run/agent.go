@@ -73,6 +73,11 @@ func (a *agent) flags(fs *flag.FlagSet) {
 		a.env = append(a.env, v)
 		return nil
 	})
+	fs.Func("set", "key=value: a key of the installed defaults for this run, over every file; repeatable",
+		func(v string) error {
+			a.Set = append(a.Set, v)
+			return nil
+		})
 }
 
 // argv is the agent's command line and the brief it receives on stdin, as a prompt for ACP agents and pi.

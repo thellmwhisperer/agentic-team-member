@@ -30,7 +30,7 @@ var githubURL = regexp.MustCompile(`^(?:[a-z][a-z0-9+.-]*://)?(?:[^/@]+@)?github
 const Usage = "usage: atm run [--follow] [--base-ref r] [--harness h] [--model m] [--effort e] " +
 	"[--system-prompt file] [--system-md file] [--brief-template file] [--ponytail-brief-template file] " +
 	"[--ponytail-skill file] [--ponytail-review-skill file] [--rejection-message file] " +
-	"[--harness-arg a]... [--env KEY=VALUE]... [--skip step]... " +
+	"[--harness-arg a]... [--env KEY=VALUE]... [--set key=value]... [--skip step]... " +
 	"<issue.md | issue number | --resume run>"
 
 // runAt is atm run with args, its flags and the issue: a file, or an issue number of origin's repository.

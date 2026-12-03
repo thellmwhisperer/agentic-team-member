@@ -39,10 +39,22 @@ a required `.atm.yaml` key there still fails.
 | Installed defaults | `../share/atm/defaults.yaml` relative to the binary's directory | `sandbox.write_allowed: any` |
 | Your machine | `~/.config/atm/config.yaml` | Any policy key from the installed defaults, plus `harness`, `model`, `effort`, `screen`, `repository_overrides` |
 | The repository | `.atm.yaml` at its root, as the base ref has it committed; otherwise the machine's matching `repository_overrides` entry | keys in [`.atm.yaml`](#atmyaml) below |
-| One run | `atm run` flags | [`--follow`](how-a-run-flows.md#following-one-run), `--base-ref`, `--harness`, `--model`, `--effort`, `--system-prompt`, [text overrides](#text-overrides), `--harness-arg`, `--env`, `--skip`, `--resume` |
+| One run | `atm run` flags | [`--follow`](how-a-run-flows.md#following-one-run), `--base-ref`, `--harness`, `--model`, `--effort`, `--system-prompt`, [text overrides](#text-overrides), `--harness-arg`, `--env`, [`--set`](#one-key-for-one-run), `--skip`, `--resume` |
 
 `install.sh` creates the defaults file and preserves it on reinstall.
 If no layer sets a write policy, writes are allowed anywhere.
+
+### One key for one run
+
+`atm run --set key=value` sets one key of the installed defaults file for
+that run only, and wins over every file: the installed defaults, your machine
+and `.atm.yaml`. The key is dotted and the value is YAML, as it would follow
+the key in a file: `--set sandbox.write_allowed=any` lets the agent write
+anywhere even when `.atm.yaml` says `[clone, scratch]`. The flag is
+repeatable. A key the defaults file
+does not have, or a value its key refuses, fails the `config` pre-run check
+with exit 2 and no clone, naming the key. The Agent step's recorded write
+policy names the flag, as `from --set sandbox.write_allowed=any`.
 
 `atm run --system-prompt <file> <issue>` appends the file's full text after
 the installed `SYSTEM.md` in the worker's system instructions. The file is
@@ -378,6 +390,7 @@ Flags go before or after the issue. A second issue is an error.
 | `--effort <effort>` | from the layers | The agent's effort |
 | `--harness-arg <arg>` | none | One argument for the agent CLI, before the brief. Repeatable |
 | `--env KEY=VALUE` | none | One variable in the agent's environment. Repeatable |
+| `--set key=value` | none | One key of the installed defaults for this run, over every file. Repeatable. See [one key for one run](#one-key-for-one-run) |
 | `--skip <step>` | none | Repeatable; accepts `ponytail` or `delivery` and overrides `.atm.yaml` for this run. Other names fail before the run starts. The Agent step and checks cannot be skipped. See [step results and screen state](how-a-run-flows.md#the-report) |
 | `--resume <run>` | none | Runs a resumable run's issue again from its agent's work, in place of an issue |
 
