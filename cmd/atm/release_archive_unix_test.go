@@ -40,7 +40,8 @@ func TestReleaseArchivesCarryTheInstalledTexts(t *testing.T) {
 }
 
 // buildReleaseArchive runs the Build archive step in a temp checkout holding the repository's share and returns
-// the archive's path.
+// the archive's path. COPYFILE_DISABLE=1 stops macOS tar from writing an AppleDouble `._<name>` entry before
+// each file carrying an extended attribute such as com.apple.provenance, which xattr -c cannot remove.
 func buildReleaseArchive(t *testing.T) string {
 	t.Helper()
 	var script string
@@ -68,7 +69,7 @@ func buildReleaseArchive(t *testing.T) string {
 	cmd := exec.Command("bash", "-c", script)
 	cmd.Dir = checkout
 	cmd.Env = append(os.Environ(), "PATH="+stubs+string(os.PathListSeparator)+os.Getenv("PATH"), "GOOS=linux",
-		"GOARCH=amd64", "TAG=v9.9.9", "GITHUB_ENV="+env)
+		"GOARCH=amd64", "TAG=v9.9.9", "GITHUB_ENV="+env, "COPYFILE_DISABLE=1")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("Build archive: %v\n%s", err, out)
 	}
