@@ -21,9 +21,9 @@ import (
 )
 
 // checks runs Checks on the completed work in clone with what it shares with the run's other steps, issue as
-// chk.Run takes it.
+// chk.Run takes it, and is the HEAD it leaves, as chk.Run's.
 func checks(clone, runDir, sha, base, test string, issue *string, needChange bool, c config.Config,
-	cuts ...string) (map[string]any, error) {
+	cuts ...string) (map[string]any, string, error) {
 	live := liveIn(clone)
 	return chk.Run(clone, runDir, sha, base, test, issue, needChange, c, chk.Tools[cmdResult]{
 		Git: git, Moved: moved, Unmade: unmade, ReadTest: readTest,

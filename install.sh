@@ -80,7 +80,19 @@ fi
 DEFAULTS="$SHARE/defaults.yaml"
 if [ ! -e "$DEFAULTS" ]; then
   mkdir -p "${DEFAULTS%/*}"
-  (set -C; printf 'sandbox:\n  write_allowed: any\n' > "$DEFAULTS")
+  (set -C; cat > "$DEFAULTS" <<'EOF'
+sandbox:
+  write_allowed: any
+delivery:
+  branch: 'atm/{slug40}-{time}'
+  commit_message: 'chore: {title}'
+  commit_hooks: skip
+  agent_may_commit: false
+  checks_may_commit: false
+  allowed_authors: [repository]
+  refuse_localhost_identity: true
+EOF
+  )
 fi
 cp "$WORK/atm" "$STAGED"
 chmod 755 "$STAGED"

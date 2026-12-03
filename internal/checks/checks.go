@@ -31,8 +31,9 @@ type Tools[C any] struct {
 
 // Run runs the configured commands on the completed work, preserving clone and test safeguards. A nil issue
 // disables the test-loss check during ponytail reproof; later Checks uses cuts to retain only accepted reductions.
+// head is the HEAD Checks leaves in clone that the agent and rules allow, the sha of the next Checks.
 func Run[C any](clone, runDir, sha, base, test string, issue *string, needChange bool, c config.Config,
-	t Tools[C], cuts ...string) (result map[string]any, err error) {
+	t Tools[C], cuts ...string) (result map[string]any, head string, err error) {
 	result = map[string]any{}
 	cover, err := coverageEnv(runDir, c.E2E)
 	var ran []C
@@ -45,8 +46,17 @@ func Run[C any](clone, runDir, sha, base, test string, issue *string, needChange
 		result["commands"] = ran
 		return err
 	}
+	head = sha
 	if err == nil {
-		err = t.Moved(clone, sha, "the agent")
+		head, err = agentHead(t, clone, sha, c.DeliveryRules)
+	}
+	if err == nil && c.DeliveryRules.ChecksMayCommit {
+		defer func() {
+			now, e := t.Git(clone, "rev-parse", "HEAD")
+			if err = errors.Join(err, e); e == nil {
+				head = now
+			}
+		}()
 	}
 	if err == nil {
 		var restore func() error
@@ -68,15 +78,35 @@ func Run[C any](clone, runDir, sha, base, test string, issue *string, needChange
 		err = run("install", c.Install)
 	}
 	if err != nil {
-		return result, err
+		return result, head, err
 	}
+	err = commands(t, run, c, cover, clone, head)
+	result["commands"] = ran
+	return result, head, err
+}
+
+// commands runs the configured commands with run, then, unless rules let checks commit, an error when they moved
+// HEAD in clone from head.
+func commands[C any](t Tools[C], run func(name, line string, env ...string) error, c config.Config,
+	cover []string, clone, head string) error {
 	for _, cmd := range [][2]string{{"test", c.Test}, {"e2e", c.E2E}, {"typecheck", c.Typecheck}, {"lint", c.Lint}} {
 		if err := run(cmd[0], cmd[1], coverFor(cover, cmd[0])...); err != nil {
-			return result, err
+			return err
 		}
 	}
-	result["commands"] = ran
-	return result, t.Moved(clone, sha, "the commands")
+	if c.DeliveryRules.ChecksMayCommit {
+		return nil
+	}
+	return t.Moved(clone, head, "the commands")
+}
+
+// agentHead is the HEAD the agent left in clone at base commit sha, an error when it made commits and rules do not
+// let it.
+func agentHead[C any](t Tools[C], clone, sha string, rules config.Delivery) (string, error) {
+	if rules.AgentMayCommit {
+		return t.Git(clone, "rev-parse", "HEAD")
+	}
+	return sha, t.Moved(clone, sha, "the agent")
 }
 
 // checkChanges rejects empty work when needChange and, when issue is not nil, a changed test file that

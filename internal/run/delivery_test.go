@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/thellmwhisperer/agentic-team-member/internal/config"
 )
 
 // deliveryLine is a delivery command that prints a line to stdout and one to stderr, then writes to the
@@ -132,7 +134,7 @@ func TestForeignAllowsNoCommitsWithoutIdentity(t *testing.T) {
 	clone := filepath.Join(t.TempDir(), "clone")
 	gitT(t, root, "clone", "-q", root, clone)
 	sha := gitT(t, root, "rev-parse", "HEAD")
-	if err := foreign(root, clone, sha); err != nil {
+	if err := foreign(root, clone, sha, config.BuiltInDelivery()); err != nil {
 		t.Fatalf("no commits need an identity check: %v", err)
 	}
 }

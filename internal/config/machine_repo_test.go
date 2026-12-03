@@ -65,7 +65,7 @@ func machineRepoConfig(t *testing.T, origin string) {
 		Install: "install-command", Test: "test-command", E2E: "e2e-command", Compile: "compile-command",
 		Typecheck: "typecheck-command", Lint: "lint-command", TestFile: "test-command {file}",
 		TestPatterns: []string{"**/*_test.go"}, DocsPatterns: []string{"**/*.md", "docs/**"},
-		Delivery: "delivery-command", Ponytail: true,
+		Delivery: "delivery-command", Ponytail: true, Policy: deliveryPolicy("delivery-command"),
 		RetiredAgentTimeout: "retired-agent", RetiredCheckTimeout: "retired-check",
 	}
 	flags := config.Agent{Effort: "medium"}
@@ -110,4 +110,12 @@ func writeMachineFile(t *testing.T, path, content string) {
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// deliveryPolicy is the built-in policy with command as .atm.yaml's delivery line.
+func deliveryPolicy(command string) config.Policy {
+	var p config.Policy
+	p.DeliveryRules = config.BuiltInDelivery()
+	p.DeliveryRules.Command = command
+	return p
 }

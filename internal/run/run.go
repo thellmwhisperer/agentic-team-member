@@ -96,7 +96,7 @@ func runAt(label, ref string, args []string, limits *config.Limits, out, summary
 	byClone.Store(dir, r)
 	keep := resumePoint{Issue: args[len(args)-1], Original: &i, BaseRef: *base, Base: sha}
 	a.unit(r, root, dir, sha, text, c, &keep, from, a.ponytailStep(r, root, dir, sha, i, c, &keep),
-		func(proof) { deliver(r, root, dir, sha, *base, c.Delivery, i, summary) })
+		func(proof) { deliver(r, root, dir, sha, *base, c.Delivery, c.DeliveryRules, i, summary) })
 	return r.err
 }
 
@@ -277,7 +277,7 @@ func (a agent) unit(r *verdict, root, dir, sha, text string, c config.Config, ke
 			test, _ = report["test_file"].(string)
 			r.step("checks", func() (ev map[string]any, err error) {
 				p, ev, err = checkUnit(a.dir, dir, checkHead, sha, test, keep.Original.Text, report, c, keep.Cuts...)
-				p.base = sha
+				checkHead, p.base = p.base, sha
 				return ev, err
 			})
 		})
@@ -379,13 +379,13 @@ func (r *verdict) recordUnit(n int, head, test, resumed string) {
 }
 
 // checkUnit runs configured checks with issue exemptions and accepted cut history, and records the reported
-// test for the ponytail guard.
+// test for the ponytail guard, its proof's base the HEAD the checks leave.
 func checkUnit(runDir, dir, head, base, test, issue string, report map[string]any,
 	c config.Config, cuts ...string) (proof,
 	map[string]any, error) {
 	ev := map[string]any{"unit": 1}
 	missing := report == nil && test == ""
-	result, err := checks(dir, runDir, head, base, test, &issue, true, c, cuts...)
+	result, head, err := checks(dir, runDir, head, base, test, &issue, true, c, cuts...)
 	for key, value := range result {
 		ev[key] = value
 	}
@@ -420,12 +420,12 @@ func (a agent) runUnit(dir, text string, keep *resumePoint) (map[string]any, err
 // deliver runs the delivery command line in clone, ATM_REPORT naming report.json, which is on disk already.
 var nonSlug = regexp.MustCompile(`[^a-z0-9]+`)
 
-// deliver puts the run's work in clone, at base commit sha, on branch atm/<slug>-<timestamp> (onBranch),
+// deliver puts the run's work in clone, at base commit sha, on the branch rules name (onBranch),
 // rewrites report.json with its SHA and runs the delivery command line in clone, its output on screen and in
 // delivery-output.txt next to report.json. ATM never pushes: that is line's business.
 // The policy deadline, SIGINT and SIGTERM cancel its process group. Its exit status is the delivery result.
 // ponytail: line gets the clone after the slop detector.
-func deliver(r *verdict, root, clone, sha, base, line string, i Issue, screen io.Writer) {
+func deliver(r *verdict, root, clone, sha, base, line string, rules config.Delivery, i Issue, screen io.Writer) {
 	if line == "" {
 		if r.err == nil {
 			r.node("delivery").Result = "skipped"
@@ -435,7 +435,7 @@ func deliver(r *verdict, root, clone, sha, base, line string, i Issue, screen io
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	r.step("delivery", func() (map[string]any, error) {
-		branch, cuts, tombs, err := prepareDelivery(r, root, clone, sha, i)
+		branch, cuts, tombs, err := prepareDelivery(r, root, clone, sha, rules, i)
 		ev := map[string]any{"branch": branch}
 		if err != nil {
 			return ev, err
@@ -468,14 +468,16 @@ func deliver(r *verdict, root, clone, sha, base, line string, i Issue, screen io
 	})
 }
 
-func prepareDelivery(r *verdict, root, clone, sha string, i Issue) (branch, cuts, tombs string, err error) {
+func prepareDelivery(r *verdict, root, clone, sha string, rules config.Delivery, i Issue) (branch, cuts,
+	tombs string, err error) {
 	s := nonSlug.ReplaceAllString(strings.ToLower(i.Title), "-")
-	branch = "atm/" + cmp.Or(strings.Trim(s[:min(len(s), 40)], "-"), "run") + "-" +
-		strings.TrimPrefix(filepath.Base(clone), "atm-run-") // the clone's timestamp, as unique
+	branch = strings.NewReplacer("{slug40}", cmp.Or(strings.Trim(s[:min(len(s), 40)], "-"), "run"),
+		"{time}", strings.TrimPrefix(filepath.Base(clone), "atm-run-"), // the clone's timestamp, as unique
+	).Replace(rules.Branch)
 	_, err = row(r.live, "commit", func() error {
-		cuts, tombs, err = onBranch(root, clone, sha, branch, i)
+		cuts, tombs, err = onBranch(root, clone, sha, branch, rules, i)
 		if err == nil {
-			err = foreign(root, clone, sha)
+			err = foreign(root, clone, sha, rules)
 		}
 		if err == nil {
 			r.HeadSHA, err = git(clone, "rev-parse", "HEAD")
@@ -488,15 +490,16 @@ func prepareDelivery(r *verdict, root, clone, sha string, i Issue) (branch, cuts
 	return branch, cuts, tombs, err
 }
 
-// unitMessage uses one conventional prefix for every issue, without classifying it.
-func unitMessage(i Issue) string {
-	return "chore: " + i.Title
+// unitMessage is the commit message rules give the unit of issue i, without classifying it.
+func unitMessage(rules config.Delivery, i Issue) string {
+	return strings.ReplaceAll(rules.CommitMessage, "{title}", i.Title)
 }
 
 // onBranch puts clone, at base commit sha, on a new branch name, what is left uncommitted committed as the
-// unit of issue i under the identity of the repository at root, and points clone's origin at root's. cuts are
-// the slop detector's findings, one a line, and tombs the tombstones it committed, when it committed a cut.
-func onBranch(root, clone, sha, name string, i Issue) (cuts, tombs string, err error) {
+// unit of issue i under the identity of the repository at root, its hooks run or skipped as rules say, and points
+// clone's origin at root's. cuts are the slop detector's findings, one a line, and tombs the tombstones it
+// committed, when it committed a cut.
+func onBranch(root, clone, sha, name string, rules config.Delivery, i Issue) (cuts, tombs string, err error) {
 	origin, err := git(root, "remote", "get-url", "origin")
 	if err != nil {
 		return "", "", fmt.Errorf("no origin to deliver to: %w", err)
@@ -517,19 +520,36 @@ func onBranch(root, clone, sha, name string, i Issue) (cuts, tombs string, err e
 		left, err = git(clone, "status", "--porcelain")
 	}
 	if err == nil && left != "" {
-		var id []string
-		if id, err = identity(root); err == nil {
+		var args []string
+		if args, err = committer(root, rules); err == nil {
 			_, err = git(clone, "add", "-A")
 		}
 		if err == nil {
-			_, err = git(clone, append(id, "commit", "-q", "--no-verify", "--cleanup=verbatim", "-m",
-				unitMessage(i))...)
+			_, err = git(clone, append(args, "-m", unitMessage(rules, i))...)
 		}
 	}
 	if err == nil {
 		_, err = git(clone, "remote", "set-url", "origin", origin)
 	}
 	return cuts, tombs, err
+}
+
+// committer is git's arguments, before the message, to commit the index of a clone of the repository at root
+// under the repository's identity, its hooks run or skipped as rules say.
+func committer(root string, rules config.Delivery) ([]string, error) {
+	args, err := identity(root, rules)
+	if err != nil {
+		return nil, err
+	}
+	verify := "--no-verify"
+	if rules.RunHooks { // the repository's, which its clone does not have
+		hooks, err := git(root, "rev-parse", "--path-format=absolute", "--git-path", "hooks")
+		if err != nil {
+			return nil, err
+		}
+		args, verify = append(args, "-c", "core.hooksPath="+hooks), "--verify"
+	}
+	return append(args, "commit", "-q", verify, "--cleanup=verbatim"), nil
 }
 
 // intent is the issue text for the delivery's reviewer, followed, when the slop detector committed tombs, one
@@ -544,21 +564,28 @@ func intent(text, tombs string) string {
 }
 
 // foreign is an error naming the first commit from base commit sha to HEAD in clone whose author or committer
-// is not the identity of the repository at root.
-func foreign(root, clone, sha string) error {
-	log, err := git(clone, "log", "--format=%h %an <%ae>, %cn <%ce>", sha+"..HEAD")
+// is not one of rules' allowed authors, where "repository" is the identity of the repository at root.
+func foreign(root, clone, sha string, rules config.Delivery) error {
+	log, err := git(clone, "log", "--format=%h %an <%ae>%x00%cn <%ce>", sha+"..HEAD")
 	if err != nil || log == "" {
 		return err
 	}
-	id, err := identity(root)
+	id, err := identity(root, rules)
 	if err != nil {
 		return err
 	}
 	v := func(n int) string { _, s, _ := strings.Cut(id[n], "="); return s } // id is -c key=value pairs
-	want := fmt.Sprintf("%s <%s>, %s <%s>", v(1), v(3), v(5), v(7))
+	want := []string{v(1) + " <" + v(3) + ">", v(5) + " <" + v(7) + ">"}
+	allowed := slices.DeleteFunc(slices.Clone(rules.AllowedAuthors), func(a string) bool { return a == "repository" })
+	if len(allowed) < len(rules.AllowedAuthors) {
+		allowed = append(allowed, want...)
+	}
 	for _, line := range strings.Split(log, "\n") {
-		if h, who, _ := strings.Cut(line, " "); line != "" && who != want {
-			return fmt.Errorf("commit %s is by %s, not the repository's identity %s", h, who, want)
+		h, who, _ := strings.Cut(line, " ")
+		author, committer, _ := strings.Cut(who, "\x00")
+		if line != "" && (!slices.Contains(allowed, author) || !slices.Contains(allowed, committer)) {
+			return fmt.Errorf("commit %s is by %s, %s, not the repository's identity %s, %s or another of "+
+				"delivery.allowed_authors", h, author, committer, want[0], want[1])
 		}
 	}
 	return nil

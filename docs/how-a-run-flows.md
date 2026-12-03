@@ -253,7 +253,8 @@ failed with `the background process ended while the run waited for an answer`,
 and its `next_step` names `atm run --resume <run>` when it was resumable, else
 `atm run <issue>` again.
 
-The Agent and a worker fixing a failure must not commit. A Delivery command
+The Agent and a worker fixing a failure must not commit unless the
+[delivery rules](configuration.md#delivery-rules) set `agent_may_commit`. A Delivery command
 may commit before failing; Checks use the commit left by Delivery as the
 starting point for the fix turn. ATM records the clone's paths before the
 agent starts, including contents of ignored nested repositories. Before
@@ -281,7 +282,8 @@ reported test file before running commands. Checks then run `install` again
 wrote in ATM's fresh `GOCOVERDIR`. Which lines fail,
 and the ways out, are under [`e2e`](configuration.md#atmyaml). The first
 failed command asks the launcher with its last 60 lines as the finding. A
-command that commits fails the checks too.
+command that commits fails the checks too, unless the delivery rules set
+`checks_may_commit`.
 
 A red `test` or `lint` row first resolves itself once a run, before any
 question. A red `test` row runs Checks once more with no agent turn; when the
@@ -318,7 +320,8 @@ Checks run the configured suite on the completed work, followed by `e2e`,
 
 ## Unit commit
 
-A unit commit has the single-line message `chore: <title>`. A Delivery repair
+A unit commit has the single-line message `chore: <title>`, unless the
+[delivery rules](configuration.md#delivery-rules) set `commit_message`. A Delivery repair
 can produce another unit commit. ATM does not infer a release type from issue
 metadata.
 
@@ -359,15 +362,17 @@ after a unit commit, with one slopslint tombstone per surviving finding under
 `.slop/tombstones/`. For a deleted test, the tombstone embeds its path and
 pre-cut content and references that record as the evidence artifact.
 ATM's commits use the repository's git identity; none, or
-an email ending in `@localhost`, fails the run.
+an email ending in `@localhost` while `refuse_localhost_identity` is `true`, fails the run.
 
 ## Delivery
 
 When `delivery` is set and the run does not use `atm run --skip delivery`, the clone goes on a branch
 `atm/<title slug>-<timestamp>`, whatever is left uncommitted is committed as
-the next unit commit, and the clone's `origin` becomes the repository's. A
+the next unit commit, skipping the repository's hooks, and the clone's `origin` becomes the repository's. A
 repair retries Delivery on the same branch after Checks and the slop detector.
-Every commit after the base must carry the repository's git identity.
+Every commit after the base must carry the repository's git identity. The
+[delivery rules](configuration.md#delivery-rules) change the branch, the
+message, the hooks and who may commit.
 
 The command runs once per attempt with `sh -c` in the clone, without
 a time limit, with these variables:
