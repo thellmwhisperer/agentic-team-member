@@ -108,7 +108,7 @@ func Answer(root, label, answer, by string) error {
 }
 
 // afterCheck gives the worker exactly one turn with the finding, using its session when supported.
-func (a agent) afterCheck(clone, text, session, finding string, attempt int) (map[string]any, error) {
+func (a agent) afterCheck(clone, text string, keep *resumePoint, finding string, attempt int) (map[string]any, error) {
 	name := "worker-fix-" + strconv.Itoa(attempt)
 	path := filepath.Join(a.dir, name+".jsonl")
 	final := filepath.Join(a.dir, name+".final.md")
@@ -119,8 +119,16 @@ func (a agent) afterCheck(clone, text, session, finding string, attempt int) (ma
 	}
 	if err == nil {
 		prompt := text + "\n\nThe launcher chose fix. Fix this failure in one turn:\n" + finding
-		argv, stdin, ok := a.resumeArgv(clone, skill, final, session, prompt)
-		if session == "" || !ok {
+		if replacement := a.texts["fix-brief-template"]; replacement != nil {
+			prompt, err = renderBrief(replacement.Text, struct{ Title, Body, Failure string }{
+				keep.Original.Title, keep.Original.Body, finding,
+			})
+			if err != nil {
+				return ev, fmt.Errorf("--fix-brief-template: %w", err)
+			}
+		}
+		argv, stdin, ok := a.resumeArgv(clone, skill, final, keep.Session, prompt)
+		if keep.Session == "" || !ok {
 			argv, stdin = a.argv(clone, skill, final, prompt)
 		}
 		var stream *stream
@@ -162,7 +170,7 @@ func (a agent) checkDecision(r *verdict) string {
 func (a agent) fixCheck(r *verdict, dir, text string, keep *resumePoint) (report map[string]any) {
 	a.Agent, a.args, a.env = keep.Agent, keep.Args, keep.Env
 	r.step("agent", func() (map[string]any, error) {
-		ev, err := a.afterCheck(dir, text, keep.Session, r.Decisions[len(r.Decisions)-1].Finding, len(r.Decisions))
+		ev, err := a.afterCheck(dir, text, keep, r.Decisions[len(r.Decisions)-1].Finding, len(r.Decisions))
 		report, _ = ev["report"].(map[string]any)
 		keep.worker(a, ev)
 		return ev, err

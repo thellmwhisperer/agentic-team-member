@@ -62,18 +62,22 @@ rule, excluded from git and removed after each invocation.
 
 ### Text overrides
 
-Each of these `atm run` flags names a file whose full text replaces one
-[installed text](#installed-texts) for that run; an empty file turns that text
-off. Without them a run sends the installed defaults.
+Each of these `atm run` flags names a file whose full text replaces a default
+text for that run. An empty file turns that text off.
 
 | Flag | Replaces |
 |------|----------|
 | `--system-md <file>` | `SYSTEM.md`, wherever the harness receives it (still followed by any `--system-prompt` text) |
 | `--brief-template <file>` | The worker brief's Go template, `brief.md.tmpl` |
+| `--fix-brief-template <file>` | The entire brief for the fix turn |
 | `--ponytail-brief-template <file>` | The ponytail brief's Go template, `brief-ponytail.md.tmpl` |
 | `--ponytail-review-skill <file>` | The `ponytail-review` skill given to the ponytail step; empty places no skill |
 | `--rejection-message <file>` | The message sent when the agent's final message is rejected; empty fails the step without that retry |
 | `--ponytail-skill <file>` | The `ponytail` skill. `atm run` sends none, so the flag always fails |
+
+The fix template receives the issue's `.Title` and `.Body` and the failed
+step's `.Failure`. By default the fix turn receives the worker brief followed
+by the fix instruction and the failure.
 
 Files are read like `--system-prompt`'s: relative to the launching directory,
 and an unreadable file fails the `worker files` pre-run check with exit 2. A

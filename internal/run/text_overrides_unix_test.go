@@ -29,6 +29,11 @@ done
 if [ "$n" -eq 1 ]; then
   echo fixed > a.txt
   echo 'grep -q fixed a.txt && ! grep -q broken a.txt' > a_test.sh
+  if [ "${ATM_TEXT_FIX:-}" = yes ]; then
+    echo 'grep -q repaired a.txt || { echo repair-needed; exit 1; }' >> a_test.sh
+  fi
+elif [ "$n" -eq 2 ] && [ "${ATM_TEXT_FIX:-}" = yes ]; then
+  echo repaired >> a.txt
 fi
 if [ "$ATM_TEXT_REJECT" = yes ] && [ "$n" -eq 1 ]; then
   printf '%s\n' '{"type":"system","session_id":"text-session"}'
