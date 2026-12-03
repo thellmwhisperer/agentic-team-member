@@ -402,6 +402,7 @@ func checkUnit(r *verdict, runDir, dir, head, base, test, issue string, report m
 		p, _ = readProof(dir, head, test, report)
 		return p
 	}
+	p.base = head
 	r.step("checks", func() (map[string]any, error) {
 		ev := map[string]any{"unit": 1}
 		result, next, err := checks(dir, runDir, head, base, test, &issue, true, c, cuts...)
