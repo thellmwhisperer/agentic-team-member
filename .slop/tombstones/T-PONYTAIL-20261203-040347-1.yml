@@ -1,0 +1,18 @@
+schema: 1
+id: T-PONYTAIL-20261203-040347-1
+status: accepted
+category: alien_code
+title: "Deleted TestRealRunLoadsNoMistakesAttachDelivery and its now-unused os and path/filepath imports. The worker had rewritten this old refusal test so it only checked that config loads and stops at the worker files. TestRealRunChecksDeliveryCommands in the same file and deliveryRulesAttach in TestDeliveryRulesComeFromConfig already check that, so nothing replaces it."
+created_at: 2026-12-03
+incident:
+  pattern: "Deleted TestRealRunLoadsNoMistakesAttachDelivery and its now-unused os and path/filepath imports. The worker had rewritten this old refusal test so it only checked that config loads and stops at the worker files. TestRealRunChecksDeliveryCommands in the same file and deliveryRulesAttach in TestDeliveryRulesComeFromConfig already check that, so nothing replaces it."
+  what_went_wrong: "A coding agent wrote it and the ponytail pass cut it before delivery."
+  root_cause: "The coding agent wrote more than the issue needed."
+  rule_established: "Cut by the ponytail pass; it does not come back."
+  evidence:
+    - family: self_validating_test
+      example: "Deleted TestRealRunLoadsNoMistakesAttachDelivery and its now-unused os and path/filepath imports. The worker had rewritten this old refusal test so it only checked that config loads and stops at the worker files. TestRealRunChecksDeliveryCommands in the same file and deliveryRulesAttach in TestDeliveryRulesComeFromConfig already check that, so nothing replaces it.\nissue_sentence: The refusal of `no-mistakes attach` belongs to one operator's setup and is removed, not configured."
+      artifact: "internal/run/delivery_attach_unix_test.go"
+match:
+  family: self_validating_test
+  artifact: "internal/run/delivery_attach_unix_test.go"
