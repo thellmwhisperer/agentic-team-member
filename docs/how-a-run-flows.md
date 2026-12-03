@@ -30,11 +30,11 @@ with exit 2, `atm: preflight: <check>: <why>` on standard error, no clone, no
 run directory and no agent. `atm run --help` lists them. ATM fetches the
 run's [base branch](configuration.md#atmyaml) from `origin` itself, stops if fetching fails, and resolves
 `origin/<base-ref>` once. Configuration, CI and a fresh clone use that commit.
-A resumed clone still starts at its saved base commit.
+On resume, configuration and the clone use the saved base commit instead.
 
 | Check | Passes when |
 |-------|-------------|
-| `config` | `.atm.yaml` as the base ref has it is complete. The run uses that file, never the working tree's; a working tree's `.atm.yaml` that differs gets one warning line. A base ref without `.atm.yaml` uses the machine's [`repository_overrides`](configuration.md#configatmconfigyaml) entry instead |
+| `config` | `.atm.yaml` as the base ref has it, or the run's recorded base commit on resume, is complete. The run uses that file, never the working tree's; a working tree's `.atm.yaml` that differs gets one warning line. A base ref without `.atm.yaml` uses the machine's [`repository_overrides`](configuration.md#configatmconfigyaml) entry instead |
 | `base green` | The latest completed CI run of each workflow on the base ref's head passed or was skipped, as one `gh run list --commit` call says. No completed run, or a `gh` that does not answer, fails. A repository whose origin is not on GitHub skips it with one line saying so |
 | `worker files` | `--settings` and `--skill` accept either a separate value or `=<value>`. Absolute paths are readable on disk; relative paths exist in the resolved base commit, or the run's recorded base commit on resume, relative to the clone root. Only `--settings` values starting with `{` are inline JSON. A [`--system-prompt`](configuration.md#layers) file is readable and no harness of the run is hermes. Each [text override](configuration.md#text-overrides) file is readable and names a text the run sends. Every [installed text](configuration.md#installed-texts) a run reads is readable |
 | `delivery` | Unless the run uses `atm run --skip delivery`, the first word of `delivery` is a command `sh` finds, as `command -v` says: on `PATH`, or one of `sh`'s own, as `if` or `cd`. An empty `delivery` passes |

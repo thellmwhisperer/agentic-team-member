@@ -59,7 +59,7 @@ func runAt(label, ref string, args []string, out, summary io.Writer) (err error)
 		return err
 	}
 	repo := GitHubRepo()
-	c, err := configureAgent(root, ref, label, a)
+	c, err := configureAgent(root, start, label, a)
 	if err != nil {
 		return err
 	}
