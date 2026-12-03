@@ -50,6 +50,13 @@ func TestDeliveryRulesComeFromConfig(t *testing.T) {
 		{name: "checks may commit", rules: "checks_may_commit: true",
 			set: func(cfg string) string { return atmSet(cfg, "lint", "git commit -q --allow-empty -m check-commit") },
 			log: append(unit, commitLine("check-commit", repoID))},
+		{name: "checks commit, then run again", rules: "checks_may_commit: true",
+			set: func(cfg string) string {
+				return atmSet(cfg, "test", "git commit -q --allow-empty -m check-commit && "+
+					`{ test -e "$(git rev-parse --git-dir)/flaked" || { touch "$(git rev-parse --git-dir)/flaked"; exit 1; }; }`+
+					" && sh a_test.sh")
+			},
+			log: append(unit, commitLine("check-commit", repoID), commitLine("check-commit", repoID))},
 		{name: "allowed authors", work: commitAs(second),
 			rules: "agent_may_commit: true\nallowed_authors: [repository, '" + second + "']",
 			log:   []string{commitLine("agent commit", second)}},

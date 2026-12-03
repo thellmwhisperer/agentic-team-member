@@ -277,7 +277,7 @@ func (a agent) unit(r *verdict, root, dir, sha, text string, c config.Config, ke
 			test, _ = report["test_file"].(string)
 			r.step("checks", func() (ev map[string]any, err error) {
 				p, ev, err = checkUnit(a.dir, dir, checkHead, sha, test, keep.Original.Text, report, c, keep.Cuts...)
-				p.base = sha
+				checkHead, p.base = p.base, sha
 				return ev, err
 			})
 		})
@@ -379,13 +379,13 @@ func (r *verdict) recordUnit(n int, head, test, resumed string) {
 }
 
 // checkUnit runs configured checks with issue exemptions and accepted cut history, and records the reported
-// test for the ponytail guard.
+// test for the ponytail guard, its proof's base the HEAD the checks leave.
 func checkUnit(runDir, dir, head, base, test, issue string, report map[string]any,
 	c config.Config, cuts ...string) (proof,
 	map[string]any, error) {
 	ev := map[string]any{"unit": 1}
 	missing := report == nil && test == ""
-	result, err := checks(dir, runDir, head, base, test, &issue, true, c, cuts...)
+	result, head, err := checks(dir, runDir, head, base, test, &issue, true, c, cuts...)
 	for key, value := range result {
 		ev[key] = value
 	}
@@ -520,24 +520,36 @@ func onBranch(root, clone, sha, name string, rules config.Delivery, i Issue) (cu
 		left, err = git(clone, "status", "--porcelain")
 	}
 	if err == nil && left != "" {
-		var id []string
-		if id, err = identity(root, rules); err == nil {
+		var args []string
+		if args, err = committer(root, rules); err == nil {
 			_, err = git(clone, "add", "-A")
 		}
-		hooks := "--no-verify"
-		if err == nil && rules.RunHooks { // the repository's, which its clone does not have
-			hooks, err = git(root, "rev-parse", "--path-format=absolute", "--git-path", "hooks")
-			id, hooks = append(id, "-c", "core.hooksPath="+hooks), "--verify"
-		}
 		if err == nil {
-			_, err = git(clone, append(id, "commit", "-q", hooks, "--cleanup=verbatim", "-m",
-				unitMessage(rules, i))...)
+			_, err = git(clone, append(args, "-m", unitMessage(rules, i))...)
 		}
 	}
 	if err == nil {
 		_, err = git(clone, "remote", "set-url", "origin", origin)
 	}
 	return cuts, tombs, err
+}
+
+// committer is git's arguments, before the message, to commit the index of a clone of the repository at root
+// under the repository's identity, its hooks run or skipped as rules say.
+func committer(root string, rules config.Delivery) ([]string, error) {
+	args, err := identity(root, rules)
+	if err != nil {
+		return nil, err
+	}
+	verify := "--no-verify"
+	if rules.RunHooks { // the repository's, which its clone does not have
+		hooks, err := git(root, "rev-parse", "--path-format=absolute", "--git-path", "hooks")
+		if err != nil {
+			return nil, err
+		}
+		args, verify = append(args, "-c", "core.hooksPath="+hooks), "--verify"
+	}
+	return append(args, "commit", "-q", verify, "--cleanup=verbatim"), nil
 }
 
 // intent is the issue text for the delivery's reviewer, followed, when the slop detector committed tombs, one

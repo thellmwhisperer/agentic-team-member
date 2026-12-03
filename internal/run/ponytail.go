@@ -77,8 +77,10 @@ func (a agent) ponytail(root, clone, sha string, proofs []proof, i Issue, c conf
 			return ev, err
 		}
 	}
-	if err := moved(clone, base, "the commands"); err != nil {
-		return ev, err
+	if !c.DeliveryRules.ChecksMayCommit {
+		if err := moved(clone, base, "the commands"); err != nil {
+			return ev, err
+		}
 	}
 	ev["kept"], ev["verdicts"] = why == "", settled(verdicts, reported, found, why == "")
 	return ev, conclude(ev, root, clone, before, all, why, c.DeliveryRules, i, found)
@@ -221,12 +223,12 @@ func hold(ev map[string]any, runDir, clone, sha, base, before, all string, files
 func undo(runDir, clone, base, all string, proofs []proof, c config.Config) (why string, ran []unitResult,
 	cmds []cmdResult, undone map[string]string, err error) {
 	undone = map[string]string{}
-	live, runs, took := liveIn(clone), 0, span{}
+	live, runs, took, head := liveIn(clone), 0, span{}, base
 	check := func() (why string, ran []unitResult, cmds []cmdResult, err error) {
 		runs++
 		live(map[string]any{"check": fmt.Sprintf("checks run %d", runs), "state": "started",
 			"note": fmt.Sprintf("run %d", runs)})
-		took = timed(func() { why, ran, cmds, err = reprove(runDir, clone, base, proofs, c) })
+		took = timed(func() { why, ran, cmds, head, err = reprove(runDir, clone, head, base, proofs, c) })
 		live(map[string]any{"check": fmt.Sprintf("checks run %d", runs),
 			"state":       map[bool]string{true: "passed", false: "failed"}[why == ""],
 			"duration_ms": took.DurationMS,
@@ -293,8 +295,10 @@ func checkout(clone, tree string, paths []string) error {
 	return err
 }
 
-// reprove preserves reported tests and runs the configured suite on the completed cut.
-func reprove(runDir, clone, base string, history []proof, c config.Config) (string, []unitResult, []cmdResult, error) {
+// reprove preserves reported tests and runs the configured suite on the completed cut in clone, at HEAD head, from
+// the last unit's base, and is the HEAD the suite leaves.
+func reprove(runDir, clone, head, base string, history []proof, c config.Config) (string, []unitResult, []cmdResult,
+	string, error) {
 	var ran []unitResult
 	for n, p := range history {
 		var err error
@@ -310,19 +314,19 @@ func reprove(runDir, clone, base string, history []proof, c config.Config) (stri
 		})
 		ran = append(ran, unitResult{Unit: n + 1, Base: p.base, TestFile: p.test, Result: outcome(err), span: s})
 		if err != nil {
-			return fmt.Sprintf("unit %d: %v", n+1, err), ran, nil, nil
+			return fmt.Sprintf("unit %d: %v", n+1, err), ran, nil, head, nil
 		}
 	}
 	last := history[len(history)-1]
 	var result map[string]any
 	var err error
-	s := timed(func() { result, err = checks(clone, runDir, base, base, last.test, nil, last.missing, c) })
+	s := timed(func() { result, head, err = checks(clone, runDir, head, base, last.test, nil, last.missing, c) })
 	ran[len(ran)-1].Result, ran[len(ran)-1].span = outcome(err), s
 	cmds, _ := result["commands"].([]cmdResult)
 	if err != nil {
-		return err.Error(), ran, cmds, nil
+		return err.Error(), ran, cmds, head, nil
 	}
-	return "", ran, cmds, nil
+	return "", ran, cmds, head, nil
 }
 
 // review is the run's work in clone, at base commit sha, as a tree, the files it changes, and its
@@ -573,19 +577,18 @@ func added(clone, sha, tree string) (int, error) {
 }
 
 // commit commits in clone, on HEAD, the run's unit, tree unit, then the cut, the
-// working tree with a tombstone per finding, under the git identity of the repository at root, and returns
-// both commits and the tombstones, and shows the commit as a row of the run's screen.
+// working tree with a tombstone per finding, as committer makes them, and returns both commits and the tombstones,
+// and shows the commit as a row of the run's screen.
 func commit(root, clone, unit string, rules config.Delivery, i Issue, found []finding) (commits, tombs []string,
 	err error) {
 	defer func() {
 		liveIn(clone)(map[string]any{"check": "commit", "state": outcome(err),
 			"note": fmt.Sprintf("ponytail: %d cuts", len(found))})
 	}()
-	id, err := identity(root, rules)
+	args, err := committer(root, rules)
 	if err != nil {
 		return nil, nil, err
 	}
-	parent := "HEAD"
 	if tombs, err = tombstones(clone, unit, found); err != nil {
 		return nil, tombs, err
 	}
@@ -598,13 +601,20 @@ func commit(root, clone, unit string, rules config.Delivery, i Issue, found []fi
 		msg += fmt.Sprintf("\n- %s: %s (%s)", f.File, f.Finding, f.Family)
 	}
 	for _, c := range [][2]string{{unit, unitMessage(rules, i)}, {cut, msg}} {
-		if parent, err = git(clone, append(id, "commit-tree", c[0], "-p", parent, "-m", c[1])...); err != nil {
+		_, err = git(clone, "read-tree", c[0])
+		if err == nil {
+			_, err = git(clone, append(args, "--allow-empty", "-m", c[1])...)
+		}
+		var head string
+		if err == nil {
+			head, err = git(clone, "rev-parse", "HEAD")
+		}
+		if err != nil {
 			return commits, tombs, err
 		}
-		commits = append(commits, parent)
+		commits = append(commits, head)
 	}
-	_, err = git(clone, "reset", "-q", parent)
-	return commits, tombs, err
+	return commits, tombs, nil
 }
 
 // identity is the git identity of the repository at root, as -c flags for git in its clone, which does not

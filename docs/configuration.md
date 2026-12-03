@@ -306,7 +306,7 @@ delivery:
 |------|---------|---------|
 | `branch` | `atm/{slug40}-{time}` | The delivered branch. `{slug40}` is the issue title in lowercase, other characters as `-`, cut at 40 (`run` when empty); `{time}` is the clone's timestamp |
 | `commit_message` | `chore: {title}` | The message of the unit commit, also when the slop detector commits it. `{title}` is the issue title |
-| `commit_hooks` | `skip` | `run` runs the repository's git hooks, those of its `core.hooksPath` or `.git/hooks`, on the unit commit; `skip` passes `--no-verify`. Any other value fails the launch |
+| `commit_hooks` | `skip` | `run` runs the repository's git hooks, those of its `core.hooksPath` or `.git/hooks`, on ATM's commits, the unit commit and the slop detector's cut; `skip` passes `--no-verify`. Any other value fails the launch |
 | `agent_may_commit` | `false` | `true` lets the worker commit; otherwise Checks fails when the agent made commits |
 | `checks_may_commit` | `false` | `true` lets the Checks commands commit; otherwise Checks fails when they made commits |
 | `allowed_authors` | `[repository]` | Who may author and commit each commit from the base to the delivered head: `repository` is the repository's git identity, any other entry a `Name <email>`. Delivery fails on any other |
