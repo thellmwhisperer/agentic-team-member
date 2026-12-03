@@ -334,16 +334,9 @@ func redRow(r *verdict, rows ...string) bool {
 	})
 }
 
-// resolve tries automatic recovery once per run: rerun a red test, then give the worker a fix on an eligible row.
-func (a agent) resolve(r *verdict, dir, text string, keep *resumePoint, report *map[string]any, check func()) {
-	check()
-	d, ctx := a.decisions, runCtx(a.dir)
-	canRerun := d.FlakyReruns > 0 && redRow(r, "test")
-	if r.retried || ctx.Err() != nil || !canRerun && !redRow(r, d.AutoFixRows...) {
-		return
-	}
-	r.retried = true
-	for n := 0; n < d.FlakyReruns && redRow(r, "test") && ctx.Err() == nil; n++ {
+// rerunFlaky reruns a red test row up to reruns times, recording each failure a later pass shows was flaky.
+func rerunFlaky(r *verdict, reruns int, ctx context.Context, check func()) {
+	for n := 0; n < reruns && redRow(r, "test") && ctx.Err() == nil; n++ {
 		flaky := r.Reason
 		r.err, r.FailedNode, r.Reason = nil, "", ""
 		check()
@@ -353,6 +346,18 @@ func (a agent) resolve(r *verdict, dir, text string, keep *resumePoint, report *
 			r.Flaky = append(r.Flaky, flaky)
 		}
 	}
+}
+
+// resolve tries automatic recovery once per run: rerun a red test, then give the worker a fix on an eligible row.
+func (a agent) resolve(r *verdict, dir, text string, keep *resumePoint, report *map[string]any, check func()) {
+	check()
+	d, ctx := a.decisions, runCtx(a.dir)
+	canRerun := d.FlakyReruns > 0 && redRow(r, "test")
+	if r.retried || ctx.Err() != nil || !canRerun && !redRow(r, d.AutoFixRows...) {
+		return
+	}
+	r.retried = true
+	rerunFlaky(r, d.FlakyReruns, ctx, check)
 	if finding := r.Reason; redRow(r, d.AutoFixRows...) && ctx.Err() == nil {
 		r.err, r.FailedNode, r.Reason = nil, "", ""
 		a.Agent, a.args, a.env = keep.Agent, keep.Args, keep.Env
