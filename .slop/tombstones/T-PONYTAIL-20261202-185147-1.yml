@@ -1,0 +1,18 @@
+schema: 1
+id: T-PONYTAIL-20261202-185147-1
+status: accepted
+category: alien_code
+title: "Removed the `stream.remember` method, which had one caller and wrapped a single statement (5 lines with its comment). Its body now sits inside `newStream`'s live closure, so `agent_context.go` goes from 52 to 48 lines."
+created_at: 2026-12-02
+incident:
+  pattern: "Removed the `stream.remember` method, which had one caller and wrapped a single statement (5 lines with its comment). Its body now sits inside `newStream`'s live closure, so `agent_context.go` goes from 52 to 48 lines."
+  what_went_wrong: "A coding agent wrote it and the ponytail pass cut it before delivery."
+  root_cause: "The coding agent wrote more than the issue needed."
+  rule_established: "Cut by the ponytail pass; it does not come back."
+  evidence:
+    - family: speculative_feature
+      example: "Removed the `stream.remember` method, which had one caller and wrapped a single statement (5 lines with its comment). Its body now sits inside `newStream`'s live closure, so `agent_context.go` goes from 52 to 48 lines.\nissue_sentence: Expected: the finished Agent row keeps the context of the worker's last model call and its window, and says how many times the harness compacted, 0 included."
+      artifact: "internal/run/agent_context.go"
+match:
+  family: speculative_feature
+  artifact: "internal/run/agent_context.go"

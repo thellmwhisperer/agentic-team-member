@@ -27,7 +27,8 @@ func agentRow(t *testing.T, m *Model) string {
 var contextOnRow = regexp.MustCompile(`Agent  (\S+ / \S+)  `)
 
 // The Agent row shows, while it runs, the context of the worker's last model call and its window, one figure
-// per model call of the recorded pi and claude streams; ? when the harness says no window.
+// per model call of the recorded pi and claude streams; ? when the harness says no window. Once its step passes,
+// the row keeps the last one.
 func TestAgentRowContext(t *testing.T) {
 	for name, want := range map[string][]string{
 		"pi-context.events.jsonl":     {"26.9K / 262K", "26.9K / 262K", "27.5K / 262K"},
@@ -60,8 +61,8 @@ func TestAgentRowContext(t *testing.T) {
 			t.Fatalf("%s: Agent row contexts %q, want %q", name, got, want)
 		}
 		m.apply(run.Frame{Event: []byte(`{"step":"agent","state":"passed","duration_ms":1000}`)})
-		if row := agentRow(t, m); strings.Contains(row, "/") {
-			t.Fatalf("%s: an ended Agent row shows a context: %q", name, row)
+		if row := agentRow(t, m); !strings.Contains(row, want[len(want)-1]+"  1.0 s") || strings.Contains(row, "compaction") {
+			t.Fatalf("%s: an ended Agent row without a compaction count lost its last context: %q", name, row)
 		}
 	}
 }

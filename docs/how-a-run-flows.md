@@ -416,7 +416,7 @@ it is on disk before delivery reads it.
 |-------|-------|
 | `failed_node`, `reason` | The step that failed, if any, and the reason for failure |
 | `agent` | The effective requested `harness`, `model`, `effort` and ordered `harness_args`, after global config, `.atm.yaml` and flags. Unset model and effort stay `""`; no extra arguments is `[]` |
-| `nodes` | Each step's `result` (`passed`, `failed`, `running`, `skipped` or `not run`), `started_at` (UTC, RFC 3339 with milliseconds) when its start is known, and `duration_ms` when it ends. A step skipped by `--skip` records `reason: "skipped by flag: --skip <step>"` even if an earlier step stops the run; the screen shows it as skipped. Configured ponytail skips record their configuration reason. The agent node also has `exit` and `tail` when the agent ran but its step failed, and `"report": "missing"` when the worker's report never came ([Rejected reports](#rejected-reports)). Checks includes an `e2e` row in `rows` when that command ran, passed or failed, with `name`, `result`, `started_at` and `duration_ms`. Delivery has `rows`, each with `name`, `result` (`running`, `passed` or `failed`), `started_at` and `duration_ms`, for each commit or command attempt; earlier attempts keep their result and duration. |
+| `nodes` | Each step's `result` (`passed`, `failed`, `running`, `skipped` or `not run`), `started_at` (UTC, RFC 3339 with milliseconds) when its start is known, and `duration_ms` when it ends. A step skipped by `--skip` records `reason: "skipped by flag: --skip <step>"` even if an earlier step stops the run; the screen shows it as skipped. Configured ponytail skips record their configuration reason. The agent node also has `exit` and `tail` when the agent ran but its step failed, and `"report": "missing"` when the worker's report never came ([Rejected reports](#rejected-reports)). When the worker said its context, the agent node has `context`: the `used` tokens of its last model call, the `window` (`0` when unknown) and, for pi, `compactions`, as the Agent row shows them. Checks includes an `e2e` row in `rows` when that command ran, passed or failed, with `name`, `result`, `started_at` and `duration_ms`. Delivery has `rows`, each with `name`, `result` (`running`, `passed` or `failed`), `started_at` and `duration_ms`, for each commit or command attempt; earlier attempts keep their result and duration. |
 | `units` | The unit's number (`1`), base commit, reported test file, result, `started_at` and `duration_ms` |
 | `reproofs` | Each rechecked unit's number, base commit, reported test file, result, `started_at` and `duration_ms` after a cut; configured commands are in `commands` |
 | `commands` | Every configured command that ran, the clone's `install` included, with its result, last 60 lines, `started_at` and `duration_ms` |
@@ -501,6 +501,9 @@ the slop detector's findings, and the Log box.
 The ATM box's Agent row reads `Agent`; Log headers and Findings references for
 that agent retain `Agent · unit 1`. While the agent runs, the row adds the
 context its last model call used and the model's window, as `26.9K / 262K`.
+Once the step passes or fails the row keeps them, and for pi adds how many
+times pi compacted the conversation, as `10K / 262K · 0 compactions`; only an
+`auto_compaction_end` that carries a `result` counts.
 OpenCode 2 reports usage on `step_finish`; ATM reads its input, output,
 reasoning and cache tokens. ATM gets the window from OpenCode's API in the
 worker's directory and environment: `model.list` for its requested model, or

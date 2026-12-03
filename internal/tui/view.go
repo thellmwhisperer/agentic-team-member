@@ -342,13 +342,21 @@ func (m *Model) row(r *row, width int) string {
 	return spread(left, status, width)
 }
 
-// rowContext is the context running row r shows before its duration. It gives way before the label: none unless
-// room, what the label, the duration and the state leave, holds it.
+// rowContext is the context row r shows before its duration, while it runs and once its step ended; an ended
+// row adds how many times the harness compacted, when it says. It gives way before the label: none unless room,
+// what the label, the duration and the state leave, holds it.
 func rowContext(r *row, word string, room int) string {
-	if word != "running" || r.used == 0 {
+	if r.used == 0 || word != "running" && word != "passed" && word != "failed" {
 		return ""
 	}
-	context := "  " + paint(dim, contextUsed(r.used, r.window))
+	text := contextUsed(r.used, r.window)
+	if word != "running" && r.compactions != nil {
+		text += fmt.Sprintf(" · %d compactions", *r.compactions)
+		if *r.compactions == 1 {
+			text = strings.TrimSuffix(text, "s") // 1 compaction
+		}
+	}
+	context := "  " + paint(dim, text)
 	if lipgloss.Width(context) >= room {
 		return ""
 	}

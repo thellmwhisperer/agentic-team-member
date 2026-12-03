@@ -240,7 +240,7 @@ func (e reportError) Unwrap() error { return e.error }
 
 // reported reads the run's report into ev. invalid is a validation error, so the caller can return it once;
 // fatal is why the step fails, that error wrapped as today when the report is what failed.
-func (a agent) reported(_, path, final, exit, cause string, runErr error, s *stream,
+func (a agent) reported(name, path, final, exit, cause string, runErr error, s *stream,
 	check func(map[string]any) error, ev map[string]any) (invalid, fatal error) {
 	if s == nil {
 		return nil, runErr
@@ -251,6 +251,9 @@ func (a agent) reported(_, path, final, exit, cause string, runErr error, s *str
 	}
 	s.finish()
 	ev["agent_model"] = s.model
+	if name != "ponytail" {
+		a.keepContext(s, ev)
+	}
 	if s.session != "" {
 		ev["session_id"] = s.session
 	}
@@ -386,8 +389,8 @@ func (a agent) exec(
 	if err != nil {
 		return nil, "", "", err
 	}
-	s := &stream{live: relative(clone, liveIn(clone)), clone: clone,
-		scratch: a.scratch, restrictWrites: a.restrictWrites, env: cmd.Environ(), asked: askedOpenCodeModel(a.Model, a.args)}
+	s := a.newStream(clone, cmd.Environ())
+	s.restrictWrites = a.restrictWrites
 	s.started = func(pid int) { go watchHang(ctx, hang, pid, &s.heard) }
 	if err := s.talk(cmd, f, a.Harness, stdin); err != nil {
 		return nil, "", "", err
@@ -514,7 +517,9 @@ type stream struct {
 	steers            []steerWait
 	steerN            int
 	retrying, settled bool
-	answering         bool // a steer was shown and the agent's next words are not yet marked as its answer
+	answering         bool          // a steer was shown and the agent's next words are not yet marked as its answer
+	last              *agentContext // the context of its last model call, nil for none
+	compactions       int           // pi's: the compactions of its conversation
 }
 
 // read runs cmd and writes each line of its stdout and stderr to log, as it is when JSON, else as a JSON

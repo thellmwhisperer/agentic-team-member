@@ -64,7 +64,8 @@ type node struct {
 	Findings      any            `json:"findings,omitempty"`
 	RejectedFiles []rejectedFile `json:"rejected_files,omitzero"`
 	Rows          []partResult   `json:"rows,omitempty"`
-	Report        string         `json:"report,omitempty"` // missing when the agent's report never came
+	Report        string         `json:"report,omitempty"`  // missing when the agent's report never came
+	Context       *agentContext  `json:"context,omitempty"` // the agent's last model call's, as its last event says
 }
 
 type partResult struct {
@@ -174,6 +175,7 @@ func (r *verdict) step(name string, fn func() (map[string]any, error)) {
 		}
 	}
 	n.Exit, _ = ev["exit"].(string)
+	n.Context, _ = ev["context"].(*agentContext)
 	if model, ok := ev["agent_model"].(string); ok {
 		n.AgentModel = &model
 	}
