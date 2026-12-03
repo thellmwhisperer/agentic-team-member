@@ -135,7 +135,7 @@ func (a agent) afterCheck(clone, text string, keep *resumePoint, finding string,
 		var exit, cause string
 		stream, exit, cause, err = a.exec(clone, path, argv, stdin, false)
 		var invalid error
-		invalid, err = a.reported(name, path, final, exit, cause, err, stream, testFile, ev)
+		invalid, err = a.reported(name, path, final, exit, cause, err, stream, a.reportCheck(), ev)
 		if invalid != nil {
 			ev["report"], err = "missing", nil
 			delete(ev, "exit")

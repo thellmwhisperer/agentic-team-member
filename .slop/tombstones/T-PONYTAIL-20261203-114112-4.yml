@@ -1,0 +1,18 @@
+schema: 1
+id: T-PONYTAIL-20261203-114112-4
+status: accepted
+category: alien_code
+title: "Cut '; the longest phrase wins' from the `removal_phrases` row. It described the sort that was removed."
+created_at: 2026-12-03
+incident:
+  pattern: "Cut '; the longest phrase wins' from the `removal_phrases` row. It described the sort that was removed."
+  what_went_wrong: "A coding agent wrote it and the ponytail pass cut it before delivery."
+  root_cause: "The coding agent wrote more than the issue needed."
+  rule_established: "Cut by the ponytail pass; it does not come back."
+  evidence:
+    - family: documented_as_convention
+      example: "Cut '; the longest phrase wins' from the `removal_phrases` row. It described the sort that was removed.\nissue_sentence: removal_phrases"
+      artifact: "docs/configuration.md"
+match:
+  family: documented_as_convention
+  artifact: "docs/configuration.md"

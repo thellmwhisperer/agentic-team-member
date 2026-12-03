@@ -36,14 +36,40 @@ a required `.atm.yaml` key there still fails.
 | Layer | Where | Sets |
 |-------|-------|------|
 | Built-in defaults | the binary | `harness: claude`, `screen: close` |
-| Installed defaults | `../share/atm/defaults.yaml` relative to the binary's directory | `sandbox.write_allowed: any` and the [`delivery` rules](#delivery-rules) |
+| Installed defaults | `../share/atm/defaults.yaml` relative to the binary's directory | `sandbox.write_allowed: any`, the [`delivery` rules](#delivery-rules) and every [`checks`](#check-rules) key at today's value |
 | Your machine | `~/.config/atm/config.yaml` | Any policy key from the installed defaults, plus `harness`, `model`, `effort`, `screen`, `repository_overrides` |
 | The repository | `.atm.yaml` at its root, as the base ref has it committed; otherwise the machine's matching `repository_overrides` entry | keys in [`.atm.yaml`](#atmyaml) below |
 | One run | `atm run` flags | [`--follow`](how-a-run-flows.md#following-one-run), `--base-ref`, `--harness`, `--model`, `--effort`, `--system-prompt`, [text overrides](#text-overrides), `--harness-arg`, `--env`, [`--set`](#one-key-for-one-run), `--skip`, `--resume` |
 
 `install.sh` creates the defaults file and preserves it on reinstall.
 If no layer sets a write policy, writes are allowed anywhere; a `delivery` rule
-no layer sets keeps its value in the [table below](#delivery-rules).
+no layer sets keeps its value in the [table below](#delivery-rules). A defaults
+file without a `checks` key, as an older install left it, gets that key's value below.
+
+### Check rules
+
+How a change is judged green, before the run and after it, is the `checks`
+area. Any layer may set any of its keys: the installed defaults, your machine,
+`.atm.yaml` or its `repository_overrides` entry. A layer sets only the keys it
+names; `extra` adds to the names of the layers before it. A value outside the
+list fails `preflight: config`.
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `order` | `[test, e2e, typecheck, lint]` | The [Checks](how-a-run-flows.md#checks) rows that run, in this order, each one of the four commands or an `extra` name. A command left out does not run |
+| `stop_on_first_red` | `true` | With `false`, every row runs; the first red one is still Checks' finding |
+| `extra` | `{}` | Named commands, each its own row, run after `order`'s rows unless `order` names them. A name may not be `install`, `test`, `e2e`, `typecheck` or `lint` |
+| `require_change` | `true` | With `false`, work with no change from the base commit is not rejected |
+| `guard_test_count` | `true` | With `false`, a changed test file may lose tests |
+| `test_count_languages` | `[go]` | The languages whose test files the guard counts; `go` is the only one. `[]` counts none |
+| `removal_phrases` | `remove`, `delete`, each alone or followed by `the`, `test`, `the test`, `subtest` or `the subtest` | What the issue writes before a test's name to remove it, any case, at the start of a line or sentence or after `and`. `[]` lets no issue remove a test |
+| `require_test_file` | `true` | With `false`, the worker's report need not name `test_file`; a named one is still read inside the clone |
+| `failure_tail_lines` | `60` | The last lines of a Checks command's output kept in `report.json` and its finding |
+| `agent_tail_lines` | `20` | The last lines of a failed agent's output kept as its `tail` in `report.json` |
+| `restore_ignored_files` | `true` | With `false`, Checks leaves ignored files as the agent left them: it neither removes the ones it made nor restores the ones it changed |
+| `coverage_env` | `e2e` | When `test` and `e2e` get a fresh `GOCOVERDIR`: `e2e`, when `e2e` is declared; `always`; or `never` |
+| `preflight` | `[base_green, worker_files, delivery, compile]` | The [pre-run checks](how-a-run-flows.md#before-the-run) that run in the declared order after `config`, which always runs first because it reads this key. Installed texts and `--system-prompt` are read whatever it says |
+| `base_green_workflows` | `[]` | The workflows `base green` judges; `[]` judges every one |
 
 ### One key for one run
 
@@ -167,7 +193,6 @@ repository_overrides:
     compile: go vet ./...
     typecheck: go vet ./...
     lint: ''
-    test_file: ''
     test_patterns: ["**/*_test.go"]
     docs_patterns: ["**/*.md", "docs/**"]
     delivery: ''
@@ -235,7 +260,7 @@ error.
 ## `.atm.yaml`
 
 The repository declares every command a run needs. ATM detects nothing and
-defaults nothing per language. Every key in the table below except `base_ref`, `e2e`, `compile`, `ponytail`, `sandbox` and `limits` is required. An
+defaults nothing per language. Every key in the table below except `base_ref`, `e2e`, `compile`, `ponytail`, `sandbox`, `limits` and `checks` is required. An
 empty value is a deliberate "none", a missing key fails with
 `config incomplete`. `harness`, `model` and `effort` may go here too, over
 your machine's file.
@@ -252,7 +277,8 @@ your machine's file.
 | `limits` | Optional [time limits and retention policy](#limits). |
 | `typecheck` | Typechecks |
 | `lint` | Lints |
-| `test_file` | Legacy configuration key, required but not executed. An empty value is allowed; a non-empty value must contain `{file}` or `{dir}`. Tests run through the configured `test` suite. |
+| `checks` | Optional. Any [check rule](#check-rules) key, over the machine's and the installed defaults |
+| `test_file` | Retired: a file that still has it loads, and any value does nothing. Tests run through the configured `test` suite. |
 | `test_patterns` | Globs of the test files; Checks also uses them for the [test-loss check](how-a-run-flows.md#checks) on changed Go files |
 | `docs_patterns` | Globs of the documentation files |
 | `delivery` | Shell line that takes the run's branch from its clone, for example to a PR. Empty skips delivery. As a map, its `command` is that line and its other keys are the [delivery rules](#delivery-rules) |
@@ -264,7 +290,6 @@ install: go mod download
 test: go test ./...
 typecheck: go vet ./...
 lint: golangci-lint run
-test_file: ''
 test_patterns: ["**/*_test.go"]
 docs_patterns: ["**/*.md", "docs/**"]
 delivery: ''
@@ -325,7 +350,7 @@ does. Replace the path to inspect another file. Any other percentage names a
 file whose tests already reach it.
 
 When `e2e` is non-empty, ATM supplies one fresh `GOCOVERDIR` directory per
-Checks and exports it to `test` and `e2e` only. `scripts/test.sh` does
+Checks, or as [`checks.coverage_env`](#check-rules) says, and exports it to `test` and `e2e` only. `scripts/test.sh` does
 not create it. With no counters, `scripts/cover-diff.sh` fails in the `e2e`
 row with its no-coverage-data diagnostic. Counters remain in the run directory.
 

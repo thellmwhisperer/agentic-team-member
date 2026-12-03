@@ -1,0 +1,18 @@
+schema: 1
+id: T-PONYTAIL-20261203-114112-2
+status: accepted
+category: alien_code
+title: "Cut the slices.DeleteFunc in removalPattern that dropped blank phrases. It only guarded against a `removal_phrases: [\"\"]` misconfiguration that nobody sets. The `[]` case still matches nothing through the never-matching alternative."
+created_at: 2026-12-03
+incident:
+  pattern: "Cut the slices.DeleteFunc in removalPattern that dropped blank phrases. It only guarded against a `removal_phrases: [\"\"]` misconfiguration that nobody sets. The `[]` case still matches nothing through the never-matching alternative."
+  what_went_wrong: "A coding agent wrote it and the ponytail pass cut it before delivery."
+  root_cause: "The coding agent wrote more than the issue needed."
+  rule_established: "Cut by the ponytail pass; it does not come back."
+  evidence:
+    - family: speculative_hardening
+      example: "Cut the slices.DeleteFunc in removalPattern that dropped blank phrases. It only guarded against a `removal_phrases: [\"\"]` misconfiguration that nobody sets. The `[]` case still matches nothing through the never-matching alternative."
+      artifact: "internal/checks/checks.go"
+match:
+  family: speculative_hardening
+  artifact: "internal/checks/checks.go"

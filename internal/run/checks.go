@@ -32,7 +32,7 @@ func checks(clone, runDir, sha, base, test string, issue *string, needChange boo
 			s, err := row(live, name, func() (err error) {
 				ctx, cancel := withLimit(runCtx(runDir), c.Limits.ChecksTimeout, "checks_timeout")
 				defer cancel()
-				tail, _, err = teeRun(ctx, io.Discard, clone, line, env...)
+				tail, _, err = teeRun(ctx, io.Discard, clone, line, c.Checks.FailureTailLines, env...)
 				return err
 			})
 			return cmdResult{name, line, outcome(err), tail, s}, wrap(err, name)
@@ -417,14 +417,18 @@ func withLimit(ctx context.Context, limit time.Duration, key string) (context.Co
 	return context.WithTimeoutCause(ctx, limit, fmt.Errorf("%w after %s (limits.%s)", errTimeout, Human(limit), key))
 }
 
+// outputTail is how many of its last lines a command outside Checks keeps of its output.
+const outputTail = 60
+
 func shOutput(dir, line string, limit time.Duration, env ...string) (tail, output string, err error) {
 	ctx, cancel := withLimit(context.Background(), limit, "helper_timeout")
 	defer cancel()
-	return teeRun(ctx, io.Discard, dir, line, env...)
+	return teeRun(ctx, io.Discard, dir, line, outputTail, env...)
 }
 
-// teeRun copies the command's output to w and the screen, and returns its last 60 lines and full output.
-func teeRun(ctx context.Context, w io.Writer, dir, line string, env ...string) (tail, output string, err error) {
+// teeRun copies the command's output to w and the screen, and returns its last keep lines and full output.
+func teeRun(ctx context.Context, w io.Writer, dir, line string, keep int,
+	env ...string) (tail, output string, err error) {
 	cmd := exec.CommandContext(ctx, "sh", "-c", line)
 	var out bytes.Buffer
 	live := liveIn(dir)
@@ -448,7 +452,7 @@ func teeRun(ctx context.Context, w io.Writer, dir, line string, env ...string) (
 		err = errors.New("interrupted")
 	}
 	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
-	if tail = strings.Join(lines[max(0, len(lines)-60):], "\n"); err != nil && tail != "" {
+	if tail = strings.Join(lines[max(0, len(lines)-keep):], "\n"); err != nil && tail != "" {
 		err = fmt.Errorf("%w\n%s", err, tail)
 	}
 	return tail, out.String(), err

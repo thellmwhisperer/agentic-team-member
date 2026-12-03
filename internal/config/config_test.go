@@ -41,7 +41,8 @@ func TestLoadLayersEachOverrideTheOneBefore(t *testing.T) {
 	want := Config{
 		Limits:  DefaultLimits(),
 		Agent:   Agent{Harness: "codex", Model: "gpt-6-mini", Effort: "low"},
-		Install: "npm ci", Test: "npm test", TestFile: "npx vitest run {file}",
+		Policy:  Policy{Checks: DefaultChecks()},
+		Install: "npm ci", Test: "npm test", RetiredTestFile: "npx vitest run {file}",
 		TestPatterns: []string{"**/*.test.ts"}, DocsPatterns: []string{}, Ponytail: true,
 	}
 	want.DeliveryRules = BuiltInDelivery()
@@ -113,11 +114,15 @@ func TestConfigIgnoresAnUnknownMachineKeyNamingItOnce(t *testing.T) {
 	}
 }
 
-func TestLoadTestFileNeedsFileOrDir(t *testing.T) {
-	root := t.TempDir()
-	write(t, filepath.Join(root, ".atm.yaml"), strings.Replace(complete, "{file}", "", 1))
-	if _, err := Load(root, t.TempDir(), Agent{}); err == nil || !strings.Contains(err.Error(), "test_file") {
-		t.Fatalf("want a test_file error, got %v", err)
+// test_file is retired: any value loads, and so does a file without it.
+func TestLoadTestFileIsRetired(t *testing.T) {
+	for _, project := range []string{strings.Replace(complete, "{file}", "", 1),
+		strings.Replace(complete, "test_file: npx vitest run {file}\n", "", 1)} {
+		root := t.TempDir()
+		write(t, filepath.Join(root, ".atm.yaml"), project)
+		if _, err := Load(root, t.TempDir(), Agent{}); err != nil {
+			t.Fatalf("want test_file retired, got %v", err)
+		}
 	}
 }
 

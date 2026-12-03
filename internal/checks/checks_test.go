@@ -45,7 +45,8 @@ func TestChecksFailWhenATestFileLosesTests(t *testing.T) {
 			sha, _ := gitT("rev-parse", "HEAD")
 			write(c.work)
 			_, _, err := Run(clone, t.TempDir(), sha, sha, "", &c.issue, false,
-				config.Config{TestPatterns: []string{"**/*_test.go"}}, Tools[string]{
+				config.Config{TestPatterns: []string{"**/*_test.go"}, Policy: config.Policy{Checks: config.DefaultChecks()}},
+				Tools[string]{
 					Git:     func(_ string, args ...string) (string, error) { return gitT(args...) },
 					Moved:   func(string, string, string) error { return nil },
 					Unmade:  func(string) error { return nil },

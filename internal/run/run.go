@@ -174,7 +174,7 @@ func configureAgent(root, ref, label string, a *agent, limits *config.Limits) (c
 		return config.Config{}, err
 	}
 	a.Agent, a.root, a.dir = c.Agent, root, runDir(root, label)
-	a.restrictWrites = bool(c.Sandbox.RestrictWrites)
+	a.restrictWrites, a.checks = bool(c.Sandbox.RestrictWrites), c.Checks
 	c.Limits = *cmp.Or(limits, &c.Limits)
 	a.limits = c.Limits
 	return c, nil
@@ -344,8 +344,11 @@ func (a agent) resolve(r *verdict, dir, text string, keep *resumePoint, report *
 		r.err, r.FailedNode, r.Reason = nil, "", ""
 		a.Agent, a.args, a.env = keep.Agent, keep.Args, keep.Env
 		r.step("agent", func() (map[string]any, error) {
-			// What Checks left ignored is not the agent's: the turn's record of the clone must not keep it.
-			ev, err := map[string]any{}, unmade(dir)
+			ev := map[string]any{}
+			var err error
+			if a.checks.RestoreIgnoredFiles {
+				err = unmade(dir)
+			}
 			if err == nil {
 				ev, err = a.afterCheck(dir, text, keep, finding, 0) // worker-fix-0: a fix answer's are 1 on
 				keep.worker(a, ev)
@@ -405,7 +408,7 @@ func (a agent) runUnit(dir, text string, keep *resumePoint) (map[string]any, err
 	ev := map[string]any{}
 	_, err := w.reviewScratch("worker") // the one writeBrief names
 	if err == nil {
-		ev, err = w.run(dir, "worker", "", text, testFile)
+		ev, err = w.run(dir, "worker", "", text, a.reportCheck())
 	}
 	// A diff never goes for its report's format: without one, the unit goes to Checks with no test file.
 	if errors.As(err, &reportError{}) {
@@ -456,8 +459,8 @@ func deliver(r *verdict, root, clone, sha, base, line string, rules config.Deliv
 		took := timed(func() {
 			ctx, cancel := withLimit(ctx, r.Limits.DeliveryTimeout, "delivery_timeout")
 			defer cancel()
-			tail, _, err = teeRun(ctx, io.MultiWriter(f, screen), clone, line, "ATM_TITLE="+i.Title, "ATM_ISSUE="+issue,
-				"ATM_ISSUE_TEXT="+i.Text, "ATM_INTENT="+intent(i.Text, tombs), "ATM_BRANCH="+branch,
+			tail, _, err = teeRun(ctx, io.MultiWriter(f, screen), clone, line, outputTail, "ATM_TITLE="+i.Title,
+				"ATM_ISSUE="+issue, "ATM_ISSUE_TEXT="+i.Text, "ATM_INTENT="+intent(i.Text, tombs), "ATM_BRANCH="+branch,
 				"ATM_CLONE="+clone, "ATM_REPORT="+r.path, "ATM_PONYTAIL="+cuts)
 		})
 		r.live(map[string]any{"check": "command", "state": outcome(err), "duration_ms": took.DurationMS})

@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -35,7 +36,8 @@ type Tools[C any] struct {
 func Run[C any](clone, runDir, sha, base, test string, issue *string, needChange bool, c config.Config,
 	t Tools[C], cuts ...string) (result map[string]any, head string, err error) {
 	result = map[string]any{}
-	cover, err := coverageEnv(runDir, c.E2E)
+	rules := c.Checks
+	cover, err := coverageEnv(runDir, c.E2E, rules.CoverageEnv)
 	var ran []C
 	run := func(name, line string, env ...string) error {
 		if line == "" {
@@ -64,40 +66,37 @@ func Run[C any](clone, runDir, sha, base, test string, issue *string, needChange
 		if restore != nil {
 			defer func() { err = errors.Join(err, restore()) }()
 		}
-		if err == nil {
+		if err == nil && rules.RestoreIgnoredFiles {
 			err = t.Unmade(clone)
 		}
 	}
 	if err == nil {
-		err = checkChanges(t.Git, clone, base, issue, c.TestPatterns, needChange, cuts)
+		err = verify(clone, base, test, issue, needChange, c, t, run, cover, cuts)
 	}
+	if err != nil {
+		return result, head, err
+	}
+	result["commands"] = ran
+	if c.DeliveryRules.ChecksMayCommit {
+		return result, head, nil
+	}
+	return result, head, t.Moved(clone, head, "the commands")
+}
+
+// verify checks the changes against base and the report's test, then runs install and the rows by run.
+func verify[C any](clone, base, test string, issue *string, needChange bool, c config.Config, t Tools[C],
+	run func(name, line string, env ...string) error, cover, cuts []string) error {
+	err := checkChanges(t.Git, clone, base, issue, c.TestPatterns, needChange && c.Checks.RequireChange, c.Checks, cuts)
 	if err == nil && test != "" {
 		_, err = t.ReadTest(clone, test)
 	}
 	if err == nil {
 		err = run("install", c.Install)
 	}
-	if err != nil {
-		return result, head, err
+	if err == nil {
+		err = rows(c, run, cover)
 	}
-	err = commands(t, run, c, cover, clone, head)
-	result["commands"] = ran
-	return result, head, err
-}
-
-// commands runs the configured commands with run, then, unless rules let checks commit, an error when they moved
-// HEAD in clone from head.
-func commands[C any](t Tools[C], run func(name, line string, env ...string) error, c config.Config,
-	cover []string, clone, head string) error {
-	for _, cmd := range [][2]string{{"test", c.Test}, {"e2e", c.E2E}, {"typecheck", c.Typecheck}, {"lint", c.Lint}} {
-		if err := run(cmd[0], cmd[1], coverFor(cover, cmd[0])...); err != nil {
-			return err
-		}
-	}
-	if c.DeliveryRules.ChecksMayCommit {
-		return nil
-	}
-	return t.Moved(clone, head, "the commands")
+	return err
 }
 
 // agentHead is the HEAD the agent left in clone at base commit sha, an error when it made commits and rules do not
@@ -109,10 +108,33 @@ func agentHead[C any](t Tools[C], clone, sha string, rules config.Delivery) (str
 	return sha, t.Moved(clone, sha, "the agent")
 }
 
+// rows runs, by run, checks.order's rows, then each extra command order does not name, by name. The first red row
+// is the error; with checks.stop_on_first_red, no row runs after it.
+func rows(c config.Config, run func(name, line string, env ...string) error, cover []string) error {
+	commands := map[string]string{"test": c.Test, "e2e": c.E2E, "typecheck": c.Typecheck, "lint": c.Lint}
+	order := slices.Clone(c.Checks.Order)
+	for _, name := range slices.Sorted(maps.Keys(c.Checks.Extra)) {
+		commands[name] = c.Checks.Extra[name]
+		if !slices.Contains(order, name) {
+			order = append(order, name)
+		}
+	}
+	var red error
+	for _, name := range order {
+		if err := run(name, commands[name], coverFor(cover, name)...); err != nil && red == nil {
+			red = err
+			if c.Checks.StopOnFirstRed {
+				break
+			}
+		}
+	}
+	return red
+}
+
 // checkChanges rejects empty work when needChange and, when issue is not nil, a changed test file that
 // loses tests.
 func checkChanges(git func(dir string, args ...string) (string, error), clone, base string, issue *string,
-	tests []string, needChange bool, cuts []string) error {
+	tests []string, needChange bool, rules config.Checks, cuts []string) error {
 	_, err := git(clone, "add", "-A")
 	if err == nil {
 		var out string
@@ -120,8 +142,8 @@ func checkChanges(git func(dir string, args ...string) (string, error), clone, b
 		if err == nil && needChange && out == "" {
 			err = errors.New("no change to prove")
 		}
-		if err == nil && issue != nil && len(tests) > 0 {
-			err = lost(git, clone, base, *issue, tests, cuts)
+		if err == nil && issue != nil && rules.GuardTestCount && len(tests) > 0 {
+			err = lost(git, clone, base, *issue, tests, rules, cuts)
 		}
 		_, resetErr := git(clone, "reset", "-q")
 		err = errors.Join(err, resetErr)
@@ -129,8 +151,10 @@ func checkChanges(git func(dir string, args ...string) (string, error), clone, b
 	return err
 }
 
-func lost(git func(dir string, args ...string) (string, error), clone, base, issue string, tests, cuts []string) error {
+func lost(git func(dir string, args ...string) (string, error), clone, base, issue string, tests []string,
+	rules config.Checks, cuts []string) error {
 	removed := map[string]bool{}
+	removal := removalPattern(rules.RemovalPhrases)
 	for text := issue; ; {
 		m := removal.FindStringSubmatchIndex(text)
 		if m == nil {
@@ -143,7 +167,7 @@ func lost(git func(dir string, args ...string) (string, error), clone, base, iss
 		}
 		text = text[m[8]:]
 	}
-	return lostAcrossCuts(git, clone, base, tests, removed, cuts)
+	return lostAcrossCuts(git, clone, base, tests, removed, rules.TestCountLanguages, cuts)
 }
 
 type testInventory struct {
@@ -152,7 +176,7 @@ type testInventory struct {
 }
 
 func lostAcrossCuts(git func(dir string, args ...string) (string, error), clone, base string,
-	tests []string, removed map[string]bool, cuts []string) error {
+	tests []string, removed map[string]bool, languages, cuts []string) error {
 	var versions []string
 	for _, cut := range cuts {
 		versions = append(versions, cut+"^", cut)
@@ -161,7 +185,7 @@ func lostAcrossCuts(git func(dir string, args ...string) (string, error), clone,
 	var required []*testInventory
 	previous := base
 	for n, rev := range append(versions, "") {
-		changes, err := inventories(git, clone, previous, rev, tests, removed)
+		changes, err := inventories(git, clone, previous, rev, tests, removed, languages)
 		if err != nil {
 			return err
 		}
@@ -192,7 +216,7 @@ func lostAcrossCuts(git func(dir string, args ...string) (string, error), clone,
 }
 
 func inventories(git func(dir string, args ...string) (string, error), clone, base, rev string,
-	tests []string, removed map[string]bool) ([]testInventory, error) {
+	tests []string, removed map[string]bool, languages []string) ([]testInventory, error) {
 	arg := rev
 	if arg == "" {
 		arg = "--cached"
@@ -204,7 +228,7 @@ func inventories(git func(dir string, args ...string) (string, error), clone, ba
 	out, err := git(clone, spec...)
 	var counts []testInventory
 	count := func(rev, path string, absent bool) (int, error) {
-		if absent || filepath.Ext(path) != ".go" {
+		if absent || !slices.Contains(languages, map[string]string{".go": "go"}[filepath.Ext(path)]) {
 			return 0, nil
 		}
 		text, err := git(clone, "show", rev+":"+path)
@@ -226,9 +250,21 @@ func inventories(git func(dir string, args ...string) (string, error), clone, ba
 	return counts, err
 }
 
-var removal = regexp.MustCompile("(?im)(?:^[ \t]*(?:[-*][ \t]+)?|[.!?][ \t]+|[ \t]+and[ \t]+)" +
-	"(?:remove|delete)[ \t]+(?:the[ \t]+)?(?:(?:test|subtest)[ \t]+)?" +
-	"(?:`([^`]+)`|\"([^\"]+)\"|([[:alnum:]_/-]+))([.!](?:[ \t]|$)|[ \t]*$)")
+// removalPattern finds, in an issue, a test it removes: one of phrases, any case, its words apart by blanks, then the
+// test's name, at the start of a line or sentence or after "and". With no phrase, the issue removes no test.
+func removalPattern(phrases []string) *regexp.Regexp {
+	var alternatives []string
+	for _, phrase := range phrases {
+		words := strings.Fields(phrase)
+		for i, w := range words {
+			words[i] = regexp.QuoteMeta(w)
+		}
+		alternatives = append(alternatives, strings.Join(words, "[ \t]+"))
+	}
+	return regexp.MustCompile("(?im)(?:^[ \t]*(?:[-*][ \t]+)?|[.!?][ \t]+|[ \t]+and[ \t]+)" +
+		"(?:" + strings.Join(append(alternatives, "[^\\x00-\\x{10FFFF}]"), "|") + ")[ \t]+" +
+		"(?:`([^`]+)`|\"([^\"]+)\"|([[:alnum:]_/-]+))([.!](?:[ \t]|$)|[ \t]*$)")
+}
 
 func testIdentity(node ast.Node) (string, ast.Node) {
 	switch v := node.(type) {
@@ -280,10 +316,11 @@ func countTests(text string, removed map[string]bool) (int, error) {
 	return n, nil
 }
 
-// coverageEnv is one fresh GOCOVERDIR for a Checks that declares e2e, of no use when it cannot be made.
-// coverFor gives it to test and e2e only: install, typecheck and lint must not write those counters.
-func coverageEnv(runDir, e2e string) ([]string, error) {
-	if e2e == "" {
+// coverageEnv is one fresh GOCOVERDIR for a Checks whose mode is always, or e2e and that declares e2e, of no use
+// when it cannot be made. coverFor gives it to test and e2e only: install, typecheck and lint must not write those
+// counters.
+func coverageEnv(runDir, e2e, mode string) ([]string, error) {
+	if mode == "never" || mode == "e2e" && e2e == "" {
 		return nil, nil
 	}
 	dir, err := os.MkdirTemp(runDir, "coverage-")

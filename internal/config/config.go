@@ -36,6 +36,7 @@ type Policy struct {
 		From           string     `yaml:"-"`
 	} `yaml:"sandbox"`
 	DeliveryRules Delivery `yaml:"delivery"`
+	Checks        Checks   `yaml:"checks"`
 }
 
 // Delivery is how a run commits and delivers its work. In .atm.yaml a scalar is its command alone.
@@ -77,6 +78,71 @@ func (h *commitHooks) UnmarshalYAML(node *yaml.Node) error {
 	return nil
 }
 
+// Checks is how a change is judged green, before the run and after it. Each layer sets only the keys it names.
+type Checks struct {
+	Order          []string          `yaml:"order"`             // the rows Checks runs, in this order
+	StopOnFirstRed bool              `yaml:"stop_on_first_red"` // no row runs after a red one
+	Extra          map[string]string `yaml:"extra"`             // named commands, rows after order's
+
+	RequireChange       bool     `yaml:"require_change"`   // an empty diff fails Checks
+	GuardTestCount      bool     `yaml:"guard_test_count"` // a changed test file may not lose tests
+	TestCountLanguages  []string `yaml:"test_count_languages"`
+	RemovalPhrases      []string `yaml:"removal_phrases"` // what, before a test's name, lets the issue remove it
+	RequireTestFile     bool     `yaml:"require_test_file"`
+	FailureTailLines    int      `yaml:"failure_tail_lines"`
+	AgentTailLines      int      `yaml:"agent_tail_lines"`
+	RestoreIgnoredFiles bool     `yaml:"restore_ignored_files"`
+	CoverageEnv         string   `yaml:"coverage_env"` // e2e, always or never
+	Preflight           []string `yaml:"preflight"`
+	BaseGreenWorkflows  []string `yaml:"base_green_workflows"` // none: every workflow
+}
+
+// The installed defaults start from today's checks, so a defaults file without a checks key gets them.
+func init() { defaults.Checks = DefaultChecks() }
+
+// DefaultChecks is today's checks, which any layer overrides.
+func DefaultChecks() Checks {
+	var removals []string
+	for _, verb := range []string{"remove", "delete"} {
+		for _, rest := range []string{"", " the", " test", " the test", " subtest", " the subtest"} {
+			removals = append(removals, verb+rest)
+		}
+	}
+	return Checks{Order: []string{"test", "e2e", "typecheck", "lint"}, StopOnFirstRed: true, RequireChange: true,
+		GuardTestCount: true, TestCountLanguages: []string{"go"}, RemovalPhrases: removals, RequireTestFile: true,
+		FailureTailLines: 60, AgentTailLines: 20, RestoreIgnoredFiles: true, CoverageEnv: "e2e",
+		Preflight: []string{"base_green", "worker_files", "delivery", "compile"}}
+}
+
+// invalid is why k's values cannot run, nil when they can.
+func (k Checks) invalid() error {
+	commands := []string{"install", "test", "e2e", "typecheck", "lint"}
+	for _, rule := range []struct {
+		key        string
+		values, ok []string
+	}{
+		{"order", k.Order, slices.Concat(commands[1:], slices.Sorted(maps.Keys(k.Extra)))},
+		{"test_count_languages", k.TestCountLanguages, []string{"go"}},
+		{"coverage_env", []string{k.CoverageEnv}, []string{"e2e", "always", "never"}},
+		{"preflight", k.Preflight, []string{"base_green", "worker_files", "delivery", "compile"}},
+	} {
+		for _, v := range rule.values {
+			if !slices.Contains(rule.ok, v) {
+				return fmt.Errorf("checks.%s: %q: want one of [%s]", rule.key, v, strings.Join(rule.ok, ", "))
+			}
+		}
+	}
+	for name := range k.Extra {
+		if slices.Contains(commands, name) {
+			return fmt.Errorf("checks.extra: %s is a command of .atm.yaml: give it another name", name)
+		}
+	}
+	if k.FailureTailLines < 0 || k.AgentTailLines < 0 {
+		return errors.New("checks: failure_tail_lines and agent_tail_lines want 0 or more")
+	}
+	return nil
+}
+
 type writeScope bool
 
 func (w *writeScope) UnmarshalYAML(node *yaml.Node) error {
@@ -104,7 +170,6 @@ type Config struct {
 	Compile      string   `yaml:"compile"` // optional: preflight runs it on the base tree; non-zero stops the launch
 	Typecheck    string   `yaml:"typecheck"`
 	Lint         string   `yaml:"lint"`
-	TestFile     string   `yaml:"test_file"` // legacy required key, validated but not executed
 	TestPatterns []string `yaml:"test_patterns"`
 	DocsPatterns []string `yaml:"docs_patterns"`
 	Delivery     string   `yaml:"-"`        // DeliveryRules.Command, which only .atm.yaml sets
@@ -112,6 +177,7 @@ type Config struct {
 	// Retired keys: a .atm.yaml that still has them loads, and they limit nothing.
 	RetiredAgentTimeout any `yaml:"agent_timeout"`
 	RetiredCheckTimeout any `yaml:"check_timeout"`
+	RetiredTestFile     any `yaml:"test_file"`
 }
 
 type projectBase struct {
@@ -134,8 +200,7 @@ var ACP = map[string]struct {
 }
 
 // required is every key .atm.yaml must declare; an empty value is a deliberate "none".
-var required = []string{"install", "test", "typecheck", "lint", "test_file", "test_patterns", "docs_patterns",
-	"delivery"}
+var required = []string{"install", "test", "typecheck", "lint", "test_patterns", "docs_patterns", "delivery"}
 
 // machine is ~/.config/atm/config.yaml: policy, agent, screen and repository fallbacks. Other keys land in Unknown.
 type machine struct {
@@ -278,8 +343,8 @@ func load(project, home string, flags Agent,
 	if len(missing) > 0 {
 		return c, fmt.Errorf("config incomplete: %s lacks %s", project, strings.Join(missing, ", "))
 	}
-	if c.TestFile != "" && !strings.Contains(c.TestFile, "{file}") && !strings.Contains(c.TestFile, "{dir}") {
-		return c, fmt.Errorf("test_file %q: want {file} or {dir} in it", c.TestFile)
+	if err := c.Checks.invalid(); err != nil {
+		return c, err
 	}
 	c.Delivery = c.DeliveryRules.Command
 	c.Harness, c.Model, c.Effort = cmp.Or(flags.Harness, c.Harness), cmp.Or(flags.Model, c.Model),

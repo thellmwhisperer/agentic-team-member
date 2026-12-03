@@ -132,13 +132,7 @@ func assertCheckAnswer(t *testing.T, top, label, clone, delivery, answer string)
 
 func TestRunAsksOnAFailedCheckAgain(t *testing.T) {
 	builtATM(t)
-	top := gitT(t, repo(t, "local", atmSet(atmYAML, "typecheck", "echo failed-check-finding; exit 1")),
-		"rev-parse", "--show-toplevel")
-	call := filepath.Join(t.TempDir(), "call")
-	t.Setenv("FAKE_AGENT_CALL", call)
-	t.Setenv("FAKE_AGENT_STREAM", `{"type":"system","subtype":"init","session_id":"sess-1"}`+"\n")
-	t.Setenv("FAKE_AGENT_WORK", fixWork)
-	bin := followUpsServer(t, top)
+	top, call, bin := claudeFixRepo(t, atmSet(atmYAML, "typecheck", "echo failed-check-finding; exit 1"))
 	_, label := failedCheckQuestion(t, bin, top, "run", "--follow", "--harness", "claude", issueFile(t, issue))
 	for _, answer := range []string{"fix", "stop"} {
 		answerFailedCheck(t, bin, top, label, answer, 1)
@@ -157,6 +151,17 @@ func TestRunAsksOnAFailedCheckAgain(t *testing.T) {
 	if err != nil || len(logs) != 1 {
 		t.Fatalf("want exactly one fix turn, got %v: %v", logs, err)
 	}
+}
+
+// claudeFixRepo is a local repository whose .atm.yaml is config, the file its claude worker's calls go to,
+// and the atm binary that follows its runs: the worker fixes the issue in one session.
+func claudeFixRepo(t *testing.T, config string) (top, call, bin string) {
+	top = gitT(t, repo(t, "local", config), "rev-parse", "--show-toplevel")
+	call = filepath.Join(t.TempDir(), "call")
+	t.Setenv("FAKE_AGENT_CALL", call)
+	t.Setenv("FAKE_AGENT_STREAM", `{"type":"system","subtype":"init","session_id":"sess-1"}`+"\n")
+	t.Setenv("FAKE_AGENT_WORK", fixWork)
+	return top, call, followUpsServer(t, top)
 }
 
 func TestRunAsksOnAFailedCheckInSingleUnit(t *testing.T) {

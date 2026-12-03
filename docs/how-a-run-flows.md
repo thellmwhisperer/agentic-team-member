@@ -27,7 +27,8 @@ to standard error. Interrupting the stream exits 1 and leaves the run going;
 `atm run`, `--resume` too, checks what the run stands on before it hands the
 run to the background process. The first check that fails stops the launch
 with exit 2, `atm: preflight: <check>: <why>` on standard error, no clone, no
-run directory and no agent. `atm run --help` lists them. ATM fetches the
+run directory and no agent. `atm run --help` lists them. `config` runs first;
+[`checks.preflight`](configuration.md#check-rules) lists the others in run order. ATM fetches the
 run's [base branch](configuration.md#atmyaml) from `origin` itself, stops if fetching fails, and resolves
 `origin/<base-ref>` once. Configuration, CI and a fresh clone use that commit.
 On resume, configuration and the clone use the saved base commit instead.
@@ -35,7 +36,7 @@ On resume, configuration and the clone use the saved base commit instead.
 | Check | Passes when |
 |-------|-------------|
 | `config` | `.atm.yaml` as the base ref has it, or the run's recorded base commit on resume, is complete. The run uses that file, never the working tree's; a working tree's `.atm.yaml` that differs gets one warning line. A base ref without `.atm.yaml` uses the machine's [`repository_overrides`](configuration.md#configatmconfigyaml) entry instead. A [`--set`](configuration.md#one-key-for-one-run) key the installed defaults lack, or a value its key refuses, also fails it |
-| `base green` | The latest completed CI run of each workflow on the base ref's head passed or was skipped, as one `gh run list --commit` call says. No completed run, or a `gh` that does not answer, fails. A repository whose origin is not on GitHub skips it with one line saying so |
+| `base green` | The latest completed CI run of each workflow on the base ref's head, or of each one [`checks.base_green_workflows`](configuration.md#check-rules) names, passed or was skipped, as one `gh run list --commit` call says. No completed run, or a `gh` that does not answer, fails. A repository whose origin is not on GitHub skips it with one line saying so |
 | `worker files` | `--settings` and `--skill` accept either a separate value or `=<value>`. Absolute paths are readable on disk; relative paths exist in the resolved base commit, or the run's recorded base commit on resume, relative to the clone root. Only `--settings` values starting with `{` are inline JSON. A [`--system-prompt`](configuration.md#layers) file is readable and no harness of the run is hermes. Each [text override](configuration.md#text-overrides) file is readable and names a text the run sends. Every [installed text](configuration.md#installed-texts) a run reads is readable |
 | `delivery` | Unless the run uses `atm run --skip delivery`, the first word of `delivery` is a command `sh` finds, as `command -v` says: on `PATH`, or one of `sh`'s own, as `if` or `cd`. An empty `delivery` passes |
 | `compile` | The optional `compile` command of `.atm.yaml` exits 0 when `sh` runs it, on this machine, in a scratch copy of the resolved base commit, or the run's recorded base commit on resume, that is removed after. Its output, on either stream, is the reason it fails. No key or an empty one passes |
@@ -104,7 +105,8 @@ any untracked `ponytail` or `ponytail-review` skill a slop detector pass left in
 the clone, and passes no `--skill` to `pi`. Every line the agent writes
 goes to `worker.jsonl`, and its stderr to `worker.stderr.txt` too, as it is
 written. Its report is the last JSON
-object of its final message and must include `test_file`, which may be empty.
+object of its final message and must include `test_file`, which may be empty,
+unless [`checks.require_test_file`](configuration.md#check-rules) is `false`.
 When named, ATM checks that the file is inside the clone and records its
 contents to protect it during a slop detector cut. The configured suite runs
 the tests. With `sandbox.write_allowed: [clone, scratch]`, ATM checks each
@@ -277,11 +279,12 @@ first stage the completed work and reject it with `no change to prove` when
 there are no changes from the run's base commit. They also validate the
 reported test file before running commands. Checks then run `install` again
 (the agent may have changed dependencies), and run
-`test`, `e2e`, `typecheck` and `lint`, empty ones skipped. In this repository
+`test`, `e2e`, `typecheck` and `lint`, empty ones skipped. Each rule of this
+section is a [`checks`](configuration.md#check-rules) key with today's value as its default. In this repository
 `e2e` runs `scripts/cover-diff.sh` on the counters `test`
 wrote in ATM's fresh `GOCOVERDIR`. Which lines fail,
 and the ways out, are under [`e2e`](configuration.md#atmyaml). The first
-failed command asks the launcher with its last 60 lines as the finding. A
+failed command asks the launcher with its last `failure_tail_lines` lines as the finding. A
 command that commits fails the checks too, unless the delivery rules set
 `checks_may_commit`.
 
@@ -427,7 +430,7 @@ it is on disk before delivery reads it.
 | `nodes` | Each step's `result` (`passed`, `failed`, `running`, `skipped` or `not run`), `started_at` (UTC, RFC 3339 with milliseconds) when its start is known, and `duration_ms` when it ends. A step skipped by `--skip` records `reason: "skipped by flag: --skip <step>"` even if an earlier step stops the run; the screen shows it as skipped. Configured ponytail skips record their configuration reason. The agent node also has `exit` and `tail` when the agent ran but its step failed, and `"report": "missing"` when the worker's report never came ([Rejected reports](#rejected-reports)). When the worker said its context, the agent node has `context`: the `used` tokens of its last model call, the `window` (`0` when unknown) and, for pi, `compactions`, as the Agent row shows them. Checks includes an `e2e` row in `rows` when that command ran, passed or failed, with `name`, `result`, `started_at` and `duration_ms`. Delivery has `rows`, each with `name`, `result` (`running`, `passed` or `failed`), `started_at` and `duration_ms`, for each commit or command attempt; earlier attempts keep their result and duration. |
 | `units` | The unit's number (`1`), base commit, reported test file, result, `started_at` and `duration_ms` |
 | `reproofs` | Each rechecked unit's number, base commit, reported test file, result, `started_at` and `duration_ms` after a cut; configured commands are in `commands` |
-| `commands` | Every configured command that ran, the clone's `install` included, with its result, last 60 lines, `started_at` and `duration_ms` |
+| `commands` | Every configured command that ran, the clone's `install` included, with its result, last [`checks.failure_tail_lines`](configuration.md#check-rules) lines, `started_at` and `duration_ms` |
 | `flaky` | The finding of each red `test` row whose second run passed; absent when none |
 | `decisions` | Each Agent exit error, forbidden write, Checks, slop detector or Delivery finding with its `node`, the launcher's `approve`, `fix` or `stop` `answer`, who answered in `by` and the answer's time in `at` (UTC); the answer is empty while the question is pending |
 | `clone_cleanup` | Each delivered clone the run's sweeps looked at, with its `path`, `result` (`kept` or `removed`) and `error` when reading or removal failed; see [What a run leaves on disk](configuration.md#what-a-run-leaves-on-disk) |

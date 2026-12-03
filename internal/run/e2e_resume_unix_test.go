@@ -24,7 +24,7 @@ import (
 // Decode non-strictly so the base reaches the row assertion even before it knows e2e.
 func TestChecksE2ERow(t *testing.T) {
 	top := repo(t, "local", atmYAML)
-	var c config.Config
+	c := config.Config{Policy: config.Policy{Checks: config.DefaultChecks()}}
 	if err := yaml.Unmarshal([]byte(atmYAML+"e2e: echo uncovered.go:42; exit 1\n"), &c); err != nil {
 		t.Fatal(err)
 	}
