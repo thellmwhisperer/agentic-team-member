@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.34.0](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.33.0...v1.34.0) (2026-12-03)
+
+
+### Features
+
+* **config:** read harness command lines and environment from policy ([#791](https://github.com/thellmwhisperer/agentic-team-member/issues/791)) ([4f30f39](https://github.com/thellmwhisperer/agentic-team-member/commit/4f30f392db4a7289c9683318ea31a652336904f3))
+
 ## [1.33.0](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.32.0...v1.33.0) (2026-12-03)
 
 
