@@ -13,48 +13,26 @@ import (
 	"testing"
 )
 
-const agyStream = `{"event":"step_update","step_update":{"step_index":0,"state":"DONE","step_type":"user_input"}}
-{"event":"step_update","step_update":{"step_index":1,"state":"ACTIVE","step_type":"agent_response","text_delta":"Reading "}}
-{"event":"step_update","step_update":{"step_index":1,"state":"DONE","step_type":"agent_response","text_delta":"the issue."}}
-{"event":"step_update","step_update":{"step_index":2,"state":"ACTIVE","step_type":"tool","tool_name":"run_command","tool_info":{"name":"run_command","parameters":{"CommandLine":"sh a_test.sh"}}}}
-{"event":"step_update","step_update":{"step_index":2,"state":"DONE","step_type":"tool","tool_name":"run_command","tool_info":{"name":"run_command","parameters":{"CommandLine":"sh a_test.sh"},"output":"ok\r\n"}}}
-{"event":"step_update","step_update":{"step_index":3,"state":"DONE","step_type":"tool","tool_name":"view_file","tool_info":{"name":"view_file","parameters":{"AbsolutePath":"/outside/missing"},"error":{"type":"NOT_FOUND","message":"missing file"}}}}
-{"event":"step_update","step_update":{"step_index":4,"state":"DONE","step_type":"tool","tool_name":"write_to_file","tool_info":{"name":"write_to_file","parameters":{"TargetFile":"a.txt","CodeContent":"/outside/content"}}}}
-{"event":"step_update","step_update":{"step_index":5,"state":"DONE","step_type":"tool","tool_name":"replace_file_content","tool_info":{"name":"replace_file_content","parameters":{"TargetFile":"a.txt","TargetContent":"/outside/old","ReplacementContent":"/outside/new"}}}}
-{"event":"step_update","step_update":{"step_index":6,"state":"DONE","step_type":"tool","tool_name":"multi_replace_file_content","tool_info":{"name":"multi_replace_file_content","parameters":{"TargetFile":"a.txt","ReplacementChunks":[{"TargetContent":"/outside/old","ReplacementContent":"/outside/new"}]}}}}
-{"event":"step_update","step_update":{"step_index":7,"state":"DONE","step_type":"tool","tool_name":"write_file","tool_info":{"name":"write_file","parameters":{"Path":"<clone>/a.txt","Content":"/outside/content","Append":true}}}}
-{"event":"step_update","step_update":{"step_index":8,"state":"DONE","step_type":"tool","tool_name":"edit_file","tool_info":{"name":"edit_file","parameters":{"Path":"<clone>/a.txt","Target":"/outside/old","Replacement":"/outside/new"}}}}
-{"event":"step_update","step_update":{"step_index":9,"state":"ACTIVE","step_type":"tool","tool_name":"read_file","tool_info":{"name":"read_file","parameters":{"Path":"/outside/read"}}}}
-{"event":"step_update","step_update":{"step_index":9,"state":"DONE","step_type":"tool","tool_name":"read_file","tool_info":{"name":"read_file","parameters":{"Path":"/outside/read"},"output":"read content"}}}
-`
-
 // A run with harness: antigravity starts agy in print mode in its clone with the layers' model and effort, gives
 // it the brief on stdin, the slop detector's skill at the end of its brief, and shows its stream as the Agent box's
 // events.
 func TestAntigravityRunsAgyInPrintMode(t *testing.T) {
 	t.Log("Protocol oracle: https://antigravity.google/docs/cli/headless/ and https://antigravity.google/docs/hooks")
 	bin := builtATM(t)
-	top := gitT(t, repo(t, "local", atmYAML+"harness: antigravity\nmodel: gemini-4-pro\n"+restrictWorkerWrites), "rev-parse",
-		"--show-toplevel")
+	yaml := atmYAML + "harness: antigravity\nmodel: gemini-4-pro\n" + restrictWorkerWrites
+	top := gitT(t, repo(t, "local", yaml), "rev-parse", "--show-toplevel")
 	call := filepath.Join(t.TempDir(), "call.json")
 	t.Setenv("FAKE_AGENT_CALL", call)
-	t.Setenv("FAKE_AGENT_STREAM", agyStream)
+	stream, err := os.ReadFile(filepath.Join("testdata", "antigravity.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("FAKE_AGENT_STREAM", string(stream))
 	t.Setenv("FAKE_WORKER_TMPDIR", "1")
 	report, _ := json.Marshal(obj{"test_file": "a_test.sh", "changed_files": []string{"a.txt"}, "summary": "s",
 		"commands_run": []string{}})
 	final := "Hecho.\n" + string(report)
-	var response strings.Builder
-	for i, text := range []string{"Hecho.\n", string(report[:len(report)/2]), string(report[len(report)/2:])} {
-		state := "ACTIVE"
-		if i == 2 {
-			state = "DONE"
-		}
-		b, _ := json.Marshal(obj{"event": "step_update", "step_update": obj{"step_index": 10,
-			"state": state, "step_type": "agent_response", "text_delta": text}})
-		fmt.Fprintln(&response, string(b))
-	}
-	response.WriteString("{\"event\":\"step_update\",\"step_update\":{\"step_index\":11,\"state\":\"DONE\",\"step_type\":\"checkpoint\"}}\n")
-	t.Setenv("FAKE_AGENT_FINAL_STREAM", response.String())
+	t.Setenv("FAKE_AGENT_FINAL_STREAM", agyFinal(report))
 	t.Setenv("FAKE_AGENT_WORK", fixWork+"; mkdir -p .atm; printf '%s\n' '"+final+"' > .atm/fake-report.json")
 	ponytailConfigServer(t, bin, top)
 	evs := followedRun(t, bin, top, 0, "--effort", "xhigh", issueFile(t, issue))
@@ -79,11 +57,13 @@ func TestAntigravityRunsAgyInPrintMode(t *testing.T) {
 		{"step": "agent", "says": "Hecho."},
 		{"step": "agent", "tool": "run_command", "detail": "sh a_test.sh", "result": "running"},
 		{"step": "agent", "id": "2", "result": "passed", "summary": "ok"},
-		{"step": "agent", "id": "3", "tool": "view_file", "detail": "/outside/missing", "result": "failed", "summary": "missing file"},
+		{"step": "agent", "id": "3", "tool": "view_file", "detail": "/outside/missing", "result": "failed",
+			"summary": "missing file"},
 		{"step": "agent", "id": "7", "tool": "write_file", "detail": "a.txt", "result": "passed"},
 		{"step": "agent", "id": "8", "tool": "edit_file", "detail": "a.txt", "result": "passed"},
 		{"step": "agent", "id": "9", "tool": "read_file", "detail": "/outside/read", "result": "running"},
-		{"step": "agent", "id": "9", "tool": "read_file", "detail": "/outside/read", "result": "passed", "summary": "read content"},
+		{"step": "agent", "id": "9", "tool": "read_file", "detail": "/outside/read", "result": "passed",
+			"summary": "read content"},
 		{"step": "agent", "state": "passed", "agent_model": "gemini-4-pro"},
 	} {
 		if !has(evs, ev) {
@@ -97,10 +77,29 @@ func TestAntigravityRunsAgyInPrintMode(t *testing.T) {
 	}
 }
 
+// agyFinal is agy's last answer streamed in three deltas, report split in two, and a checkpoint step after it.
+func agyFinal(report []byte) string {
+	var response strings.Builder
+	for i, text := range []string{"Hecho.\n", string(report[:len(report)/2]), string(report[len(report)/2:])} {
+		state := "ACTIVE"
+		if i == 2 {
+			state = "DONE"
+		}
+		b, _ := json.Marshal(obj{"event": "step_update", "step_update": obj{"step_index": 10,
+			"state": state, "step_type": "agent_response", "text_delta": text}})
+		fmt.Fprintln(&response, string(b))
+	}
+	b, _ := json.Marshal(obj{"event": "step_update", "step_update": obj{"step_index": 11, "state": "DONE",
+		"step_type": "checkpoint"}})
+	fmt.Fprintln(&response, string(b))
+	return response.String()
+}
+
 // agy's write outside its clone, a shell call in its stream, fails its step as any harness's does.
 func TestAntigravityWriteOutsideItsCloneFailsTheAgentStep(t *testing.T) {
 	bin := builtATM(t)
-	for _, tool := range []string{"run_command", "write_file", "edit_file", "write_to_file", "replace_file_content", "multi_replace_file_content"} {
+	for _, tool := range []string{"run_command", "write_file", "edit_file", "write_to_file", "replace_file_content",
+		"multi_replace_file_content"} {
 		for _, state := range []string{"ACTIVE", "DONE"} {
 			t.Run(tool+"/"+state, func(t *testing.T) {
 				top := repo(t, "local", atmYAML+"ponytail: false\nharness: antigravity\n"+restrictWorkerWrites)

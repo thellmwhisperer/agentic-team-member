@@ -290,10 +290,8 @@ func (a agent) reported(name, path, final, exit, cause string, runErr error, s *
 		if s.failure != "" && s.reach == "" {
 			if a.Harness == "pi" {
 				err = fmt.Errorf("%s; pi: %s; log: %s", exit, s.failure, path)
-			} else if a.Harness == "antigravity" {
-				err = fmt.Errorf("%w; antigravity: %s", err, s.failure)
 			} else {
-				err = fmt.Errorf("%w; cursor: %s", err, s.failure)
+				err = fmt.Errorf("%w; %s: %s", err, a.Harness, s.failure)
 			}
 		}
 		return err
