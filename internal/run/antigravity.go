@@ -18,7 +18,7 @@ func (s *stream) antigravity(line []byte) {
 			Text  string `json:"text_delta"`
 			Tool  string `json:"tool_name"`
 			Info  struct {
-				Parameters struct{ CommandLine, TargetFile, AbsolutePath string }
+				Parameters struct{ CommandLine, Path, TargetFile, AbsolutePath string }
 				Output     string
 				Error      *struct{ Type, Message string }
 			} `json:"tool_info"`
@@ -53,7 +53,8 @@ func (s *stream) antigravity(line []byte) {
 			}
 		case "tool":
 			name := u.Tool
-			c := use{tool: name, paths: []string{u.Info.Parameters.TargetFile}}
+			file := cmp.Or(u.Info.Parameters.Path, u.Info.Parameters.TargetFile, u.Info.Parameters.AbsolutePath)
+			c := use{tool: name, paths: []string{file}}
 			if name == "run_command" {
 				c.command = u.Info.Parameters.CommandLine
 			}
@@ -68,7 +69,7 @@ func (s *stream) antigravity(line []byte) {
 				output = cmp.Or(u.Info.Error.Message, u.Info.Error.Type, output)
 			}
 			s.show([]map[string]any{summed(toolCall(id, name,
-				cmp.Or(c.command, u.Info.Parameters.TargetFile, u.Info.Parameters.AbsolutePath), r), output)})
+				cmp.Or(c.command, file), r), output)})
 		}
 	}
 }

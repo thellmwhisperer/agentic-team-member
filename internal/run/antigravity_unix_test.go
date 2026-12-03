@@ -22,6 +22,10 @@ const agyStream = `{"event":"step_update","step_update":{"step_index":0,"state":
 {"event":"step_update","step_update":{"step_index":4,"state":"DONE","step_type":"tool","tool_name":"write_to_file","tool_info":{"name":"write_to_file","parameters":{"TargetFile":"a.txt","CodeContent":"/outside/content"}}}}
 {"event":"step_update","step_update":{"step_index":5,"state":"DONE","step_type":"tool","tool_name":"replace_file_content","tool_info":{"name":"replace_file_content","parameters":{"TargetFile":"a.txt","TargetContent":"/outside/old","ReplacementContent":"/outside/new"}}}}
 {"event":"step_update","step_update":{"step_index":6,"state":"DONE","step_type":"tool","tool_name":"multi_replace_file_content","tool_info":{"name":"multi_replace_file_content","parameters":{"TargetFile":"a.txt","ReplacementChunks":[{"TargetContent":"/outside/old","ReplacementContent":"/outside/new"}]}}}}
+{"event":"step_update","step_update":{"step_index":7,"state":"DONE","step_type":"tool","tool_name":"write_file","tool_info":{"name":"write_file","parameters":{"Path":"<clone>/a.txt","Content":"/outside/content","Append":true}}}}
+{"event":"step_update","step_update":{"step_index":8,"state":"DONE","step_type":"tool","tool_name":"edit_file","tool_info":{"name":"edit_file","parameters":{"Path":"<clone>/a.txt","Target":"/outside/old","Replacement":"/outside/new"}}}}
+{"event":"step_update","step_update":{"step_index":9,"state":"ACTIVE","step_type":"tool","tool_name":"read_file","tool_info":{"name":"read_file","parameters":{"Path":"/outside/read"}}}}
+{"event":"step_update","step_update":{"step_index":9,"state":"DONE","step_type":"tool","tool_name":"read_file","tool_info":{"name":"read_file","parameters":{"Path":"/outside/read"},"output":"read content"}}}
 `
 
 // A run with harness: antigravity starts agy in print mode in its clone with the layers' model and effort, gives
@@ -45,11 +49,11 @@ func TestAntigravityRunsAgyInPrintMode(t *testing.T) {
 		if i == 2 {
 			state = "DONE"
 		}
-		b, _ := json.Marshal(obj{"event": "step_update", "step_update": obj{"step_index": 7,
+		b, _ := json.Marshal(obj{"event": "step_update", "step_update": obj{"step_index": 10,
 			"state": state, "step_type": "agent_response", "text_delta": text}})
 		fmt.Fprintln(&response, string(b))
 	}
-	response.WriteString("{\"event\":\"step_update\",\"step_update\":{\"step_index\":8,\"state\":\"DONE\",\"step_type\":\"checkpoint\"}}\n")
+	response.WriteString("{\"event\":\"step_update\",\"step_update\":{\"step_index\":11,\"state\":\"DONE\",\"step_type\":\"checkpoint\"}}\n")
 	t.Setenv("FAKE_AGENT_FINAL_STREAM", response.String())
 	t.Setenv("FAKE_AGENT_WORK", fixWork+"; mkdir -p .atm; printf '%s\n' '"+final+"' > .atm/fake-report.json")
 	ponytailConfigServer(t, bin, top)
@@ -76,6 +80,10 @@ func TestAntigravityRunsAgyInPrintMode(t *testing.T) {
 		{"step": "agent", "tool": "run_command", "detail": "sh a_test.sh", "result": "running"},
 		{"step": "agent", "id": "2", "result": "passed", "summary": "ok"},
 		{"step": "agent", "id": "3", "tool": "view_file", "detail": "/outside/missing", "result": "failed", "summary": "missing file"},
+		{"step": "agent", "id": "7", "tool": "write_file", "detail": "a.txt", "result": "passed"},
+		{"step": "agent", "id": "8", "tool": "edit_file", "detail": "a.txt", "result": "passed"},
+		{"step": "agent", "id": "9", "tool": "read_file", "detail": "/outside/read", "result": "running"},
+		{"step": "agent", "id": "9", "tool": "read_file", "detail": "/outside/read", "result": "passed", "summary": "read content"},
 		{"step": "agent", "state": "passed", "agent_model": "gemini-4-pro"},
 	} {
 		if !has(evs, ev) {
@@ -92,7 +100,7 @@ func TestAntigravityRunsAgyInPrintMode(t *testing.T) {
 // agy's write outside its clone, a shell call in its stream, fails its step as any harness's does.
 func TestAntigravityWriteOutsideItsCloneFailsTheAgentStep(t *testing.T) {
 	bin := builtATM(t)
-	for _, tool := range []string{"run_command", "write_to_file", "replace_file_content", "multi_replace_file_content"} {
+	for _, tool := range []string{"run_command", "write_file", "edit_file", "write_to_file", "replace_file_content", "multi_replace_file_content"} {
 		for _, state := range []string{"ACTIVE", "DONE"} {
 			t.Run(tool+"/"+state, func(t *testing.T) {
 				top := repo(t, "local", atmYAML+"ponytail: false\nharness: antigravity\n"+restrictWorkerWrites)
@@ -103,6 +111,10 @@ func TestAntigravityWriteOutsideItsCloneFailsTheAgentStep(t *testing.T) {
 				switch tool {
 				case "run_command":
 					params = obj{"CommandLine": command}
+				case "write_file":
+					params = obj{"Path": file, "Content": "outside", "Overwrite": true}
+				case "edit_file":
+					params = obj{"Path": file, "Target": "before", "Replacement": "outside"}
 				case "replace_file_content":
 					params = obj{"TargetFile": file, "TargetContent": "before", "ReplacementContent": "outside",
 						"StartLine": 1, "EndLine": 1}
