@@ -55,6 +55,9 @@ func preflight(root string, ref *string, from resumePoint, a *agent, args, skips
 		configBase = cmp.Or(from.Base, sha)
 		c, b, err = BaseConfig(root, configBase, home, a.Agent)
 		a.limits = c.Limits
+		if err == nil {
+			err = validateRunRules(&from, c.Decisions, skips)
+		}
 	}
 	if err != nil {
 		return "", fmt.Errorf("preflight: config: %w", err)

@@ -29,6 +29,17 @@ ponytail:
   max_rechecks: 2
   tombstones_dir: .slop/tombstones
   commit_message: "ponytail: {n} cuts"
+decisions:
+  report_retries: 1
+  flaky_reruns: 1
+  auto_fix_rows: [test, lint]
+  max_fix_rounds: 0 # unlimited
+  answer_timeout: 0s # wait indefinitely
+  answers: [approve, fix, stop]
+  askable_steps: [checks, ponytail, delivery]
+  resumable_steps: [checks, ponytail, delivery]
+  resume_any_unit: false
+  skippable_steps: [delivery, ponytail]
 limits:
   hang: 10m
   helper_timeout: 10m

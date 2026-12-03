@@ -12,24 +12,26 @@ import (
 	"github.com/thellmwhisperer/agentic-team-member/internal/config"
 )
 
-// resumePoint is what a run that fails after its agent keeps in resume/, in its directory, for atm run
+// resumePoint is what a resumable run keeps in resume/, in its directory, for atm run
 // --resume: its issue, as given and as first read, base ref and base commit, the unit it failed at with its
 // agent's report, and work.bundle: the unit's work as one commit on the base.
 type resumePoint struct {
-	Cuts      []string       `json:"cuts,omitempty"`
-	Issue     string         `json:"issue"`
-	Original  *Issue         `json:"original"`
-	BaseRef   string         `json:"base_ref"`
-	Base      string         `json:"base"`
-	Unit      int            `json:"unit"`
-	Report    map[string]any `json:"report"`
-	run       string         // the run that kept it
-	FailedRow string         `json:"failed_row,omitempty"`
-	E2EOutput string         `json:"e2e_output,omitempty"`
-	Session   string         `json:"session_id,omitempty"`
-	Agent     config.Agent   `json:"agent,omitempty"`
-	Args      []string       `json:"harness_args,omitempty"`
-	Env       []string       `json:"env,omitempty"`
+	Cuts       []string       `json:"cuts,omitempty"`
+	Issue      string         `json:"issue"`
+	Original   *Issue         `json:"original"`
+	BaseRef    string         `json:"base_ref"`
+	Base       string         `json:"base"`
+	Unit       int            `json:"unit"`
+	Report     map[string]any `json:"report"`
+	run        string         // the run that kept it
+	FailedNode string         `json:"failed_node,omitempty"`
+	Finding    string         `json:"finding,omitempty"`
+	FailedRow  string         `json:"failed_row,omitempty"`
+	E2EOutput  string         `json:"e2e_output,omitempty"`
+	Session    string         `json:"session_id,omitempty"`
+	Agent      config.Agent   `json:"agent,omitempty"`
+	Args       []string       `json:"harness_args,omitempty"`
+	Env        []string       `json:"env,omitempty"`
 
 	SystemPrompt  *runSystemPrompt            `json:"system_prompt,omitempty"`
 	TextOverrides map[string]*runSystemPrompt `json:"text_overrides,omitempty"`
@@ -61,10 +63,9 @@ func keepWork(dir, clone string, p resumePoint) error {
 	return os.WriteFile(filepath.Join(keep, "resume.json"), append(b, '\n'), 0o644)
 }
 
-// keep keeps unit n's work in the run's clone, once its agent passed, in the run's directory dir, as p with
-// the unit and its agent's report.
-func (r *verdict) keep(dir, clone string, p resumePoint, n int, report map[string]any) {
-	if r.saved = 0; r.err != nil {
+// keep saves the worker's work and report, including an agent failure if the policy allows resuming it.
+func (r *verdict) keep(dir, clone string, p resumePoint, n int, report map[string]any, d config.Decisions) {
+	if r.saved = 0; r.err != nil && !slices.Contains(d.ResumableSteps, r.FailedNode) {
 		return
 	}
 	p.Unit, p.Report = n, report
@@ -73,15 +74,16 @@ func (r *verdict) keep(dir, clone string, p resumePoint, n int, report map[strin
 	}
 }
 
-// resumable marks the run resumable when it failed after its agent and its work is kept in resume/, in the
+// resumable marks the run resumable when policy allows it and its work is kept in resume/, in the
 // run's directory dir, which it removes otherwise.
-func (r *verdict) resumable(dir string) {
-	if r.saved != 0 && slices.Contains([]string{"checks", "ponytail", "delivery"}, r.FailedNode) {
+func (r *verdict) resumable(dir string, d config.Decisions) {
+	if r.saved != 0 && slices.Contains(d.ResumableSteps, r.FailedNode) {
 		path := filepath.Join(dir, "resume", "resume.json")
 		b, err := os.ReadFile(path)
 		var p resumePoint
 		r.Resumable = err == nil && json.Unmarshal(b, &p) == nil
 		if r.Resumable {
+			p.FailedNode, p.Finding = r.FailedNode, r.Reason
 			p.FailedRow, p.E2EOutput = "", ""
 			for _, cmd := range r.checkCommands {
 				if r.FailedNode == "checks" && cmd.Result == "failed" {
@@ -110,7 +112,14 @@ func (p *resumePoint) worker(a agent, ev map[string]any) {
 	p.Session, _ = ev["session_id"].(string)
 }
 
-func (a agent) resumeUnit(r *verdict, root, clone string, p resumePoint,
+func (p resumePoint) prompt(a agent) (string, error) {
+	text, err := renderBrief(a.installedText("resume-prompt"), struct {
+		FailedNode, Finding, E2EOutput, Scratch string
+	}{p.FailedNode, p.Finding, p.E2EOutput, filepath.Join(a.dir, "worker-scratch")})
+	return strings.TrimSuffix(text, "\n"), err
+}
+
+func (a agent) resumeUnit(r *verdict, root, clone, text string, p resumePoint,
 	keep *resumePoint) (head string, ev map[string]any, err error) {
 	ev = map[string]any{}                // a failure before the agent's turn still names its unit
 	if err = before(clone); err == nil { // the work it puts back leaves the ignored files out
@@ -118,31 +127,38 @@ func (a agent) resumeUnit(r *verdict, root, clone string, p resumePoint,
 	}
 	if err == nil {
 		a.Agent, a.args, a.env = p.Agent, p.Args, p.Env
-		ev, err = a.afterE2E(r, clone, p)
+		ev, err = a.resumeTurn(r, clone, text, p)
 		ev["resumed_from"] = p.run
 		keep.worker(a, ev)
 	}
 	return head, ev, err
 }
 
-// afterE2E uses the saved worker's session once; old bundles keep the original resume behaviour.
-func (a agent) afterE2E(r *verdict, clone string, p resumePoint) (map[string]any, error) {
+// resumeTurn gives a worker a turn after an agent or e2e failure. Other resumed runs proceed to Checks.
+func (a agent) resumeTurn(r *verdict, clone, text string, p resumePoint) (map[string]any, error) {
 	var savedReport any = p.Report
 	if p.Report == nil {
 		savedReport = "missing"
 	}
 	ev := map[string]any{"report": savedReport, "session_id": p.Session}
-	path := filepath.Join(a.dir, "agent-after-e2e.jsonl")
-	final := filepath.Join(a.dir, "agent-after-e2e.final.md")
-	prompt := "Checks failed at e2e: these changed lines are not executed by any end-to-end run of the real binary. " +
-		"Delete them, or write the end-to-end test that reaches them from a real command. " +
-		"Do not touch anything else.\n" + p.E2EOutput +
-		"\nYour scratch directory for this turn is `" + filepath.Join(a.dir, "worker-scratch") +
-		"`, your `$TMPDIR`: use it for logs, outputs and files you set aside, instead of any previous scratch " +
-		"or the system temp directory."
+	failedAgent := p.FailedNode == "agent"
+	step := "e2e"
+	if failedAgent {
+		step = "agent"
+	}
+	path := filepath.Join(a.dir, "agent-after-"+step+".jsonl")
+	final := filepath.Join(a.dir, "agent-after-"+step+".final.md")
+	prompt, err := p.prompt(a)
+	if err != nil {
+		return ev, fmt.Errorf("resume-prompt: %w", err)
+	}
 	argv, stdin, ok := a.resumeArgv(clone, "", final, p.Session, prompt)
 	reason := ""
 	switch {
+	case failedAgent:
+		if !ok {
+			argv, stdin = a.argv(clone, "", final, text+"\n\n"+prompt)
+		}
 	case p.FailedRow != "e2e":
 		reason = "failed row is " + cmp.Or(p.FailedRow, "unknown")
 	case p.Session == "":
@@ -155,10 +171,9 @@ func (a agent) afterE2E(r *verdict, clone string, p resumePoint) (map[string]any
 		r.emit("agent", map[string]any{"message": message, "output": message})
 		return ev, nil
 	}
-	const turn = "agent turn after e2e"
+	turn := "agent turn after " + step
 	// The screen logs this event inside Agent; it is not a new pipeline step.
 	r.emit(turn, map[string]any{"state": "started", "harness": a.Harness, "output": turn})
-	var err error
 	s := timed(func() {
 		if _, err = a.reviewScratch("worker"); err == nil {
 			_, err = placeSkill(clone, a.Harness, "", "")
@@ -167,11 +182,14 @@ func (a agent) afterE2E(r *verdict, clone string, p resumePoint) (map[string]any
 			stream, exit, cause, runErr := a.exec(clone, path, argv, stdin, false)
 			var invalid error
 			invalid, err = a.reported("worker", path, final, exit, cause, runErr, stream, a.reportCheck(), ev)
-			ev["report"] = savedReport
 			if invalid != nil {
+				ev["report"] = "missing"
 				delete(ev, "exit")
 				delete(ev, "tail")
 				err = nil
+			}
+			if !failedAgent {
+				ev["report"] = savedReport
 			}
 		}
 	})
@@ -207,11 +225,7 @@ func resumeFrom(root, label string) (p resumePoint, err error) {
 		err = json.Unmarshal(b, &p)
 	}
 	if !r.Resumable || err != nil {
-		return p, fmt.Errorf("run %s is not resumable: only a run that failed after its agent is", label)
-	}
-	if p.Unit > 1 {
-		return p, fmt.Errorf("cannot resume run %s: it stopped at unit %d, a follow-up unit; follow-ups were "+
-			"retired, so launch the issue again", label, p.Unit)
+		return p, fmt.Errorf("run %s is not resumable: it has no available saved work", label)
 	}
 	if p.Original == nil || strings.TrimSpace(p.Original.Text) == "" {
 		return p, fmt.Errorf("cannot resume run %s: saved original issue text is missing", label)

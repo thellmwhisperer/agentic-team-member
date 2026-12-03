@@ -27,19 +27,30 @@ type decisionAnswer struct {
 }
 
 // ask parks the run with its stack and clone intact. Attached clients receive the question and may leave.
-func (w *screen) ask(r *verdict) string {
-	ch := make(chan decisionAnswer)
+func (w *screen) ask(r *verdict, answers []string, timeout time.Duration) string {
+	ch := make(chan decisionAnswer, 1)
 	w.s.Lock()
-	w.r.answer = ch
+	w.r.answer, w.r.answers = ch, answers
 	w.s.Unlock()
 	r.Decisions = append(r.Decisions, Decision{Node: r.FailedNode, Finding: r.Reason})
 	d := &r.Decisions[len(r.Decisions)-1]
 	r.emit("decision", map[string]any{"state": "waiting", "run": w.r.Run,
-		"finding": d.Finding, "choices": "approve, fix, stop", "resumable": r.Resumable,
+		"finding": d.Finding, "choices": strings.Join(answers, ", "), "resumable": r.Resumable,
 		"message": map[string]string{
 			"checks": "Check", "agent": "Agent", "ponytail": "Ponytail", "delivery": "Delivery",
 		}[r.FailedNode] + " failed: " + d.Finding +
-			"\nAnswer: atm answer " + w.r.Run + " approve|fix|stop --by <who>"})
+			"\nAnswer: " + answerCommand(w.r.Run, answers)})
+	if timeout > 0 {
+		timer := time.AfterFunc(timeout, func() {
+			w.s.Lock()
+			defer w.s.Unlock()
+			if w.r.answer == ch {
+				w.r.answer = nil
+				ch <- decisionAnswer{answer: "stop", by: "decisions.answer_timeout"}
+			}
+		})
+		defer timer.Stop()
+	}
 	reply := <-ch
 	d.Answer = reply.answer
 	d.By, d.At = reply.by, time.Now().UTC()
@@ -51,8 +62,14 @@ func (w *screen) ask(r *verdict) string {
 			"by": d.By, "at": d.At, "node": d.Node,
 			"message": "Answer: " + d.Answer})
 	}
-	reply.saved <- err
+	if reply.saved != nil {
+		reply.saved <- err
+	}
 	return answer
+}
+
+func answerCommand(label string, answers []string) string {
+	return "atm answer " + label + " " + strings.Join(answers, "|") + " --by <who>"
 }
 
 // decision updates the background outcome before the question frame wakes an attached client.
@@ -65,7 +82,7 @@ func (r *bgRun) decision(line string) string {
 	if ev.State == "waiting" {
 		r.Outcome.Outcome = "waiting"
 		r.Reason = ev.Finding
-		r.NextStep = "atm answer " + r.Run + " approve|fix|stop --by <who>"
+		r.NextStep = answerCommand(r.Run, r.answers)
 		if ev.Resumable {
 			r.NextStep += "; recovery: atm run --resume " + r.Run
 		}
@@ -80,9 +97,6 @@ func (r *bgRun) decision(line string) string {
 }
 
 func (s *server) answerRun(label, answer, by string) error {
-	if answer != "approve" && answer != "fix" && answer != "stop" {
-		return errors.New("answer must be approve, fix or stop")
-	}
 	by = strings.TrimSpace(by)
 	if by == "" {
 		return errors.New("--by is required: name who is answering")
@@ -93,12 +107,16 @@ func (s *server) answerRun(label, answer, by string) error {
 		s.Unlock()
 		return fmt.Errorf("run %s is not waiting for an answer", label)
 	}
-	ch := r.answer
+	if !slices.Contains(r.answers, answer) {
+		allowed := strings.Join(r.answers, ", ")
+		s.Unlock()
+		return fmt.Errorf("answer must be one of: %s", allowed)
+	}
+	reply := decisionAnswer{answer: answer, by: by, saved: make(chan error)}
+	r.answer <- reply
 	r.answer = nil        // only one caller can consume this question
 	r.Ended = time.Time{} // the continuation is active before another request can prune history
 	s.Unlock()
-	reply := decisionAnswer{answer: answer, by: by, saved: make(chan error)}
-	ch <- reply
 	return <-reply.saved
 }
 
@@ -154,12 +172,22 @@ func (a agent) checkDecision(r *verdict) string {
 	}
 	q, ok := r.out.(*screen)
 	hung := r.FailedNode == "agent" && strings.HasPrefix(r.Reason, "hung: ")
-	if !ok || !slices.Contains([]string{"checks", "ponytail", "delivery"}, r.FailedNode) &&
+	if !ok || !slices.Contains(a.decisions.AskableSteps, r.FailedNode) &&
 		!errors.As(r.err, new(askError)) && !hung {
 		return ""
 	}
-	r.resumable(a.dir)
-	answer := q.ask(r)
+	answers := a.decisions.Answers
+	if maxRounds := a.decisions.MaxFixRounds; maxRounds > 0 && r.fixRounds >= maxRounds {
+		answers = slices.DeleteFunc(slices.Clone(answers), func(answer string) bool { return answer == "fix" })
+	}
+	if len(answers) == 0 {
+		return ""
+	}
+	r.resumable(a.dir, *a.decisions)
+	answer := q.ask(r, answers, a.decisions.AnswerTimeout)
+	if answer == "fix" {
+		r.fixRounds++
+	}
 	if answer != "stop" {
 		r.err, r.FailedNode, r.Reason = nil, "", ""
 		r.Resumable, r.ResumableUnit = false, 0

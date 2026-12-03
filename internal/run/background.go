@@ -188,10 +188,11 @@ type server struct {
 // at each frame of its screen and closed for good at its end.
 type bgRun struct {
 	Outcome
-	frames []Frame
-	more   chan struct{}
-	answer chan decisionAnswer
-	stop   context.CancelCauseFunc // ends its runCtx: atm stop
+	frames  []Frame
+	more    chan struct{}
+	answer  chan decisionAnswer
+	answers []string
+	stop    context.CancelCauseFunc // ends its runCtx: atm stop
 }
 
 // add puts f on r's screen. Under the server's lock.
@@ -392,8 +393,8 @@ func (s *server) start(args []string, baseSHA string, policy *config.Limits) (Ou
 	for _, r := range s.runs {
 		if r.Issue == issue && r.answer != nil {
 			if _, _, resume, _, _, err := parseArgs(args); err == nil && *resume == "" {
-				return Outcome{}, fmt.Errorf("issue %s has run %s waiting for an answer; "+
-					"use atm answer %s approve|fix|stop --by <who>", issue, r.Run, r.Run)
+				return Outcome{}, fmt.Errorf("issue %s has run %s waiting for an answer; use %s",
+					issue, r.Run, answerCommand(r.Run, r.answers))
 			}
 		}
 		max(r.Run)
