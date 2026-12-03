@@ -36,13 +36,15 @@ func TestWorkerGetsTheRunSystemPrompt(t *testing.T) {
 			assertStopped(t, root, out, code, "worker files", "--system-prompt:")
 		})
 	}
-	t.Run("hermes", func(t *testing.T) {
-		root := repo(t, "local", atmYAML)
-		path := filepath.Join(t.TempDir(), "system.md")
-		writeFixture(t, path, "Keep this rule.")
-		out, code := preflightLaunch(t, bin, root, "--harness", "hermes", "--system-prompt", path, issueFile(t, issue))
-		assertStopped(t, root, out, code, "worker files", "--system-prompt: harness hermes takes no system prompt")
-	})
+	for _, harness := range []string{"hermes", "antigravity"} {
+		t.Run(harness, func(t *testing.T) {
+			root := repo(t, "local", atmYAML)
+			path := filepath.Join(t.TempDir(), "system.md")
+			writeFixture(t, path, "Keep this rule.")
+			out, code := preflightLaunch(t, bin, root, "--harness", harness, "--system-prompt", path, issueFile(t, issue))
+			assertStopped(t, root, out, code, "worker files", "--system-prompt: harness "+harness+" takes no system prompt")
+		})
+	}
 	t.Run("resume", func(t *testing.T) { resumedSystemPromptOnACP(t, bin) })
 	t.Run("help", func(t *testing.T) {
 		root := repo(t, "local", atmYAML)

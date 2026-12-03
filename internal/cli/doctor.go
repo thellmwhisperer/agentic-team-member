@@ -39,7 +39,7 @@ func doctorCmd() *cobra.Command {
 				c, cfgErr = config.Load(cmp.Or(root, "."), home, config.Agent{})
 			}
 			harness := cmp.Or(c.Harness, "claude")
-			bin := cmp.Or(map[string]string{"cursor": "cursor-agent"}[harness], harness)
+			bin := cmp.Or(map[string]string{"cursor": "cursor-agent", "antigravity": "agy"}[harness], harness)
 			path, err := exec.LookPath(bin)
 			check(bin, path, err)
 			if root != "" && run.GitHubRepo() != "" {

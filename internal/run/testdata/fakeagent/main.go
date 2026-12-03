@@ -1,5 +1,5 @@
 // Command fakeagent plays the agent CLIs in internal/run's tests, under each one's name. The tests build it
-// once per process and link it as claude, codex, opencode, pi and cursor-agent first on PATH.
+// once per process and link it as claude, codex, opencode, pi, cursor-agent and agy first on PATH.
 package main
 
 import (
@@ -177,6 +177,7 @@ func fakeAgentCLI(name string) int {
 	}
 	for _, ev := range map[string][]obj{
 		"claude": {{"type": "result", "result": text}},
+		"agy":    {{"type": "result", "result": text}},
 		"codex": {{"type": "item.completed", "item": obj{"type": "agent_message", "text": text}},
 			{"type": "turn.completed"}},
 		"opencode": {{"type": "text", "part": obj{"text": text}}},

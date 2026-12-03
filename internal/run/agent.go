@@ -35,6 +35,13 @@ import (
 var skillDirs = map[string]string{"claude": ".claude/skills", "codex": ".agents/skills",
 	"opencode": ".opencode/skills", "pi": ".atm/skills", "cursor": ".cursor/skills"}
 
+// briefOnly says whether harness takes no system prompt and finds its skill in its brief: the ACP agents, and
+// antigravity, whose agy has a flag for neither.
+func briefOnly(harness string) bool {
+	_, acp := config.ACP[harness]
+	return acp || harness == "antigravity"
+}
+
 // agent is the coding agent of the run: its harness, model and effort, the --harness-arg and --env of the run,
 // the repository it runs in and the run's directory, where its logs go.
 type agent struct {
@@ -58,7 +65,7 @@ type agent struct {
 
 // flags adds the agent's flags to fs.
 func (a *agent) flags(fs *flag.FlagSet) {
-	fs.StringVar(&a.Harness, "harness", "", "agent CLI: claude, codex, opencode, pi, cursor or hermes")
+	fs.StringVar(&a.Harness, "harness", "", "agent CLI: claude, codex, opencode, pi, cursor, antigravity or hermes")
 	fs.StringVar(&a.Model, "model", "", "the agent's model")
 	fs.StringVar(&a.Effort, "effort", "", "the agent's effort")
 	fs.StringVar(&a.systemPromptFile, "system-prompt", "", "a readable file appended after SYSTEM.md for this run")
@@ -119,6 +126,9 @@ func (a agent) argv(clone, skill, final, brief string) (argv []string, stdin str
 		argv = append([]string{"cursor-agent", "-p", "--output-format", "stream-json"}, args...)
 		argv = append(argv, "--workspace", clone)
 		argv = with(argv, a.Model, "--model", a.Model)
+	case "antigravity":
+		argv = with(with(append([]string{"agy", "-p", "--output-format", "stream-json"}, args...),
+			a.Model, "--model", a.Model), a.Effort, "--effort", a.Effort)
 	case "pi": // in RPC mode the brief is its stdin's prompt command, and a steer can follow it (atm steer)
 		argv = append([]string{"pi", "--mode", "rpc"}, args...)
 		argv = append(with(argv, skill, "--skill", skill), "--append-system-prompt", a.prompt())
@@ -199,7 +209,7 @@ func (a agent) run(clone, name, skill, brief string, check func(map[string]any) 
 	ev := map[string]any{"log": path}
 	dir, err := a.placeSkill(clone, skill)
 	skill = a.skillName(skill)
-	if _, acp := config.ACP[a.Harness]; acp && skill != "" && err == nil { // no skill directory: the brief has it
+	if briefOnly(a.Harness) && skill != "" && err == nil { // no skill directory: the brief has it
 		brief, err = a.withSkill(brief, skill)
 	}
 	if err != nil {
@@ -472,7 +482,7 @@ func testFile(r map[string]any) error {
 // and returns the skill's directory, holding text. With no skill, it removes the ponytail skills a step placed
 // before, never one git tracks.
 func placeSkill(clone, harness, skill, text string) (string, error) {
-	if _, acp := config.ACP[harness]; acp { // its skill goes in its brief
+	if briefOnly(harness) { // its skill goes in its brief
 		return "", before(clone)
 	}
 	if skill == "" {
@@ -710,7 +720,7 @@ func (s *stream) see(harness string, line []byte) {
 		}
 	}
 	if s.pending != "" && !e.followsFinal(harness) {
-		s.flush(e.Type == "result" && (harness == "claude" && ends || harness == "cursor"))
+		s.flush(e.Type == "result" && (claudeStream(harness) && ends || harness == "cursor"))
 	}
 	if s.restrictWrites {
 		s.reach = cmp.Or(s.reach, outside(e.calls(harness), s.clone, s.scratch))
@@ -745,7 +755,7 @@ func (e event) followsFinal(harness string) bool {
 // agentModel reads only model metadata, never text or a tool's arguments.
 func (e event) agentModel(harness string) string {
 	switch harness {
-	case "claude", "cursor":
+	case "claude", "cursor", "antigravity":
 		if e.Type == "system" && e.Subtype == "init" {
 			return e.Model
 		}
@@ -849,7 +859,7 @@ func (s *stream) liveAnswer(ev map[string]any) {
 // final is the final message e ends, if it ends one; codex's is in its -o file instead.
 func (e event) final(harness string) (string, bool) {
 	switch {
-	case harness == "claude" && e.Type == "result":
+	case claudeStream(harness) && e.Type == "result":
 		var text string
 		_ = json.Unmarshal(e.Result, &text)
 		return text, true
@@ -888,8 +898,13 @@ func lastObject(text string) (map[string]any, int) {
 // activity is what e tells the screen the agent does: what it says, its thinking, and its tool calls, each by
 // its id, with its result once known: running, passed or failed.
 func (e event) activity(harness string) []map[string]any {
-	return map[string]func(event) []map[string]any{"claude": event.blocks, "pi": event.pi, "codex": event.codex,
-		"opencode": event.opencode, "cursor": event.cursor}[harness](e)
+	return map[string]func(event) []map[string]any{"claude": event.blocks, "antigravity": event.blocks, "pi": event.pi,
+		"codex": event.codex, "opencode": event.opencode, "cursor": event.cursor}[harness](e)
+}
+
+// claudeStream says whether harness writes claude's stream-json: claude, and agy in its print mode.
+func claudeStream(harness string) bool {
+	return harness == "claude" || harness == "antigravity"
 }
 
 func (e event) cursor() []map[string]any {

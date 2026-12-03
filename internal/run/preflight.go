@@ -136,7 +136,7 @@ func textFlags(a *agent, from resumePoint, c config.Config) error {
 // harnesses never receives.
 func systemFlags(appended, systemMD bool, harnesses ...string) error {
 	for _, harness := range harnesses {
-		_, acp := config.ACP[harness]
+		acp := briefOnly(harness)
 		if acp && appended {
 			return fmt.Errorf("--system-prompt: harness %s takes no system prompt", harness)
 		}

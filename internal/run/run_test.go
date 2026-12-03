@@ -121,7 +121,7 @@ func linkFakes() (string, error) {
 	if out, err := build.CombinedOutput(); err != nil {
 		return dir, fmt.Errorf("build: %v\n%s", err, out)
 	}
-	for _, name := range []string{"claude", "codex", "opencode", "pi", "cursor-agent"} {
+	for _, name := range []string{"claude", "codex", "opencode", "pi", "cursor-agent", "agy"} {
 		if err := os.Symlink(exe, filepath.Join(dir, name)); err != nil {
 			return dir, err
 		}

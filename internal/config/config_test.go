@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -32,9 +33,10 @@ func FactoryPolicy() Policy {
 		Claude: HarnessOptions{Args: []string{"--setting-sources", "project", "--strict-mcp-config",
 			"--permission-mode", "acceptEdits", "--tools", tools, "--allowedTools", tools,
 			"--thinking-display", "summarized"}, Env: []string{"CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1"}},
-		Codex:    HarnessOptions{Args: []string{"--sandbox", "workspace-write"}, Env: []string{}},
-		Opencode: HarnessOptions{Args: []string{"--standalone", "--auto"}, Env: []string{}},
-		Cursor:   HarnessOptions{Args: []string{"--trust", "--force"}, Env: []string{}},
+		Codex:       HarnessOptions{Args: []string{"--sandbox", "workspace-write"}, Env: []string{}},
+		Opencode:    HarnessOptions{Args: []string{"--standalone", "--auto"}, Env: []string{}},
+		Cursor:      HarnessOptions{Args: []string{"--trust", "--force"}, Env: []string{}},
+		Antigravity: HarnessOptions{Args: []string{"--dangerously-skip-permissions"}, Env: []string{}},
 		Pi: HarnessOptions{Args: []string{"--no-extensions", "--no-skills", "--no-prompt-templates",
 			"--no-context-files"}, Env: []string{}},
 		Hermes:         HarnessOptions{Args: []string{"--ignore-rules"}, Env: []string{}},
@@ -170,6 +172,23 @@ func TestLoadRejectsEffortForCursor(t *testing.T) {
 	}
 	_, err := Load(root, t.TempDir(), Agent{Harness: "cursor", Effort: "high"})
 	want := "cursor has no effort flag: put it in the model, as '<model>[effort=high]'"
+	if err == nil || err.Error() != want {
+		t.Fatalf("got %v, want %s", err, want)
+	}
+}
+
+func TestLoadAcceptsAntigravityWithModelAndEffort(t *testing.T) {
+	root := t.TempDir()
+	write(t, filepath.Join(root, ".atm.yaml"), complete+"harness: antigravity\n")
+	c, err := Load(root, t.TempDir(), Agent{Model: "gemini-4-pro", Effort: "xhigh"})
+	if err != nil || c.Harness != "antigravity" || c.Model != "gemini-4-pro" || c.Effort != "xhigh" {
+		t.Fatalf("got %+v, %v", c.Agent, err)
+	}
+	if got := c.Harnesses.For("antigravity").Args; !slices.Equal(got, []string{"--dangerously-skip-permissions"}) {
+		t.Fatalf("antigravity's shipped args = %q", got)
+	}
+	_, err = Load(root, t.TempDir(), Agent{Harness: "gemini"})
+	want := `harness "gemini" unknown, want claude, codex, opencode, pi, cursor, antigravity or hermes`
 	if err == nil || err.Error() != want {
 		t.Fatalf("got %v, want %s", err, want)
 	}

@@ -15,7 +15,7 @@ var textNames = []string{"system-md", "brief-template", "fix-brief-template", "p
 	"ponytail-skill", "ponytail-review-skill", "rejection-message", "resume-prompt"}
 
 // installedTexts are the defaults installed beside atm, by text name, as paths under share.Dir; acp-skill, the
-// skill ending an ACP agent's brief, has no flag.
+// skill ending the brief of an agent briefOnly names, has no flag.
 var installedTexts = map[string]string{"system-md": "SYSTEM.md", "brief-template": "brief.md.tmpl",
 	"ponytail-brief-template": "brief-ponytail.md.tmpl", "ponytail-skill": "skills/ponytail/SKILL.md",
 	"ponytail-review-skill": "skills/ponytail-review/SKILL.md", "acp-skill": "acp-skill.md.tmpl",
