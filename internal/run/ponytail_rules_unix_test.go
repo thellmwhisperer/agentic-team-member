@@ -97,6 +97,12 @@ func assertPonytailRule(t *testing.T, bin string, c ruleCase) {
 		}
 	}
 	switch c.name {
+	case "require_shorter_diff", "may_add_files":
+		lifted := map[string]string{"require_shorter_diff": "does not get shorter", "may_add_files": "no new files"}
+		if b, err := os.ReadFile(filepath.Join(runDir, "brief-ponytail.md")); err != nil ||
+			strings.Contains(string(b), lifted[c.name]) {
+			t.Errorf("the ponytail brief still says %q: %v\n%s", lifted[c.name], err, b)
+		}
 	case "families":
 		if b, err := os.ReadFile(filepath.Join(runDir, "brief-ponytail.md")); err != nil ||
 			!strings.Contains(string(b), "invented_abstraction") {
@@ -122,10 +128,14 @@ func assertInstalledPonytailDefaults(t *testing.T, defaults string) {
 	if want, e := os.ReadFile(filepath.Join(repoShare, "defaults.yaml")); err != nil || e != nil || !bytes.Equal(b, want) {
 		t.Fatalf("installed defaults = %q, %v; want %q, %v", b, err, want, e)
 	}
+	today := config.PonytailRules{RequireShorterDiff: true, RequireFinding: true, Families: []string{
+		"agent_artifact_in_repo", "documented_as_convention", "environment_layout_coupling", "format_churn",
+		"inline_foreign_language", "mock_heavy_test", "runtime_dependency", "self_validating_test",
+		"speculative_feature", "speculative_hardening", "subprocess_foreign_interpreter", "test_weakening"},
+		MaxRechecks: 2, TombstonesDir: ".slop/tombstones", CommitMessage: "ponytail: {n} cuts"}
 	var file struct{ Ponytail config.PonytailRules }
-	if err := yaml.Unmarshal(b, &file); err != nil || !reflect.DeepEqual(file.Ponytail, config.DefaultPonytailRules()) {
-		t.Fatalf("installed ponytail area = %+v, %v; want the built-in %+v", file.Ponytail, err,
-			config.DefaultPonytailRules())
+	if err := yaml.Unmarshal(b, &file); err != nil || !reflect.DeepEqual(file.Ponytail, today) {
+		t.Fatalf("installed ponytail area = %+v, %v; want today's %+v", file.Ponytail, err, today)
 	}
 }
 

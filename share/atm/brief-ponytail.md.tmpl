@@ -16,10 +16,10 @@ Use the `ponytail-review` skill, and make its cuts yourself: this brief wins ove
   even when no test covers it. When unsure whether the issue needs a line, keep it.
 - You may only cut: delete, shrink, or replace with the standard library or a helper that already exists in
   this repository.
-- Only files in the diff, no new files.
-{{if .Tests}}- Do not change {{code .Tests}}: the test the worker reported as its proof stays byte for byte, and ATM throws the whole
+{{if not .PonytailRules.MayAddFiles}}- Only files in the diff, no new files.
+{{end}}{{if .Tests}}- Do not change {{code .Tests}}: the test the worker reported as its proof stays byte for byte, and ATM throws the whole
   cut away if it changes.
-{{end}}- ATM runs every check again and throws the cut away if one fails or the diff does not get shorter:
+{{end}}- ATM runs every check again and throws the cut away if one fails{{if .PonytailRules.RequireShorterDiff}} or the diff does not get shorter{{end}}:
   - Test: {{cmd .Test}}
   - Typecheck: {{cmd .Typecheck}}
   - Lint: {{cmd .Lint}}

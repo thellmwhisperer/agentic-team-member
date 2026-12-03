@@ -417,11 +417,11 @@ func override(p *installedPolicy, installed map[string]any, path, set string) er
 		}
 		node, _ = next.(map[string]any)
 	}
-	if node != nil {
-		return fmt.Errorf("--set %s: %s is an area of %s: set one of its keys", key, key, path)
-	}
 	doc := "{" + strings.ReplaceAll(key, ".", ": {") + ": " + value + strings.Repeat("}", strings.Count(key, ".")+1)
 	keys, err := decodeBytes("--set "+set, []byte(doc), p)
+	if err == nil && p.PonytailRules.runs != nil {
+		return fmt.Errorf("--set %s: %s is an area of %s: set one of its keys", key, key, path)
+	}
 	p.Sandbox.From = writeSource(keys, "--set "+set, p.Sandbox.From)
 	return err
 }
