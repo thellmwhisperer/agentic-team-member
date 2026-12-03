@@ -102,7 +102,9 @@ func failsToResume(t *testing.T, label, why string) bool {
 }
 
 func TestResumePicksUpTheAgentsWorkFromChecks(t *testing.T) {
-	dir, calls := resumeRepo(t, "", "false")
+	ready := filepath.Join(t.TempDir(), "ready")
+	t.Setenv("ATM_TEST_RESUME_READY", ready)
+	dir, calls := resumeRepo(t, "", `test -f "$ATM_TEST_RESUME_READY" && test -f done.txt`)
 	failed := axiRun(t, 1, "chore.md")
 	if failed["run"] != "chore-1" || failed["failed_node"] != "checks" ||
 		!strings.Contains(failed["next_step"], "atm run --resume chore-1") {
@@ -118,7 +120,9 @@ func TestResumePicksUpTheAgentsWorkFromChecks(t *testing.T) {
 	}
 	agentRuns(t, calls, 2) // the red test row runs once more, then the agent gets its one turn before the run asks
 
-	writeResumeConfig(t, dir, "", "test -f done.txt")
+	if err := os.WriteFile(ready, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	passed := axiRun(t, 0, "--resume", "chore-1")
 	if passed["run"] != "chore-2" || passed["outcome"] != "passed" {
 		t.Fatalf("the resumed run: %v", passed)

@@ -316,7 +316,13 @@ func preflightFetchedBase(t *testing.T, bin string) {
 
 func staleBaseFixture(t *testing.T, name string) (root, remote, old, latest string) {
 	t.Helper()
-	root = repo(t, "local", atmYAML)
+	install := `git rev-parse HEAD > "$ATM_TEST_OBSERVED_HEAD"; exit 37`
+	config := atmYAML
+	if name == "resume" {
+		config = atmSet(atmYAML, "install", install)
+	}
+	root = repo(t, "local", config)
+	t.Setenv("ATM_TEST_OBSERVED_HEAD", filepath.Join(root, "observed-head"))
 	old = gitT(t, root, "rev-parse", "main")
 	remote = filepath.Join(t.TempDir(), "remote")
 	gitT(t, root, "clone", "-q", root, remote)
@@ -324,12 +330,12 @@ func staleBaseFixture(t *testing.T, name string) (root, remote, old, latest stri
 	if got := gitT(t, root, "rev-parse", "origin/main"); got != old {
 		t.Fatalf("initial remote head %s, want %s", got, old)
 	}
-	config := atmYAML
+	config = atmYAML
 	switch name {
 	case "config":
 		config = strings.Replace(atmYAML, "delivery: \"\"\n", "", 1)
-	case "clone and background config", "custom branch", "resume":
-		config = atmSet(atmYAML, "install", "git rev-parse HEAD > "+filepath.Join(root, "observed-head")+"; exit 37")
+	case "clone and background config", "custom branch":
+		config = atmSet(atmYAML, "install", install)
 	}
 	writeConfig(t, remote, config)
 	gitT(t, remote, "add", ".atm.yaml")

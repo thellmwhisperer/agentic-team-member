@@ -36,7 +36,7 @@ var fileFlags = []string{"--settings", "--skill"}
 // which names it.
 func preflight(root string, ref *string, from resumePoint, a *agent, args, skips []string) (string, error) {
 	var c config.Config
-	var sha string
+	var sha, configBase string
 	for _, check := range []struct {
 		name string
 		fn   func() error
@@ -56,11 +56,12 @@ func preflight(root string, ref *string, from resumePoint, a *agent, args, skips
 			}
 			var b string
 			if err == nil {
-				c, b, err = BaseConfig(root, sha, home, a.Agent)
+				configBase = cmp.Or(from.Base, sha)
+				c, b, err = BaseConfig(root, configBase, home, a.Agent)
 			}
 			if wt, _ := os.ReadFile(filepath.Join(root, ".atm.yaml")); err == nil && string(wt) != b {
 				fmt.Fprintf(os.Stderr, "preflight: config: warning: the working tree's .atm.yaml differs from %s's, "+
-					"which the run uses\n", *ref)
+					"which the run uses\n", cmp.Or(from.Base, *ref))
 			}
 			return err
 		}},
@@ -83,7 +84,7 @@ func preflight(root string, ref *string, from resumePoint, a *agent, args, skips
 			return "", fmt.Errorf("preflight: %s: %w", check.name, err)
 		}
 	}
-	return sha, nil
+	return configBase, nil
 }
 
 func repositoryBaseRef(root string) (string, error) {

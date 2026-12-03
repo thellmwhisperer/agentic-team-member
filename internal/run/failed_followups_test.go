@@ -25,13 +25,14 @@ func failedUnit(t *testing.T, root, label string, out *bytes.Buffer, why string)
 func TestResumeKeepsAFailedUnitsFollowUpsUntilItsReportReplacesThem(t *testing.T) {
 	delivered := filepath.Join(t.TempDir(), "delivered")
 	t.Setenv("ATM_TEST_OUT", delivered)
+	t.Setenv("ATM_TEST_BLOCK_CHECK", "1")
 	deliver := atmSet(atmYAML, "delivery", `git show HEAD:a.txt > "$ATM_TEST_OUT"`)
-	root := repo(t, "https://example.com/owner/repo.git", atmSet(deliver, "lint", "false"))
+	root := repo(t, "https://example.com/owner/repo.git", atmSet(deliver, "lint", `test -z "$ATM_TEST_BLOCK_CHECK"`))
 	if err := Run("failed", []string{issueFile(t, followUpIssue)}, io.Discard, io.Discard); err == nil {
 		t.Fatal("want the unit's checks to fail")
 	}
 	gitT(t, root, "config", "--global", "core.autocrlf", "true")
-	commitConfig(t, root, deliver)
+	t.Setenv("ATM_TEST_BLOCK_CHECK", "")
 	if err := Run("resumed", []string{"--resume", "failed"}, io.Discard, io.Discard); err != nil {
 		t.Fatal(err)
 	}
