@@ -34,7 +34,7 @@ var fileFlags = []string{"--settings", "--skill"}
 // preflight checks, in the repository at root, what a run from base ref ref stands on, its agent a with the
 // harness arguments args, and what the run it resumes, from, kept: the first check that fails is the error,
 // which names it.
-func preflight(root, ref string, from resumePoint, a *agent, args, skips []string) (string, error) {
+func preflight(root string, ref *string, from resumePoint, a *agent, args, skips []string) (string, error) {
 	var c config.Config
 	var sha string
 	for _, check := range []struct {
@@ -43,11 +43,16 @@ func preflight(root, ref string, from resumePoint, a *agent, args, skips []strin
 	}{
 		{"config", func() error {
 			home, err := os.UserHomeDir()
-			if err == nil {
-				_, err = git(root, "fetch", "-q", "origin", "+refs/heads/"+ref+":refs/remotes/origin/"+ref)
+			if err == nil && *ref == "" && from.run == "" {
+				var named string
+				named, err = repositoryBaseRef(root)
+				*ref = cmp.Or(named, "main")
 			}
 			if err == nil {
-				sha, err = git(root, "rev-parse", "--verify", "refs/remotes/origin/"+ref+"^{commit}")
+				_, err = git(root, "fetch", "-q", "origin", "+refs/heads/"+*ref+":refs/remotes/origin/"+*ref)
+			}
+			if err == nil {
+				sha, err = git(root, "rev-parse", "--verify", "refs/remotes/origin/"+*ref+"^{commit}")
 			}
 			var b string
 			if err == nil {
@@ -55,7 +60,7 @@ func preflight(root, ref string, from resumePoint, a *agent, args, skips []strin
 			}
 			if wt, _ := os.ReadFile(filepath.Join(root, ".atm.yaml")); err == nil && string(wt) != b {
 				fmt.Fprintf(os.Stderr, "preflight: config: warning: the working tree's .atm.yaml differs from %s's, "+
-					"which the run uses\n", ref)
+					"which the run uses\n", *ref)
 			}
 			return err
 		}},
@@ -79,6 +84,26 @@ func preflight(root, ref string, from resumePoint, a *agent, args, skips []strin
 		}
 	}
 	return sha, nil
+}
+
+func repositoryBaseRef(root string) (string, error) {
+	head, err := git(root, "ls-remote", "--", "origin", "HEAD")
+	var sha, b string
+	for line := range strings.SplitSeq(head, "\n") {
+		if oid, name, _ := strings.Cut(line, "\t"); name == "HEAD" {
+			sha = oid
+			break
+		}
+	}
+	if sha != "" {
+		if _, err = git(root, "fetch", "-q", "origin", "--no-write-fetch-head", sha); err == nil {
+			b, _, err = baseYAML(root, sha)
+		}
+	}
+	if err != nil {
+		return "", err
+	}
+	return config.ProjectBaseRef("origin/HEAD:.atm.yaml", []byte(b))
 }
 
 // textFlags is why the text flags of agent a, or of the run it resumes, from, name a text a run on config c
@@ -168,19 +193,30 @@ func deliveryWord(line string) string {
 // BaseConfig is the configuration of the repository at root with .atm.yaml as base ref ref has it, whatever
 // the working tree's says, and that file. If absent there, it uses the machine's repository override.
 func BaseConfig(root, ref, home string, flags config.Agent) (config.Config, string, error) {
-	b, err := gitRaw(root, "show", ref+":.atm.yaml")
+	b, found, err := baseYAML(root, ref)
 	if err != nil {
-		if files, listErr := git(root, "ls-tree", "--name-only", ref, "--", ".atm.yaml"); listErr == nil && files == "" {
-			c, err := config.MachineRepo(root, home, flags)
-			if err != nil {
-				return c, "", fmt.Errorf("base ref %q: %w", ref, err)
-			}
-			return c, "", nil
-		}
 		return config.Config{}, "", fmt.Errorf("base ref %q: %w", ref, err)
+	}
+	if !found {
+		c, err := config.MachineRepo(root, home, flags)
+		if err != nil {
+			return c, "", fmt.Errorf("base ref %q: %w", ref, err)
+		}
+		return c, "", nil
 	}
 	c, err := config.Parse(ref+":.atm.yaml", []byte(b), home, flags)
 	return c, b, err
+}
+
+func baseYAML(root, ref string) (string, bool, error) {
+	b, err := gitRaw(root, "show", ref+":.atm.yaml")
+	if err == nil {
+		return b, true, nil
+	}
+	if files, listErr := git(root, "ls-tree", "--name-only", ref, "--", ".atm.yaml"); listErr == nil && files == "" {
+		err = nil
+	}
+	return "", false, err
 }
 
 // baseGreen is why commit sha is not green: the latest completed run of one of its workflows did not pass, or

@@ -428,14 +428,16 @@ func preflightFetchFails(t *testing.T, bin string) {
 				args = []string{"--resume", "failed-1"}
 			}
 			out, code := preflightLaunch(t, bin, root, args...)
+			why := "preflight: config: git fetch"
 			if !resume {
-				assertStopped(t, root, out, code, "config", "git fetch")
+				why = "preflight: config: git ls-remote"
+				assertStopped(t, root, out, code, "config", "git ls-remote")
 			}
 			wantRuns := 0
 			if resume {
 				wantRuns = 1
 			}
-			assertNoStartedRun(t, root, out, code, wantRuns, "preflight: config: git fetch")
+			assertNoStartedRun(t, root, out, code, wantRuns, why)
 		})
 	}
 }

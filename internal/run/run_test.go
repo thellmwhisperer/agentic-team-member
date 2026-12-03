@@ -456,6 +456,10 @@ func Run(label string, args []string, out, summary io.Writer) error {
 	if err != nil {
 		return runAt(label, "main", args, out, summary)
 	}
+	if *base == "" {
+		*base = "main"
+		args = append([]string{"--base-ref", *base}, args...)
+	}
 	if _, _, err = resuming(root, *resume, base); err != nil {
 		return err
 	}
@@ -473,13 +477,14 @@ func localFetch(t *testing.T, root, origin, source string) {
 	quoted := "'" + strings.ReplaceAll(realGit, "'", "'\"'\"'") + "'"
 	script := `#!/bin/sh
 real=` + quoted + `
-if [ "$1" = fetch ] && [ "$2" = -q ] && [ "$3" = origin ]; then
+if [ "$3" = origin ] && { [ "$1:$2" = fetch:-q ] || [ "$1:$2" = ls-remote:-- ]; }; then
     origin=$("$real" config --get remote.origin.url)
     mapped=$("$real" config --get atm.test-origin)
     if [ "$origin" = "$mapped" ]; then
         source=$("$real" config --get atm.test-fetch)
+        op=$1 option=$2
         shift 3
-        exec "$real" fetch -q "$source" "$@"
+        exec "$real" "$op" "$option" "$source" "$@"
     fi
 fi
 exec "$real" "$@"

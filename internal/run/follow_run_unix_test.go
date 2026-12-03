@@ -65,8 +65,15 @@ func startFollow(t *testing.T, bin, top string, tty bool, args ...string) *follo
 	t.Cleanup(func() { _ = f.cmd.Process.Kill(); _ = f.cmd.Wait() })
 	go func() {
 		defer close(f.lines)
-		for sc := bufio.NewScanner(out); sc.Scan(); {
-			f.lines <- strings.TrimSuffix(sc.Text(), "\r")
+		reader := bufio.NewReader(out)
+		for {
+			line, err := reader.ReadString('\n')
+			if line != "" {
+				f.lines <- strings.TrimSuffix(strings.TrimSuffix(line, "\n"), "\r")
+			}
+			if err != nil {
+				return
+			}
 		}
 	}()
 	return f

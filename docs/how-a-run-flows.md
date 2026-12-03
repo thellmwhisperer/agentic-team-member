@@ -28,7 +28,7 @@ to standard error. Interrupting the stream exits 1 and leaves the run going;
 run to the background process. The first check that fails stops the launch
 with exit 2, `atm: preflight: <check>: <why>` on standard error, no clone, no
 run directory and no agent. `atm run --help` lists them. ATM fetches the
-requested branch from `origin` itself, stops if fetching fails, and resolves
+run's [base branch](configuration.md#atmyaml) from `origin` itself, stops if fetching fails, and resolves
 `origin/<base-ref>` once. Configuration, CI and a fresh clone use that commit.
 A resumed clone still starts at its saved base commit.
 
