@@ -65,7 +65,10 @@ func preflight(root string, ref *string, from resumePoint, a *agent, args, skips
 				fmt.Fprintf(os.Stderr, "preflight: config: warning: the working tree's .atm.yaml differs from %s's, "+
 					"which the run uses\n", cmp.Or(from.Base, *ref))
 			}
-			return err
+			if err != nil {
+				return err
+			}
+			return validateRunPolicy(c.Decisions, from, skips)
 		}},
 		{"base green", func() error { return baseGreen(sha, c.Limits.HelperTimeout) }},
 		{"worker files", func() error {
@@ -87,6 +90,14 @@ func preflight(root string, ref *string, from resumePoint, a *agent, args, skips
 		}
 	}
 	return configBase, nil
+}
+
+func validateRunPolicy(d config.Decisions, from resumePoint, skips []string) error {
+	if from.Unit > 1 && !d.ResumeAnyUnit {
+		return fmt.Errorf("cannot resume run %s: it stopped at unit %d, a follow-up unit; follow-ups were "+
+			"retired, so launch the issue again", from.run, from.Unit)
+	}
+	return validateSkips(skips, d.SkippableSteps)
 }
 
 func repositoryBaseRef(root string) (string, error) {

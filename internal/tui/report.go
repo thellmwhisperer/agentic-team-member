@@ -159,11 +159,19 @@ func consistentResult(name, result, reason string, outcome run.Outcome) bool {
 	case "failed":
 		return outcome.Outcome == "failed" && outcome.FailedNode == name
 	case "skipped":
-		return name == "delivery" && (outcome.Outcome == "passed" || outcome.Outcome == "failed" &&
-			(outcome.FailedNode == "" || outcome.FailedNode != name && reason == "skipped by flag: --skip delivery"))
+		return consistentSkip(name, reason, outcome)
 	case "not run":
 		return outcome.Outcome == "failed"
 	default:
 		return false
 	}
+}
+
+func consistentSkip(name, reason string, outcome run.Outcome) bool {
+	if name == "agent" || name == "checks" {
+		return reason == "skipped by flag: --skip "+name &&
+			(outcome.Outcome == "passed" || outcome.Outcome == "failed")
+	}
+	return name == "delivery" && (outcome.Outcome == "passed" || outcome.Outcome == "failed" &&
+		(outcome.FailedNode == "" || outcome.FailedNode != name && reason == "skipped by flag: --skip delivery"))
 }

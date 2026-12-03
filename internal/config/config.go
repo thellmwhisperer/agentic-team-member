@@ -16,6 +16,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"gopkg.in/yaml.v3"
 	"mvdan.cc/sh/v3/expand"
@@ -37,6 +38,45 @@ type Policy struct {
 		RestrictWrites writeScope `yaml:"write_allowed"`
 		From           string     `yaml:"-"`
 	} `yaml:"sandbox"`
+	Decisions Decisions `yaml:"decisions"`
+}
+
+// Decisions is the policy for retries, operator answers, and continuing or skipping steps.
+type Decisions struct {
+	ReportRetries  *int          `yaml:"report_retries"`
+	FlakyReruns    int           `yaml:"flaky_reruns"`
+	AutoFixRows    []string      `yaml:"auto_fix_rows"`
+	MaxFixRounds   int           `yaml:"max_fix_rounds"`
+	AnswerTimeout  time.Duration `yaml:"answer_timeout"`
+	Answers        []string      `yaml:"answers"`
+	AskableSteps   []string      `yaml:"askable_steps"`
+	ResumableSteps []string      `yaml:"resumable_steps"`
+	ResumeAnyUnit  bool          `yaml:"resume_any_unit"`
+	SkippableSteps []string      `yaml:"skippable_steps"`
+}
+
+// Older installations can have a defaults file that predates the decisions policy.
+func defaultDecisions() Decisions {
+	return Decisions{
+		FlakyReruns:    1,
+		AutoFixRows:    []string{"test", "lint"},
+		Answers:        []string{"approve", "fix", "stop"},
+		AskableSteps:   []string{"checks", "ponytail", "delivery"},
+		ResumableSteps: []string{"checks", "ponytail", "delivery"},
+		SkippableSteps: []string{"delivery", "ponytail"},
+	}
+}
+
+func (d Decisions) validate() error {
+	if d.ReportRetries != nil && *d.ReportRetries < 0 || d.FlakyReruns < 0 || d.MaxFixRounds < 0 || d.AnswerTimeout < 0 {
+		return errors.New("decisions: retry counts, fix rounds and answer timeout must be nonnegative")
+	}
+	for _, answer := range d.Answers {
+		if !slices.Contains([]string{"approve", "fix", "stop"}, answer) {
+			return fmt.Errorf("decisions.answers: unknown answer %q", answer)
+		}
+	}
+	return nil
 }
 
 type writeScope bool
@@ -219,6 +259,9 @@ func load(project, home string, flags Agent,
 	}
 	if err := c.Limits.validate(project); err != nil {
 		return c, err
+	}
+	if err := c.Decisions.validate(); err != nil {
+		return c, fmt.Errorf("%s: %w", project, err)
 	}
 	var missing []string
 	for _, k := range required {

@@ -14,3 +14,14 @@ limits:
   plan_poll: 1m
   plan_remind: 30m
   plan_depends_heading: Depends on
+decisions:
+  report_retries: 1
+  flaky_reruns: 1
+  auto_fix_rows: [test, lint]
+  max_fix_rounds: 0
+  answer_timeout: 0s
+  answers: [approve, fix, stop]
+  askable_steps: [checks, ponytail, delivery]
+  resumable_steps: [checks, ponytail, delivery]
+  resume_any_unit: false
+  skippable_steps: [delivery, ponytail]

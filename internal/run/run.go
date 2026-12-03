@@ -29,7 +29,7 @@ var githubURL = regexp.MustCompile(`^(?:[a-z][a-z0-9+.-]*://)?(?:[^/@]+@)?github
 // Usage is atm run's command line.
 const Usage = "usage: atm run [--follow] [--base-ref r] [--harness h] [--model m] [--effort e] " +
 	"[--system-prompt file] [--system-md file] [--brief-template file] [--ponytail-brief-template file] " +
-	"[--ponytail-skill file] [--ponytail-review-skill file] [--rejection-message file] " +
+	"[--ponytail-skill file] [--ponytail-review-skill file] [--rejection-message file] [--resume-message file] " +
 	"[--harness-arg a]... [--env KEY=VALUE]... [--set key=value]... [--skip step]... " +
 	"<issue.md | issue number | --resume run>"
 
@@ -66,7 +66,7 @@ func runAt(label, ref string, args []string, limits *config.Limits, out, summary
 	c, r := prepareSkippedRun(a, c, skips, out)
 	var dir, sha string
 	defer func() {
-		r.resumable(a.dir)
+		r.resumable(a.dir, c.Decisions.ResumableSteps)
 		err = r.finish(err, summary)
 		byClone.Delete(dir)
 	}()
@@ -74,7 +74,7 @@ func runAt(label, ref string, args []string, limits *config.Limits, out, summary
 	r.step("issue", func() (map[string]any, error) {
 		i, err = theIssue(from, args[len(args)-1], repo)
 		ev := map[string]any{"title": i.Title, "ponytail_skipped": !c.Ponytail,
-			"delivery_skipped": skipsStep(skips, "delivery")}
+			"delivery_skipped": skipsStep(skips, "delivery"), "skipped_steps": skips}
 		if i.Number != 0 {
 			ev["number"] = i.Number
 		}
@@ -100,12 +100,18 @@ func runAt(label, ref string, args []string, limits *config.Limits, out, summary
 	return r.err
 }
 
-// skippable are the steps --skip accepts: the Agent step and the checks can't be skipped.
-var skippable = []string{"delivery", "ponytail"}
-
 func skipReason(step string) string { return "skipped by flag: --skip " + step }
 
 func skipsStep(skips []string, step string) bool { return slices.Contains(skips, step) }
+
+func validateSkips(skips, allowed []string) error {
+	for _, step := range skips {
+		if !slices.Contains(allowed, step) || !slices.Contains([]string{"agent", "checks", "delivery", "ponytail"}, step) {
+			return fmt.Errorf("--skip: unknown step %q; it accepts: %s", step, strings.Join(allowed, ", "))
+		}
+	}
+	return nil
+}
 
 func prepareSkippedRun(a *agent, c config.Config, skips []string, out io.Writer) (config.Config, *verdict) {
 	c = skipping(c, skips)
@@ -177,6 +183,7 @@ func configureAgent(root, ref, label string, a *agent, limits *config.Limits) (c
 	a.restrictWrites = bool(c.Sandbox.RestrictWrites)
 	c.Limits = *cmp.Or(limits, &c.Limits)
 	a.limits = c.Limits
+	a.decisions = c.Decisions
 	return c, nil
 }
 
@@ -209,17 +216,14 @@ func parseArgs(args []string) (ordered []string, base, resume *string, a *agent,
 		*base = ref
 		return nil
 	})
-	resume = fs.String("resume", "", "a run that failed after its agent: its issue again, from its agent's work")
+	resume = fs.String("resume", "", "a failed run with saved work: continue its issue from that work")
 	a = &agent{}
 	fs.Usage = func() {
 		_, _ = fmt.Fprintln(fs.Output(), Usage+"\n\n"+preflightHelp+"\n\nFlags:")
 		fs.PrintDefaults()
 	}
 	fs.BoolVar(&a.follow, "follow", false, "print the run's events as JSON until it ends")
-	fs.Func("skip", "a step to skip in this run: "+strings.Join(skippable, ", ")+"; repeatable", func(v string) error {
-		if !slices.Contains(skippable, v) {
-			return fmt.Errorf("--skip: unknown step %q; it accepts: %s", v, strings.Join(skippable, ", "))
-		}
+	fs.Func("skip", "a step allowed by decisions.skippable_steps; repeatable", func(v string) error {
 		skips = append(skips, v)
 		return nil
 	})
@@ -255,56 +259,73 @@ func (a agent) unit(r *verdict, root, dir, sha, text string, c config.Config, ke
 	from *resumePoint, after ...func(proof)) {
 	checkHead := sha
 	var report map[string]any
-	test, resumed := "", ""
+	resumed := ""
+	keep.Unit = 1
+	if from != nil {
+		keep.Unit = from.Unit
+	}
 	r.step("agent", func() (map[string]any, error) {
 		var err error
 		var ev map[string]any
 		if from != nil {
 			resumed, keep.Cuts = from.run, from.Cuts
-			checkHead, ev, err = a.resumeUnit(r, root, dir, *from, keep)
+			checkHead, ev, err = a.resumeUnit(r, root, dir, text, *from, keep)
 		} else {
 			ev, err = a.runUnit(dir, text, keep)
 		}
-		ev["unit"] = 1
+		ev["unit"] = keep.Unit
 		report, _ = ev["report"].(map[string]any)
 		r.node("agent").Report, _ = ev["report"].(string)
-		test, _ = report["test_file"].(string)
 		return ev, err
 	})
-	var p proof
+	p := proof{base: sha}
 	steps := append([]func(proof){func(proof) {
+		if r.node("checks").Result == "skipped" {
+			p.test, _ = report["test_file"].(string)
+			content, _ := readTest(dir, p.test)
+			p.testContent = string(content)
+			return
+		}
 		a.resolve(r, dir, text, keep, &report, func() {
-			test, _ = report["test_file"].(string)
+			test, _ := report["test_file"].(string)
 			r.step("checks", func() (ev map[string]any, err error) {
 				p, ev, err = checkUnit(a.dir, dir, checkHead, sha, test, keep.Original.Text, report, c, keep.Cuts...)
+				ev["unit"] = keep.Unit
 				p.base = sha
 				return ev, err
 			})
 		})
 	}}, after...)
+	a.finishUnit(r, dir, sha, text, keep, &report, resumed, &p, &checkHead, steps)
+}
+
+func (a agent) finishUnit(r *verdict, dir, sha, text string, keep *resumePoint, report *map[string]any,
+	resumed string, p *proof, checkHead *string, steps []func(proof)) {
+	fixes := 0
 	for n := 0; n < len(steps); n++ {
+		if n == 0 {
+			a.keep(r, dir, *keep, *report)
+		}
 		if r.err == nil {
-			if n == 0 {
-				r.keep(a.dir, dir, *keep, 1, report)
-			}
-			steps[n](p)
+			steps[n](*p)
 		}
 		failed := r.FailedNode
-		answer := a.checkDecision(r)
+		answer := a.checkDecision(r, fixes)
 		if answer == "fix" {
-			if failed == "delivery" && !r.captureDeliveryHead(dir, &checkHead) {
+			if failed == "delivery" && !r.captureDeliveryHead(dir, checkHead) {
 				break
 			}
+			fixes++
 			if next := a.fixCheck(r, dir, text, keep); next != nil {
-				report = next
-				test, _ = report["test_file"].(string)
+				*report = next
 			}
 			n = -1 // repaired work must pass Checks and Ponytail before delivery
 			continue
 		}
 		if n == 0 {
 			r.Units = nil // the checks of the last fix
-			r.recordUnit(1, sha, test, resumed)
+			test, _ := (*report)["test_file"].(string)
+			r.recordUnit(keep.Unit, sha, test, resumed)
 		}
 		if answer == "stop" || r.err != nil {
 			break
@@ -322,15 +343,14 @@ func redRow(r *verdict, rows ...string) bool {
 	})
 }
 
-// resolve runs check, Checks, and answers its own red once a run, before any question: a red test row runs once
-// more, then a red lint or test row gives the worker the turn fix gives, with its output, and Checks runs again.
+// resolve runs Checks and applies its retry and automatic fix policy before asking the operator.
 // A run the operator stopped does neither.
 func (a agent) resolve(r *verdict, dir, text string, keep *resumePoint, report *map[string]any, check func()) {
-	if check(); r.retried || !redRow(r, "test", "lint") || runCtx(a.dir).Err() != nil {
+	if check(); r.retried || runCtx(a.dir).Err() != nil {
 		return
 	}
-	r.retried = true
-	if redRow(r, "test") {
+	for n := 0; n < a.decisions.FlakyReruns && redRow(r, "test") && runCtx(a.dir).Err() == nil; n++ {
+		r.retried = true
 		flaky := r.Reason
 		r.err, r.FailedNode, r.Reason = nil, "", ""
 		check()
@@ -340,7 +360,8 @@ func (a agent) resolve(r *verdict, dir, text string, keep *resumePoint, report *
 			r.Flaky = append(r.Flaky, flaky)
 		}
 	}
-	if finding := r.Reason; redRow(r, "test", "lint") {
+	if finding := r.Reason; redRow(r, a.decisions.AutoFixRows...) && runCtx(a.dir).Err() == nil {
+		r.retried = true
 		r.err, r.FailedNode, r.Reason = nil, "", ""
 		a.Agent, a.args, a.env = keep.Agent, keep.Args, keep.Env
 		r.step("agent", func() (map[string]any, error) {
@@ -355,7 +376,7 @@ func (a agent) resolve(r *verdict, dir, text string, keep *resumePoint, report *
 			}
 			return ev, err
 		})
-		r.keep(a.dir, dir, *keep, 1, *report)
+		a.keep(r, dir, *keep, *report)
 		check()
 	}
 }
@@ -383,7 +404,7 @@ func (r *verdict) recordUnit(n int, head, test, resumed string) {
 func checkUnit(runDir, dir, head, base, test, issue string, report map[string]any,
 	c config.Config, cuts ...string) (proof,
 	map[string]any, error) {
-	ev := map[string]any{"unit": 1}
+	ev := map[string]any{}
 	missing := report == nil && test == ""
 	result, err := checks(dir, runDir, head, base, test, &issue, true, c, cuts...)
 	for key, value := range result {

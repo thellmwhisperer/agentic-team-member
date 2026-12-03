@@ -46,7 +46,7 @@ type verdict struct {
 
 	CloneCleanup []map[string]string `json:"clone_cleanup,omitempty"`
 
-	// Resumable says atm run --resume picks the run up, from ResumableUnit's checks: it failed after its agent.
+	// Resumable says atm run --resume can pick up the saved work in ResumableUnit.
 	Resumable     bool `json:"resumable"`
 	ResumableUnit int  `json:"resumable_unit,omitempty"`
 	saved         int  // the last unit whose agent's work is kept for atm run --resume, 0 for none
@@ -150,10 +150,10 @@ func (r *verdict) node(name string) *node {
 // step writes name's start event, runs fn, and writes its end event with fn's fields, its error if any, and
 // its duration; fn's "commands" go to the report. After a failed node, it does nothing: name is not run.
 func (r *verdict) step(name string, fn func() (map[string]any, error)) {
-	if r.err != nil {
+	n := r.node(name)
+	if r.err != nil || n.Result == "skipped" {
 		return
 	}
-	n := r.node(name)
 	if n.AgentModel != nil {
 		n.AgentModel = new(string)
 	}

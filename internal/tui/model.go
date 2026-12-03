@@ -457,8 +457,9 @@ type event struct {
 	DurationMS                                       int64 `json:"duration_ms"`
 	Kept                                             bool
 	Agent                                            *run.AgentSettings
-	PonytailSkipped                                  bool `json:"ponytail_skipped"`
-	DeliverySkipped                                  bool `json:"delivery_skipped"`
+	PonytailSkipped                                  bool     `json:"ponytail_skipped"`
+	DeliverySkipped                                  bool     `json:"delivery_skipped"`
+	SkippedSteps                                     []string `json:"skipped_steps"`
 	Report                                           json.RawMessage
 	Verdicts                                         []struct{ File, Finding, Verdict string }
 	Context                                          *struct {
@@ -478,8 +479,7 @@ func (m *Model) apply(f run.Frame) {
 	}
 	at, _ := time.Parse(time.RFC3339Nano, e.TS)
 	m.settings(e.Agent)
-	m.skipPonytail(e.PonytailSkipped)
-	m.skipDelivery(e.DeliverySkipped)
+	m.skipSteps(e)
 	m.context(e)
 	switch {
 	case e.Step == "decision":
@@ -506,6 +506,16 @@ func (m *Model) apply(f run.Frame) {
 	}
 	if m.running() {
 		m.state = "running"
+	}
+}
+
+func (m *Model) skipSteps(e event) {
+	m.skipPonytail(e.PonytailSkipped)
+	m.skipDelivery(e.DeliverySkipped)
+	for _, step := range e.SkippedSteps {
+		if step == "agent" || step == "checks" {
+			m.current(step).state = "skipped"
+		}
 	}
 }
 

@@ -36,7 +36,7 @@ a required `.atm.yaml` key there still fails.
 | Layer | Where | Sets |
 |-------|-------|------|
 | Built-in defaults | the binary | `harness: claude`, `screen: close` |
-| Installed defaults | `../share/atm/defaults.yaml` relative to the binary's directory | `sandbox.write_allowed: any` |
+| Installed defaults | `../share/atm/defaults.yaml` relative to the binary's directory | `sandbox.write_allowed: any` and [decision policy](#decision-policy) |
 | Your machine | `~/.config/atm/config.yaml` | Any policy key from the installed defaults, plus `harness`, `model`, `effort`, `screen`, `repository_overrides` |
 | The repository | `.atm.yaml` at its root, as the base ref has it committed; otherwise the machine's matching `repository_overrides` entry | keys in [`.atm.yaml`](#atmyaml) below |
 | One run | `atm run` flags | [`--follow`](how-a-run-flows.md#following-one-run), `--base-ref`, `--harness`, `--model`, `--effort`, `--system-prompt`, [text overrides](#text-overrides), `--harness-arg`, `--env`, [`--set`](#one-key-for-one-run), `--skip`, `--resume` |
@@ -55,6 +55,24 @@ repeatable. A key the defaults file
 does not have, or a value its key refuses, fails the `config` pre-run check
 with exit 2 and no clone, naming the key. The Agent step's recorded write
 policy names the flag, as `from --set sandbox.write_allowed=any`.
+
+### Decision policy
+
+Override individual keys under `decisions` in the machine config or the
+repository's `.atm.yaml`. A list replaces the inherited list, and `[]` clears it.
+
+| Key | Default | Effect |
+|---|---|---|
+| `report_retries` | `1` | How many times ATM returns an invalid report to the agent |
+| `flaky_reruns` | `1` | How many times ATM reruns Checks when its `test` row fails |
+| `auto_fix_rows` | `[test, lint]` | Failed check rows that give the agent one automatic fix turn |
+| `max_fix_rounds` | `0` | Maximum operator-requested fix turns. Zero gives no limit |
+| `answer_timeout` | `0s` | How long ATM waits for an answer before recording a stop. Zero waits indefinitely |
+| `answers` | `[approve, fix, stop]` | Which answers the operator can give |
+| `askable_steps` | `[checks, ponytail, delivery]` | Steps whose failures ask the operator. An agent error that already requires operator attention still asks |
+| `resumable_steps` | `[checks, ponytail, delivery]` | Steps whose failures make saved work available to `atm run --resume`. Add `agent` to continue an interrupted worker |
+| `resume_any_unit` | `false` | Allow a saved follow-up unit to resume |
+| `skippable_steps` | `[delivery, ponytail]` | Steps that `--skip` accepts. The configurable steps are `agent`, `checks`, `ponytail` and `delivery` |
 
 `atm run --system-prompt <file> <issue>` appends the file's full text after
 the installed `SYSTEM.md` in the worker's system instructions. The file is
@@ -85,6 +103,7 @@ text for that run. An empty file turns that text off.
 | `--ponytail-brief-template <file>` | The ponytail brief's Go template, `brief-ponytail.md.tmpl` |
 | `--ponytail-review-skill <file>` | The `ponytail-review` skill given to the ponytail step; empty places no skill |
 | `--rejection-message <file>` | The message sent when the agent's final message is rejected; empty fails the step without that retry |
+| `--resume-message <file>` | The instruction for the worker turn after an end-to-end check failed. ATM appends the failed check's output and the scratch directory |
 | `--ponytail-skill <file>` | The `ponytail` skill. `atm run` sends none, so the flag always fails |
 
 The fix template receives the issue's `.Title` and `.Body` and the failed

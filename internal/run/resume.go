@@ -12,24 +12,25 @@ import (
 	"github.com/thellmwhisperer/agentic-team-member/internal/config"
 )
 
-// resumePoint is what a run that fails after its agent keeps in resume/, in its directory, for atm run
+// resumePoint is what a resumable run keeps in resume/, in its directory, for atm run
 // --resume: its issue, as given and as first read, base ref and base commit, the unit it failed at with its
 // agent's report, and work.bundle: the unit's work as one commit on the base.
 type resumePoint struct {
-	Cuts      []string       `json:"cuts,omitempty"`
-	Issue     string         `json:"issue"`
-	Original  *Issue         `json:"original"`
-	BaseRef   string         `json:"base_ref"`
-	Base      string         `json:"base"`
-	Unit      int            `json:"unit"`
-	Report    map[string]any `json:"report"`
-	run       string         // the run that kept it
-	FailedRow string         `json:"failed_row,omitempty"`
-	E2EOutput string         `json:"e2e_output,omitempty"`
-	Session   string         `json:"session_id,omitempty"`
-	Agent     config.Agent   `json:"agent,omitempty"`
-	Args      []string       `json:"harness_args,omitempty"`
-	Env       []string       `json:"env,omitempty"`
+	Cuts       []string       `json:"cuts,omitempty"`
+	Issue      string         `json:"issue"`
+	Original   *Issue         `json:"original"`
+	BaseRef    string         `json:"base_ref"`
+	Base       string         `json:"base"`
+	Unit       int            `json:"unit"`
+	Report     map[string]any `json:"report"`
+	run        string         // the run that kept it
+	FailedStep string         `json:"failed_step,omitempty"`
+	FailedRow  string         `json:"failed_row,omitempty"`
+	E2EOutput  string         `json:"e2e_output,omitempty"`
+	Session    string         `json:"session_id,omitempty"`
+	Agent      config.Agent   `json:"agent,omitempty"`
+	Args       []string       `json:"harness_args,omitempty"`
+	Env        []string       `json:"env,omitempty"`
 
 	SystemPrompt  *runSystemPrompt            `json:"system_prompt,omitempty"`
 	TextOverrides map[string]*runSystemPrompt `json:"text_overrides,omitempty"`
@@ -61,27 +62,28 @@ func keepWork(dir, clone string, p resumePoint) error {
 	return os.WriteFile(filepath.Join(keep, "resume.json"), append(b, '\n'), 0o644)
 }
 
-// keep keeps unit n's work in the run's clone, once its agent passed, in the run's directory dir, as p with
-// the unit and its agent's report.
-func (r *verdict) keep(dir, clone string, p resumePoint, n int, report map[string]any) {
-	if r.saved = 0; r.err != nil {
+// keep snapshots the unit's work after its agent, including partial work when policy permits resuming it.
+func (a agent) keep(r *verdict, clone string, p resumePoint, report map[string]any) {
+	if r.saved = 0; r.err != nil && (r.FailedNode != "agent" ||
+		!slices.Contains(a.decisions.ResumableSteps, "agent")) {
 		return
 	}
-	p.Unit, p.Report = n, report
-	if keepWork(dir, clone, p) == nil { // ponytail: work it fails to keep leaves the run not resumable
-		r.saved = n
+	p.Report = report
+	if keepWork(a.dir, clone, p) == nil { // ponytail: work it fails to keep leaves the run not resumable
+		r.saved = p.Unit
 	}
 }
 
-// resumable marks the run resumable when it failed after its agent and its work is kept in resume/, in the
+// resumable marks the run resumable when the policy permits it and its work is kept in resume/, in the
 // run's directory dir, which it removes otherwise.
-func (r *verdict) resumable(dir string) {
-	if r.saved != 0 && slices.Contains([]string{"checks", "ponytail", "delivery"}, r.FailedNode) {
+func (r *verdict) resumable(dir string, steps []string) {
+	if r.saved != 0 && slices.Contains(steps, r.FailedNode) {
 		path := filepath.Join(dir, "resume", "resume.json")
 		b, err := os.ReadFile(path)
 		var p resumePoint
 		r.Resumable = err == nil && json.Unmarshal(b, &p) == nil
 		if r.Resumable {
+			p.FailedStep = r.FailedNode
 			p.FailedRow, p.E2EOutput = "", ""
 			for _, cmd := range r.checkCommands {
 				if r.FailedNode == "checks" && cmd.Result == "failed" {
@@ -109,7 +111,7 @@ func (p *resumePoint) worker(a agent, ev map[string]any) {
 	p.Session, _ = ev["session_id"].(string)
 }
 
-func (a agent) resumeUnit(r *verdict, root, clone string, p resumePoint,
+func (a agent) resumeUnit(r *verdict, root, clone, text string, p resumePoint,
 	keep *resumePoint) (head string, ev map[string]any, err error) {
 	ev = map[string]any{}                // a failure before the agent's turn still names its unit
 	if err = before(clone); err == nil { // the work it puts back leaves the ignored files out
@@ -117,9 +119,14 @@ func (a agent) resumeUnit(r *verdict, root, clone string, p resumePoint,
 	}
 	if err == nil {
 		a.Agent, a.args, a.env = p.Agent, p.Args, p.Env
-		ev, err = a.afterE2E(r, clone, p)
+		if p.FailedStep == "agent" {
+			a.resumeSession = p.Session
+			ev, err = a.runUnit(clone, text, keep)
+		} else {
+			ev, err = a.afterE2E(r, clone, p)
+			keep.worker(a, ev)
+		}
 		ev["resumed_from"] = p.run
-		keep.worker(a, ev)
 	}
 	return head, ev, err
 }
@@ -133,9 +140,11 @@ func (a agent) afterE2E(r *verdict, clone string, p resumePoint) (map[string]any
 	ev := map[string]any{"report": savedReport, "session_id": p.Session}
 	path := filepath.Join(a.dir, "agent-after-e2e.jsonl")
 	final := filepath.Join(a.dir, "agent-after-e2e.final.md")
-	prompt := "Checks failed at e2e: these changed lines are not executed by any end-to-end run of the real binary. " +
-		"Delete them, or write the end-to-end test that reaches them from a real command. " +
-		"Do not touch anything else.\n" + p.E2EOutput +
+	message := a.text("resume-message",
+		"Checks failed at e2e: these changed lines are not executed by any end-to-end run of the real binary. "+
+			"Delete them, or write the end-to-end test that reaches them from a real command. "+
+			"Do not touch anything else.")
+	prompt := message + "\n" + p.E2EOutput +
 		"\nYour scratch directory for this turn is `" + filepath.Join(a.dir, "worker-scratch") +
 		"`, your `$TMPDIR`: use it for logs, outputs and files you set aside, instead of any previous scratch " +
 		"or the system temp directory."
@@ -206,11 +215,7 @@ func resumeFrom(root, label string) (p resumePoint, err error) {
 		err = json.Unmarshal(b, &p)
 	}
 	if !r.Resumable || err != nil {
-		return p, fmt.Errorf("run %s is not resumable: only a run that failed after its agent is", label)
-	}
-	if p.Unit > 1 {
-		return p, fmt.Errorf("cannot resume run %s: it stopped at unit %d, a follow-up unit; follow-ups were "+
-			"retired, so launch the issue again", label, p.Unit)
+		return p, fmt.Errorf("run %s is not resumable: no saved work for a resumable step", label)
 	}
 	if p.Original == nil || strings.TrimSpace(p.Original.Text) == "" {
 		return p, fmt.Errorf("cannot resume run %s: saved original issue text is missing", label)

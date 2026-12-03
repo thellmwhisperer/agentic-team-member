@@ -42,6 +42,8 @@ const tools = "Read,Edit,Write,Bash,Glob,Grep,Skill"
 // the repository it runs in and the run's directory, where its logs go.
 type agent struct {
 	config.Agent
+	decisions        config.Decisions
+	resumeSession    string
 	args, env        []string
 	systemPromptFile string
 	systemPrompt     *runSystemPrompt
@@ -146,7 +148,7 @@ func askedOpenCodeModel(model string, args []string) string {
 	return model
 }
 
-// resumeArgv continues the harness's session with prompt, the rejected report sent back once. ok is false when
+// resumeArgv continues the harness's session with prompt. ok is false when
 // the harness keeps no session ATM can continue.
 func (a agent) resumeArgv(clone, skill, final, session, prompt string) (argv []string, stdin string, ok bool) {
 	argv, stdin = a.argv(clone, skill, final, prompt)
@@ -184,8 +186,8 @@ func codexResume(argv []string, session string) []string {
 }
 
 // run runs the agent on brief in clone with skill and returns its report, which check accepts. A report check
-// rejects is sent back once, in the same session, with that error; the step passes with the new report, and ev
-// records the rejection. A second rejection fails as the first did, as a reportError. Once it ran, a failure
+// rejects is sent back with that error up to the retry limit, in the same session when supported.
+// The step passes with the new report, and ev records the rejection. Once it ran, a failure
 // puts in ev how it ended, its exit, and the last lines it wrote, its tail.
 func (a agent) run(clone, name, skill, brief string, check func(map[string]any) error) (map[string]any, error) {
 	path := filepath.Join(a.dir, name+".jsonl")
@@ -199,32 +201,43 @@ func (a agent) run(clone, name, skill, brief string, check func(map[string]any) 
 		return ev, err
 	}
 	final := strings.TrimSuffix(path, ".jsonl") + ".final.md"
-	argv, stdin := a.argv(clone, dir, final, brief)
+	argv, stdin, ok := a.resumeArgv(clone, dir, final, a.resumeSession, brief)
+	if !ok {
+		argv, stdin = a.argv(clone, dir, final, brief)
+	}
 	s, exit, cause, err := a.exec(clone, path, argv, stdin, false)
 	invalid, err := a.reported(name, path, final, exit, cause, err, s, check, ev)
 	if invalid == nil {
 		return ev, err
 	}
+	return a.retryReport(clone, name, dir, path, final, s, invalid, err, check, ev)
+}
+
+func (a agent) retryReport(clone, name, skill, path, final string, s *stream, invalid, err error,
+	check func(map[string]any) error, ev map[string]any) (map[string]any, error) {
+	limit := 1
+	if a.decisions.ReportRetries != nil {
+		limit = *a.decisions.ReportRetries
+	}
 	ev["rejected"] = invalid.Error()
-	f, logErr := os.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0o666)
-	if logErr != nil {
-		return ev, errors.Join(err, logErr)
+	for attempt := 0; invalid != nil && (attempt == 0 || attempt < limit); attempt++ {
+		if logErr := logRejection(path, invalid); logErr != nil {
+			return ev, errors.Join(err, logErr)
+		}
+		prompt := a.text("rejection-message", "Your final message was rejected: "+invalid.Error()+
+			". Reply with only the JSON object the brief asks for, nothing else.")
+		if attempt == limit || prompt == "" {
+			break
+		}
+		session, _ := ev["session_id"].(string)
+		argv, stdin, ok := a.resumeArgv(clone, skill, final, session, prompt)
+		if !ok {
+			argv, stdin = a.argv(clone, skill, final, s.final+"\n"+prompt)
+		}
+		var exit, cause string
+		s, exit, cause, err = a.exec(clone, path, argv, stdin, true)
+		invalid, err = a.reported(name, path, final, exit, cause, err, s, check, ev)
 	}
-	logErr = json.NewEncoder(f).Encode(map[string]any{"type": "report_rejected", "error": invalid.Error()})
-	if logErr = errors.Join(logErr, f.Close()); logErr != nil {
-		return ev, errors.Join(err, logErr)
-	}
-	prompt := a.text("rejection-message", "Your final message was rejected: "+invalid.Error()+
-		". Reply with only the JSON object the brief asks for, nothing else.")
-	if prompt == "" {
-		return ev, reportError{err}
-	}
-	argv, stdin, ok := a.resumeArgv(clone, dir, final, s.session, prompt)
-	if !ok {
-		argv, stdin = a.argv(clone, dir, final, s.final+"\n"+prompt)
-	}
-	s, exit, cause, err = a.exec(clone, path, argv, stdin, true)
-	invalid, err = a.reported(name, path, final, exit, cause, err, s, check, ev)
 	if invalid != nil {
 		return ev, reportError{err}
 	}
@@ -234,6 +247,15 @@ func (a agent) run(clone, name, skill, brief string, check func(map[string]any) 
 	delete(ev, "exit")
 	delete(ev, "tail")
 	return ev, nil
+}
+
+func logRejection(path string, invalid error) error {
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0o666)
+	if err != nil {
+		return err
+	}
+	err = json.NewEncoder(f).Encode(map[string]any{"type": "report_rejected", "error": invalid.Error()})
+	return errors.Join(err, f.Close())
 }
 
 // askError is an agent failure the launcher answers: a write outside the clone, or an exit with an error.

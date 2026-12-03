@@ -12,7 +12,7 @@ import (
 )
 
 var textNames = []string{"system-md", "brief-template", "fix-brief-template", "ponytail-brief-template",
-	"ponytail-skill", "ponytail-review-skill", "rejection-message"}
+	"ponytail-skill", "ponytail-review-skill", "rejection-message", "resume-message"}
 
 // installedTexts are the defaults installed beside atm, by text name, as paths under share.Dir; acp-skill, the
 // skill ending an ACP agent's brief, has no flag.

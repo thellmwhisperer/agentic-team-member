@@ -190,7 +190,7 @@ type bgRun struct {
 	Outcome
 	frames []Frame
 	more   chan struct{}
-	answer chan decisionAnswer
+	answer *questionOptions
 	stop   context.CancelCauseFunc // ends its runCtx: atm stop
 }
 
@@ -392,8 +392,8 @@ func (s *server) start(args []string, baseSHA string, policy *config.Limits) (Ou
 	for _, r := range s.runs {
 		if r.Issue == issue && r.answer != nil {
 			if _, _, resume, _, _, err := parseArgs(args); err == nil && *resume == "" {
-				return Outcome{}, fmt.Errorf("issue %s has run %s waiting for an answer; "+
-					"use atm answer %s approve|fix|stop --by <who>", issue, r.Run, r.Run)
+				return Outcome{}, fmt.Errorf("issue %s has run %s waiting for an answer; use %s",
+					issue, r.Run, answerCommand(r.Run, r.answer.choices))
 			}
 		}
 		max(r.Run)
