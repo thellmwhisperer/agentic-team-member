@@ -107,6 +107,27 @@ checks:
   coverage_env: e2e
   preflight: [base_green, worker_files, delivery, compile]
   base_green_workflows: []
+ponytail:
+  require_shorter_diff: true
+  require_finding: true
+  may_add_files: false
+  may_delete_files: false
+  families:
+    - agent_artifact_in_repo
+    - documented_as_convention
+    - environment_layout_coupling
+    - format_churn
+    - inline_foreign_language
+    - mock_heavy_test
+    - runtime_dependency
+    - self_validating_test
+    - speculative_feature
+    - speculative_hardening
+    - subprocess_foreign_interpreter
+    - test_weakening
+  max_rechecks: 2
+  tombstones_dir: .slop/tombstones
+  commit_message: "ponytail: {n} cuts"
 EOF
   )
 fi

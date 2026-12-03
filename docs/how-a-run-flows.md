@@ -354,7 +354,8 @@ file whose full repo path the failure names, as compiler and test output name a 
 and checks again, while the failure names one. A failure that names none, with at least two files left:
 ATM puts back each remaining file alone, once, and keeps the first remainder
 that passes. The kept remainder must still report a finding and lower the net
-added lines. At most twice the cut files, plus one, repeated checks. If any of these
+added lines. The checks run again at most `ponytail.max_rechecks` times per cut
+file, twice by default; with none left, the cut is discarded. If any of these
 requirements fails, ATM restores the files from before the cut and discards
 the entire cut. This also applies when the agent reports no findings.
 Restoring ignored content follows the same [cleanup rules as Checks](#checks),
@@ -362,7 +363,8 @@ using the snapshot from before the slop detector's agent started.
 
 A kept cut is its own commit, `ponytail: <n> cuts`, one line per surviving finding,
 after a unit commit, with one slopslint tombstone per surviving finding under
-`.slop/tombstones/`. For a deleted test, the tombstone embeds its path and
+`.slop/tombstones/`. Each of these rules, the title and the directory are keys of
+the [ponytail rules](configuration.md#ponytail-rules). For a deleted test, the tombstone embeds its path and
 pre-cut content and references that record as the evidence artifact.
 ATM's commits use the repository's git identity; none, or
 an email ending in `@localhost` while `refuse_localhost_identity` is `true`, fails the run.

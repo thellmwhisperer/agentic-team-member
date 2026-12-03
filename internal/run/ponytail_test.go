@@ -229,7 +229,7 @@ func TestPonytailKeepsAShorterGreenCut(t *testing.T) {
 func TestTombstonesNameNoProducer(t *testing.T) {
 	clone := t.TempDir()
 	writeFixture(t, filepath.Join(clone, "a.txt"), "fixed\n")
-	paths, err := tombstones(clone, "", []finding{
+	paths, err := tombstones(clone, "", ".slop/tombstones", []finding{
 		{File: "a.txt", Family: "speculative_feature", Finding: "dropped two lines"},
 	})
 	if err != nil {

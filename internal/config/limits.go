@@ -32,7 +32,8 @@ type installedPolicy struct {
 }
 
 // defaults holds the value of each key the installed defaults.yaml lacks, or of every key when it is absent.
-var defaults = installedPolicy{Policy: Policy{DeliveryRules: BuiltInDelivery()}, Limits: Limits{
+var defaults = installedPolicy{Policy: Policy{DeliveryRules: BuiltInDelivery(),
+	PonytailRules: DefaultPonytailRules()}, Limits: Limits{
 	Hang: 10 * time.Minute, HelperTimeout: 10 * time.Minute, ScratchRetention: 7 * 24 * time.Hour,
 	ScratchPerCall: true, HistoryRuns: 200, ServerIdle: 10 * time.Minute, HelloLimit: 2 * time.Minute,
 	PlanPoll: time.Minute, PlanRemind: 30 * time.Minute, PlanDependsHeading: "Depends on",

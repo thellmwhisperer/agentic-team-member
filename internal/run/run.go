@@ -96,7 +96,9 @@ func runAt(label, ref string, args []string, limits *config.Limits, out, summary
 	byClone.Store(dir, r)
 	keep := resumePoint{Issue: args[len(args)-1], Original: &i, BaseRef: *base, Base: sha}
 	a.unit(r, root, dir, sha, text, c, &keep, from, a.ponytailStep(r, root, dir, sha, i, c, &keep),
-		func(proof) { deliver(r, root, dir, sha, *base, c.Delivery, c.DeliveryRules, i, summary) })
+		func(proof) {
+			deliver(r, root, dir, sha, *base, c.Delivery, c.DeliveryRules, i, c.PonytailRules, summary)
+		})
 	return r.err
 }
 
@@ -427,8 +429,9 @@ var nonSlug = regexp.MustCompile(`[^a-z0-9]+`)
 // rewrites report.json with its SHA and runs the delivery command line in clone, its output on screen and in
 // delivery-output.txt next to report.json. ATM never pushes: that is line's business.
 // The policy deadline, SIGINT and SIGTERM cancel its process group. Its exit status is the delivery result.
-// ponytail: line gets the clone after the slop detector.
-func deliver(r *verdict, root, clone, sha, base, line string, rules config.Delivery, i Issue, screen io.Writer) {
+// ponytail: line gets the clone after the slop detector, whose commits and tombstones ponytail names.
+func deliver(r *verdict, root, clone, sha, base, line string, rules config.Delivery, i Issue,
+	ponytail config.PonytailRules, screen io.Writer) {
 	if line == "" {
 		if r.err == nil {
 			r.node("delivery").Result = "skipped"
@@ -438,7 +441,7 @@ func deliver(r *verdict, root, clone, sha, base, line string, rules config.Deliv
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	r.step("delivery", func() (map[string]any, error) {
-		branch, cuts, tombs, err := prepareDelivery(r, root, clone, sha, rules, i)
+		branch, cuts, tombs, err := prepareDelivery(r, root, clone, sha, rules, i, ponytail)
 		ev := map[string]any{"branch": branch}
 		if err != nil {
 			return ev, err
@@ -471,14 +474,15 @@ func deliver(r *verdict, root, clone, sha, base, line string, rules config.Deliv
 	})
 }
 
-func prepareDelivery(r *verdict, root, clone, sha string, rules config.Delivery, i Issue) (branch, cuts,
+func prepareDelivery(r *verdict, root, clone, sha string, rules config.Delivery, i Issue,
+	ponytail config.PonytailRules) (branch, cuts,
 	tombs string, err error) {
 	s := nonSlug.ReplaceAllString(strings.ToLower(i.Title), "-")
 	branch = strings.NewReplacer("{slug40}", cmp.Or(strings.Trim(s[:min(len(s), 40)], "-"), "run"),
 		"{time}", strings.TrimPrefix(filepath.Base(clone), "atm-run-"), // the clone's timestamp, as unique
 	).Replace(rules.Branch)
 	_, err = row(r.live, "commit", func() error {
-		cuts, tombs, err = onBranch(root, clone, sha, branch, rules, i)
+		cuts, tombs, err = onBranch(root, clone, sha, branch, rules, i, ponytail)
 		if err == nil {
 			err = foreign(root, clone, sha, rules)
 		}
@@ -501,18 +505,23 @@ func unitMessage(rules config.Delivery, i Issue) string {
 // onBranch puts clone, at base commit sha, on a new branch name, what is left uncommitted committed as the
 // unit of issue i under the identity of the repository at root, its hooks run or skipped as rules say, and points
 // clone's origin at root's. cuts are the slop detector's findings, one a line, and tombs the tombstones it
-// committed, when it committed a cut.
-func onBranch(root, clone, sha, name string, rules config.Delivery, i Issue) (cuts, tombs string, err error) {
+// committed, when it committed a cut: a commit whose title is ponytail's commit message.
+func onBranch(root, clone, sha, name string, rules config.Delivery, i Issue,
+	ponytail config.PonytailRules) (cuts, tombs string, err error) {
 	origin, err := git(root, "remote", "get-url", "origin")
 	if err != nil {
 		return "", "", fmt.Errorf("no origin to deliver to: %w", err)
 	}
-	const kept = "--grep=^ponytail: [0-9][0-9]* cuts$"
-	cuts, err = git(clone, "log", "--reverse", "--format=%b", kept, sha+"..HEAD")
+	title := strings.Split(ponytail.CommitMessage, "{n}")
+	for n := range title {
+		title[n] = regexp.QuoteMeta(title[n])
+	}
+	kept := "--grep=^" + strings.Join(title, "[0-9][0-9]*") + "$"
+	cuts, err = git(clone, "log", "--reverse", "-E", "--format=%b", kept, sha+"..HEAD")
 	cuts = strings.ReplaceAll(cuts, "\n\n", "\n")
 	if err == nil {
-		tombs, err = git(clone, "log", "--reverse", "--name-only", "--format=", "--diff-filter=A", kept,
-			sha+"..HEAD", "--", ".slop/tombstones/")
+		tombs, err = git(clone, "log", "--reverse", "-E", "--name-only", "--format=", "--diff-filter=A", kept,
+			sha+"..HEAD", "--", ponytail.TombstonesDir)
 		tombs = strings.Join(strings.Fields(tombs), "\n")
 	}
 	if err == nil {

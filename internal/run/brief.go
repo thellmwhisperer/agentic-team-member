@@ -45,7 +45,7 @@ func ponytailBrief(i Issue, c config.Config, diff string, proofs []proof, text s
 		Diff     string
 		Families []string
 		Tests    []string
-	}{i, c, diff, families, tests})
+	}{i, c, diff, c.PonytailRules.Families, tests})
 }
 
 func renderBrief(text string, data any) (string, error) {

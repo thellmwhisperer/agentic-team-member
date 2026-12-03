@@ -116,6 +116,7 @@ func writeMachineFile(t *testing.T, path, content string) {
 func deliveryPolicy(command string) config.Policy {
 	var p config.Policy
 	p.DeliveryRules = config.BuiltInDelivery()
+	p.PonytailRules = config.DefaultPonytailRules()
 	p.DeliveryRules.Command = command
 	p.Checks = config.DefaultChecks()
 	return p
