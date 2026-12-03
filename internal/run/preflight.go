@@ -16,7 +16,7 @@ import (
 
 // preflightHelp is what atm run checks before it hands a run to the background process (#506).
 const preflightHelp = `Before the run, atm run checks what it stands on and exits 2 at the first check that fails,
-with no clone, no run directory and no agent. config runs first; checks.preflight lists the others that run:
+with no clone, no run directory and no agent. config runs first; checks.preflight lists the others in run order:
   config        .atm.yaml as the base ref has it, which the run uses; a working tree's that differs gets a warning
   base green    the latest completed CI run of each workflow on the base ref's head passed or was skipped,
                 as GitHub says; only checks.base_green_workflows when it names some;
@@ -38,52 +38,46 @@ var fileFlags = []string{"--settings", "--skill"}
 func preflight(root string, ref *string, from resumePoint, a *agent, args, skips []string) (string, error) {
 	var c config.Config
 	var sha, configBase string
-	for _, check := range []struct {
-		name string
-		fn   func() error
-	}{
-		{"config", func() error {
-			home, err := os.UserHomeDir()
-			if err == nil && *ref == "" && from.run == "" {
-				var named string
-				named, err = repositoryBaseRef(root)
-				*ref = cmp.Or(named, "main")
+	home, err := os.UserHomeDir()
+	if err == nil && *ref == "" && from.run == "" {
+		var named string
+		named, err = repositoryBaseRef(root)
+		*ref = cmp.Or(named, "main")
+	}
+	if err == nil {
+		_, err = git(root, "fetch", "-q", "origin", "+refs/heads/"+*ref+":refs/remotes/origin/"+*ref)
+	}
+	if err == nil {
+		sha, err = git(root, "rev-parse", "--verify", "refs/remotes/origin/"+*ref+"^{commit}")
+	}
+	var b string
+	if err == nil {
+		configBase = cmp.Or(from.Base, sha)
+		c, b, err = BaseConfig(root, configBase, home, a.Agent)
+		a.limits = c.Limits
+	}
+	if err != nil {
+		return "", fmt.Errorf("preflight: config: %w", err)
+	}
+	if wt, _ := os.ReadFile(filepath.Join(root, ".atm.yaml")); string(wt) != b {
+		fmt.Fprintf(os.Stderr, "preflight: config: warning: the working tree's .atm.yaml differs from %s's, "+
+			"which the run uses\n", cmp.Or(from.Base, *ref))
+	}
+	for _, name := range c.Checks.Preflight {
+		switch name {
+		case "base_green":
+			err = baseGreen(sha, c.Checks.BaseGreenWorkflows, c.Limits.HelperTimeout)
+		case "worker_files":
+			if err = workerFiles(root, configBase, args); err == nil {
+				err = textFlags(a, from, c)
 			}
-			if err == nil {
-				_, err = git(root, "fetch", "-q", "origin", "+refs/heads/"+*ref+":refs/remotes/origin/"+*ref)
-			}
-			if err == nil {
-				sha, err = git(root, "rev-parse", "--verify", "refs/remotes/origin/"+*ref+"^{commit}")
-			}
-			var b string
-			if err == nil {
-				configBase = cmp.Or(from.Base, sha)
-				c, b, err = BaseConfig(root, configBase, home, a.Agent)
-				a.limits = c.Limits
-			}
-			if wt, _ := os.ReadFile(filepath.Join(root, ".atm.yaml")); err == nil && string(wt) != b {
-				fmt.Fprintf(os.Stderr, "preflight: config: warning: the working tree's .atm.yaml differs from %s's, "+
-					"which the run uses\n", cmp.Or(from.Base, *ref))
-			}
-			return err
-		}},
-		{"base green", func() error { return baseGreen(sha, c.Checks.BaseGreenWorkflows, c.Limits.HelperTimeout) }},
-		{"worker files", func() error {
-			if err := workerFiles(root, cmp.Or(from.Base, sha), args); err != nil {
-				return err
-			}
-			return textFlags(a, from, c)
-		}},
-		{"delivery", func() error { // sh runs it: its first word is a command sh finds, on PATH or its own
-			return deliveryOnPath(skipping(c, skips).Delivery, c.Limits.HelperTimeout)
-		}},
-		{"compile", func() error { return compile(root, cmp.Or(from.Base, sha), c.Compile, c.Limits.HelperTimeout) }},
-	} {
-		if check.name != "config" && !slices.Contains(c.Checks.Preflight, strings.ReplaceAll(check.name, " ", "_")) {
-			continue // checks.preflight leaves it out; config runs first, as it reads that key
+		case "delivery":
+			err = deliveryOnPath(skipping(c, skips).Delivery, c.Limits.HelperTimeout)
+		case "compile":
+			err = compile(root, configBase, c.Compile, c.Limits.HelperTimeout)
 		}
-		if err := check.fn(); err != nil {
-			return "", fmt.Errorf("preflight: %s: %w", check.name, err)
+		if err != nil {
+			return "", fmt.Errorf("preflight: %s: %w", strings.ReplaceAll(name, "_", " "), err)
 		}
 	}
 	if err := a.readPrompts(); err != nil { // the run sends them, whatever checks.preflight says
@@ -252,6 +246,13 @@ func baseGreen(sha string, workflows []string, limit time.Duration) error {
 			return fmt.Errorf("%s on %s: %s", r.WorkflowName, sha, r.Conclusion)
 		}
 		seen[r.WorkflowName] = true
+	}
+	if err == nil {
+		for _, name := range workflows {
+			if !seen[name] {
+				return fmt.Errorf("no completed CI run for %s on %s", name, sha)
+			}
+		}
 	}
 	return err
 }

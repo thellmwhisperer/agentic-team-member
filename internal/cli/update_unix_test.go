@@ -15,10 +15,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/thellmwhisperer/agentic-team-member/internal/config"
+	"gopkg.in/yaml.v3"
 )
 
 // fakeAtm is a script that answers --version as atm at tag would, or an exit 1 when tag is empty.
@@ -143,27 +147,6 @@ func TestUpdateReplacesTheBinaryWithTheLatestRelease(t *testing.T) {
 	assertReleaseTexts(t, share, editedDefaults)
 }
 
-// installedDefaults is the defaults.yaml install.sh writes: today's policy, every key of it.
-const installedDefaults = "sandbox:\n  write_allowed: any\ndelivery:\n  branch: 'atm/{slug40}-{time}'\n" +
-	"  commit_message: 'chore: {title}'\n  commit_hooks: skip\n  agent_may_commit: false\n" +
-	"  checks_may_commit: false\n  allowed_authors: [repository]\n  refuse_localhost_identity: true\n" + `checks:
-  order: [test, e2e, typecheck, lint]
-  stop_on_first_red: true
-  extra: {}
-  require_change: true
-  guard_test_count: true
-  test_count_languages: [go]
-  removal_phrases: [remove, remove the, remove test, remove the test, remove subtest, remove the subtest,
-    delete, delete the, delete test, delete the test, delete subtest, delete the subtest]
-  require_test_file: true
-  failure_tail_lines: 60
-  agent_tail_lines: 20
-  restore_ignored_files: true
-  coverage_env: e2e
-  preflight: [base_green, worker_files, delivery, compile]
-  base_green_workflows: []
-`
-
 // editedDefaults is a defaults.yaml the machine's owner changed from the one install.sh writes.
 const editedDefaults = "sandbox:\n  write_allowed: [clone, scratch]\n"
 
@@ -185,7 +168,7 @@ func assertReleaseTexts(t *testing.T, share, defaults string) {
 	if got := read(t, filepath.Join(share, "SYSTEM.md")); got != "SYSTEM.md of v0.2.0\n" {
 		t.Fatalf("installed SYSTEM.md: %q", got)
 	}
-	if got := read(t, filepath.Join(share, "defaults.yaml")); got != defaults {
+	if got := read(t, filepath.Join(share, "defaults.yaml")); defaults != "" && got != defaults {
 		t.Fatalf("installed defaults.yaml: %q, want %q", got, defaults)
 	}
 	if entries, _ := os.ReadDir(share); len(entries) != 2 {
@@ -366,7 +349,24 @@ func TestInstallShInstallsTheLatestRelease(t *testing.T) {
 		t.Fatal(err)
 	}
 	installV2(t, prefix)
-	assertReleaseTexts(t, share, installedDefaults)
+	assertReleaseTexts(t, share, "")
+	var policy config.Policy
+	dec := yaml.NewDecoder(strings.NewReader(read(t, filepath.Join(share, "defaults.yaml"))))
+	dec.KnownFields(true)
+	if err := dec.Decode(&policy); err != nil {
+		t.Fatal(err)
+	}
+	want := config.Checks{
+		Order: []string{"test", "e2e", "typecheck", "lint"}, StopOnFirstRed: true, Extra: map[string]string{},
+		RequireChange: true, GuardTestCount: true, TestCountLanguages: []string{"go"},
+		RemovalPhrases: []string{"remove", "remove the", "remove test", "remove the test", "remove subtest",
+			"remove the subtest", "delete", "delete the", "delete test", "delete the test", "delete subtest", "delete the subtest"},
+		RequireTestFile: true, FailureTailLines: 60, AgentTailLines: 20, RestoreIgnoredFiles: true, CoverageEnv: "e2e",
+		Preflight: []string{"base_green", "worker_files", "delivery", "compile"}, BaseGreenWorkflows: []string{},
+	}
+	if bool(policy.Sandbox.RestrictWrites) || !reflect.DeepEqual(policy.Checks, want) {
+		t.Fatalf("installed policy: %+v, want sandbox writes anywhere and checks %+v", policy, want)
+	}
 	writeDefaults(t, share, editedDefaults) // the owner's defaults.yaml outlives a reinstall
 	installV2(t, prefix)
 	assertReleaseTexts(t, share, editedDefaults)

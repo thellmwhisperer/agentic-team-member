@@ -32,7 +32,7 @@ func TestCheckRulesComeFromConfig(t *testing.T) {
 		"test count": checkRulesTestCount, "require_test_file": checkRulesRequireTestFile,
 		"tail lines": checkRulesTails, "restore_ignored_files and coverage_env": checkRulesIgnoredAndCoverage,
 		"preflight and base_green_workflows": checkRulesPreflight, "invalid values": checkRulesInvalid,
-		"no test_file": checkRulesNoTestFile,
+		"preflight order": checkRulesPreflightOrder, "no test_file": checkRulesNoTestFile,
 	} {
 		t.Run(name, check)
 	}
@@ -145,22 +145,76 @@ func checkRulesIgnoredAndCoverage(t *testing.T) {
 	if got := rep.node("checks").Result; got != "passed" {
 		t.Fatalf("test saw the worker's ignored file and GOCOVERDIR: checks %s, want passed", got)
 	}
+	for _, row := range []string{"test", "lint"} {
+		t.Run(row+" repair", func(t *testing.T) {
+			cfg := config
+			want := "install=passed install=passed test=passed lint=failed install=passed test=passed lint=passed"
+			if row == "test" {
+				cfg = atmSet(cfg, "test", `test -f repaired && grep -q worker cache.txt && test -n "$GOCOVERDIR" && sh a_test.sh`)
+				want = "install=passed install=passed test=failed install=passed test=failed install=passed test=passed"
+			} else {
+				cfg = atmSet(cfg, "lint", "test -f repaired")
+			}
+			t.Setenv("FAKE_AGENT_WORK", "if test -f first-turn; then touch repaired; else echo worker > cache.txt; "+
+				fixWork+"; touch first-turn; fi")
+			rep := checkRulesRun(t, cfg, "Retry once.\n", 0, map[string]string{".gitignore": "cache.txt\n"})
+			if got := rows(rep); got != want || rep.node("checks").Result != "passed" {
+				t.Fatalf("ignored file across %s repair: rows %s, want %s and passed checks", row, got, want)
+			}
+		})
+	}
 }
 
 func checkRulesPreflight(t *testing.T) {
 	bin := builtATM(t)
-	for _, c := range []struct{ name, keys, runs string }{
+	for _, c := range []struct{ name, keys, runs, why string }{
 		{"preflight", "checks: {preflight: [worker_files, delivery, compile]}\n",
-			`[{"workflowName":"Go","conclusion":"failure"}]`},
+			`[{"workflowName":"Go","conclusion":"failure"}]`, ""},
 		{"base_green_workflows", "checks: {base_green_workflows: [Go]}\n",
-			`[{"workflowName":"Docs","conclusion":"failure"},{"workflowName":"Go","conclusion":"success"}]`},
+			`[{"workflowName":"Docs","conclusion":"failure"},{"workflowName":"Go","conclusion":"success"}]`, ""},
+		{"all requested completed", "checks: {base_green_workflows: [Build, Integration]}\n",
+			`[{"workflowName":"Docs","conclusion":"failure"},{"workflowName":"Build","conclusion":"success"},` +
+				`{"workflowName":"Integration","conclusion":"skipped"},{"workflowName":"Build","conclusion":"failure"}]`, ""},
+		{"Integration pending", "checks: {base_green_workflows: [Build, Integration]}\n",
+			`[{"workflowName":"Build","conclusion":"success"}]`, "no completed CI run for Integration on "},
+		{"Build pending", "checks: {base_green_workflows: [Build, Integration]}\n",
+			`[{"workflowName":"Integration","conclusion":"success"}]`, "no completed CI run for Build on "},
+		{"requested workflow red", "checks: {base_green_workflows: [Build, Integration]}\n",
+			`[{"workflowName":"Build","conclusion":"success"},{"workflowName":"Integration","conclusion":"failure"}]`,
+			"Integration on "},
+		{"none requested completed", "checks: {base_green_workflows: [Build, Integration]}\n",
+			`[{"workflowName":"Docs","conclusion":"success"}]`, "no completed CI run on "},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			root := repo(t, "git@github.com:owner/repo.git", checkRulesYAML+c.keys)
 			fakeGH(t, c.runs, false)
+			if c.why != "" {
+				out, code := preflightLaunch(t, bin, root, issueFile(t, issue))
+				assertStopped(t, root, out, code, "base green", c.why)
+				return
+			}
 			if end := preflightFinished(t, bin, root, issueFile(t, issue)); end.Outcome != "passed" {
 				t.Fatalf("a base red on another workflow: %+v, want the run launched and passed", end)
 			}
+		})
+	}
+}
+
+func checkRulesPreflightOrder(t *testing.T) {
+	bin := builtATM(t)
+	for _, c := range []struct{ name, order, why string }{
+		{"compile", "compile, base_green, worker_files, delivery", "compile-red"},
+		{"delivery", "delivery, compile, base_green, worker_files", "no-such-delivery"},
+		{"worker_files", "worker_files, delivery, compile, base_green", "missing-skill.md"},
+		{"base_green", "base_green, worker_files, delivery, compile", "Go on "},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			cfg := atmSet(checkRulesYAML, "delivery", "no-such-delivery") + "compile: 'echo compile-red; exit 1'\n" +
+				"checks: {preflight: [" + c.order + "]}\n"
+			root := repo(t, "git@github.com:owner/repo.git", cfg)
+			fakeGH(t, `[{"workflowName":"Go","conclusion":"failure"}]`, false)
+			out, code := preflightLaunch(t, bin, root, "--harness-arg", "--skill=missing-skill.md", issueFile(t, issue))
+			assertStopped(t, root, out, code, strings.ReplaceAll(c.name, "_", " "), c.why)
 		})
 	}
 }

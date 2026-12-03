@@ -68,7 +68,7 @@ list fails `preflight: config`.
 | `agent_tail_lines` | `20` | The last lines of a failed agent's output kept as its `tail` in `report.json` |
 | `restore_ignored_files` | `true` | With `false`, Checks leaves ignored files as the agent left them: it neither removes the ones it made nor restores the ones it changed |
 | `coverage_env` | `e2e` | When `test` and `e2e` get a fresh `GOCOVERDIR`: `e2e`, when `e2e` is declared; `always`; or `never` |
-| `preflight` | `[base_green, worker_files, delivery, compile]` | The [pre-run checks](how-a-run-flows.md#before-the-run) that run after `config`, which always runs first because it reads this key. Installed texts and `--system-prompt` are read whatever it says |
+| `preflight` | `[base_green, worker_files, delivery, compile]` | The [pre-run checks](how-a-run-flows.md#before-the-run) that run in the declared order after `config`, which always runs first because it reads this key. Installed texts and `--system-prompt` are read whatever it says |
 | `base_green_workflows` | `[]` | The workflows `base green` judges; `[]` judges every one |
 
 ### One key for one run
