@@ -71,16 +71,7 @@ func Run[C any](clone, runDir, sha, base, test string, issue *string, needChange
 		}
 	}
 	if err == nil {
-		err = checkChanges(t.Git, clone, base, issue, c.TestPatterns, needChange && rules.RequireChange, rules, cuts)
-	}
-	if err == nil && test != "" {
-		_, err = t.ReadTest(clone, test)
-	}
-	if err == nil {
-		err = run("install", c.Install)
-	}
-	if err == nil {
-		err = rows(c, run, cover)
+		err = verify(clone, base, test, issue, needChange, c, t, run, cover, cuts)
 	}
 	if err != nil {
 		return result, head, err
@@ -90,6 +81,22 @@ func Run[C any](clone, runDir, sha, base, test string, issue *string, needChange
 		return result, head, nil
 	}
 	return result, head, t.Moved(clone, head, "the commands")
+}
+
+// verify checks the changes against base and the report's test, then runs install and the rows by run.
+func verify[C any](clone, base, test string, issue *string, needChange bool, c config.Config, t Tools[C],
+	run func(name, line string, env ...string) error, cover, cuts []string) error {
+	err := checkChanges(t.Git, clone, base, issue, c.TestPatterns, needChange && c.Checks.RequireChange, c.Checks, cuts)
+	if err == nil && test != "" {
+		_, err = t.ReadTest(clone, test)
+	}
+	if err == nil {
+		err = run("install", c.Install)
+	}
+	if err == nil {
+		err = rows(c, run, cover)
+	}
+	return err
 }
 
 // agentHead is the HEAD the agent left in clone at base commit sha, an error when it made commits and rules do not
