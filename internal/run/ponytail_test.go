@@ -388,6 +388,29 @@ func TestPonytailKeepsACutUnderTheDeliveryRules(t *testing.T) {
 	}
 }
 
+// A repository hook that refuses the cut's commit after the unit's landed leaves no commit and nothing staged.
+func TestPonytailLeavesNoCommitWhenAHookRefusesTheCut(t *testing.T) {
+	root, clone, sha, c := unitDone(t, "echo fixed > a.txt")
+	noIdentity(t)
+	gitT(t, root, "config", "user.name", "Repo Dev")
+	gitT(t, root, "config", "user.email", "dev@example.com")
+	writeFixture(t, filepath.Join(root, ".git", "hooks", "commit-msg"),
+		"#!/bin/sh\n! grep -q '^ponytail:' \"$1\"\n", 0o755)
+	c.DeliveryRules.RunHooks = true
+	t.Setenv("FAKE_PONYTAIL_REPORT", cut)
+	_, err := agent{installed: defaultTexts(t), Agent: c.Agent, dir: t.TempDir()}.ponytail(root, clone, sha,
+		[]proof{unitProof(t, clone, sha)}, fixIssue, c)
+	if err == nil {
+		t.Fatal("want the refused cut commit to fail the step")
+	}
+	if head := gitT(t, clone, "rev-parse", "HEAD"); head != sha {
+		t.Fatalf("a commit was left: HEAD %s, base %s", head, sha)
+	}
+	if staged := gitT(t, clone, "diff", "--cached", "--name-only"); staged != "" {
+		t.Fatalf("the index was left at a commit's tree: %q", staged)
+	}
+}
+
 func TestPonytailDiesWithoutTheRepositoryIdentityBeforeCommitting(t *testing.T) {
 	for _, c := range []struct{ name, email, why string }{
 		{name: "missing", why: "identity"},

@@ -578,7 +578,7 @@ func added(clone, sha, tree string) (int, error) {
 
 // commit commits in clone, on HEAD, the run's unit, tree unit, then the cut, the
 // working tree with a tombstone per finding, as committer makes them, and returns both commits and the tombstones,
-// and shows the commit as a row of the run's screen.
+// and shows the commit as a row of the run's screen. When either fails, HEAD and the index stay as they were.
 func commit(root, clone, unit string, rules config.Delivery, i Issue, found []finding) (commits, tombs []string,
 	err error) {
 	defer func() {
@@ -600,6 +600,10 @@ func commit(root, clone, unit string, rules config.Delivery, i Issue, found []fi
 	for _, f := range found {
 		msg += fmt.Sprintf("\n- %s: %s (%s)", f.File, f.Finding, f.Family)
 	}
+	base, err := git(clone, "rev-parse", "HEAD")
+	if err != nil {
+		return nil, tombs, err
+	}
 	for _, c := range [][2]string{{unit, unitMessage(rules, i)}, {cut, msg}} {
 		_, err = git(clone, "read-tree", c[0])
 		if err == nil {
@@ -610,7 +614,8 @@ func commit(root, clone, unit string, rules config.Delivery, i Issue, found []fi
 			head, err = git(clone, "rev-parse", "HEAD")
 		}
 		if err != nil {
-			return commits, tombs, err
+			_, e := git(clone, "reset", "-q", base)
+			return nil, tombs, errors.Join(err, e)
 		}
 		commits = append(commits, head)
 	}
