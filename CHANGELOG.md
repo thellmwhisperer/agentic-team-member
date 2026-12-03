@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.24.0](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.23.3...v1.24.0) (2026-12-03)
+
+
+### Features
+
+* **run:** read the base branch from .atm.yaml's base_ref key ([#758](https://github.com/thellmwhisperer/agentic-team-member/issues/758)) ([0482e0b](https://github.com/thellmwhisperer/agentic-team-member/commit/0482e0be366a264af7803d6dfc1c90b122bb66e6))
+
 ## [1.23.3](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.23.2...v1.23.3) (2026-12-03)
 
 
