@@ -1,0 +1,18 @@
+schema: 1
+id: T-PONYTAIL-20261203-120949-3
+status: accepted
+category: alien_code
+title: "Quité la carga de toda la configuración en la prueba de reanudación. La prueba pasa directamente el argumento de Codex que comprueba."
+created_at: 2026-12-03
+incident:
+  pattern: "Quité la carga de toda la configuración en la prueba de reanudación. La prueba pasa directamente el argumento de Codex que comprueba."
+  what_went_wrong: "A coding agent wrote it and the ponytail pass cut it before delivery."
+  root_cause: "The coding agent wrote more than the issue needed."
+  rule_established: "Cut by the ponytail pass; it does not come back."
+  evidence:
+    - family: mock_heavy_test
+      example: "Quité la carga de toda la configuración en la prueba de reanudación. La prueba pasa directamente el argumento de Codex que comprueba."
+      artifact: "internal/run/report_rejection_test.go"
+match:
+  family: mock_heavy_test
+  artifact: "internal/run/report_rejection_test.go"

@@ -192,6 +192,7 @@ func configureAgent(root, ref, label string, a *agent, limits *config.Limits) (c
 	}
 	a.Agent, a.root, a.dir = c.Agent, root, runDir(root, label)
 	a.restrictWrites, a.checks = bool(c.Sandbox.RestrictWrites), c.Checks
+	a.harnesses = c.Harnesses
 	c.Limits = *cmp.Or(limits, &c.Limits)
 	a.limits = c.Limits
 	a.decisions = &c.Decisions

@@ -25,7 +25,7 @@ const helloBrief = "Reply with the single word OK and nothing else."
 // Hello says hello to the agent c names the way a run does, with the run's command line and reader, in a
 // temporary directory it removes, with pipes and no terminal, and returns how long it took to answer OK. Its
 // error is the cause, then the agent's last 5 lines.
-func Hello(c config.Agent, limit time.Duration) (time.Duration, error) {
+func Hello(c config.Config, limit time.Duration) (time.Duration, error) {
 	dir, err := os.MkdirTemp("", "atm-hello-")
 	if err != nil {
 		return 0, err
@@ -34,7 +34,7 @@ func Hello(c config.Agent, limit time.Duration) (time.Duration, error) {
 	if _, err := git(dir, "init", "-q"); err != nil {
 		return 0, err
 	}
-	a := agent{Agent: c}
+	a := agent{Agent: c.Agent, harnesses: c.Harnesses}
 	err = a.readTexts()
 	var skill string
 	if err == nil {
@@ -51,7 +51,7 @@ func Hello(c config.Agent, limit time.Duration) (time.Duration, error) {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 	cmd.Dir, cmd.Stdin, cmd.WaitDelay = dir, strings.NewReader(stdin), time.Second
-	cmd.Env = agentEnv()
+	cmd.Env = a.environment()
 	var log bytes.Buffer
 	s := stream{live: func(map[string]any) {}}
 	start := time.Now()
@@ -67,11 +67,12 @@ func Hello(c config.Agent, limit time.Duration) (time.Duration, error) {
 	return helloResult(ctx, err, &log, s.final, took)
 }
 
-// agentEnv is the agent's environment: atm's, but CLAUDE_CODE_CHILD_SESSION.
-func agentEnv() []string {
-	return slices.DeleteFunc(os.Environ(), func(kv string) bool {
-		return strings.HasPrefix(kv, "CLAUDE_CODE_CHILD_SESSION=")
+func (a agent) environment() []string {
+	env := slices.DeleteFunc(os.Environ(), func(kv string) bool {
+		return strings.HasPrefix(kv, "CLAUDE_CODE_CHILD_SESSION=") || // set, the agent's transcripts are off
+			a.scratch != "" && strings.HasPrefix(kv, "TMPDIR=") // this call's scratch is its TMPDIR
 	})
+	return append(append(env, a.harnesses.For(a.Harness).Env...), a.env...)
 }
 
 func helloResult(

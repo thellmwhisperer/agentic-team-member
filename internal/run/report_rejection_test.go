@@ -178,6 +178,7 @@ func TestReportReturnUsesNativeSession(t *testing.T) {
 			t.Setenv("FAKE_AGENT_CALL", call)
 			a := agent{installed: defaultTexts(t), Agent: config.Agent{Harness: harness, Model: "m", Effort: "e"},
 				root: root, dir: t.TempDir()}
+			a.harnesses.Codex.Args = []string{"--sandbox", "workspace-write"}
 			ev, err := a.run(root, "worker", "ponytail", "brief", testFile)
 			if err != nil || ev["rejected"] != noJSON || workerCalls(t, order) != 2 {
 				t.Fatalf("native session did not continue once: %v, %v", ev, err)

@@ -21,7 +21,7 @@ func TestHelloFailsOnCursorErrorResultAfterOK(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("FAKE_AGENT_STREAM", ok+tc.result+"\n")
-			_, err := Hello(config.Agent{Harness: "cursor"}, 5*time.Second)
+			_, err := Hello(config.Config{Agent: config.Agent{Harness: "cursor"}}, 5*time.Second)
 			if tc.want == "" && err != nil || tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)) {
 				t.Fatalf("Hello error = %v, want %q", err, tc.want)
 			}

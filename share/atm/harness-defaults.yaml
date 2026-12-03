@@ -1,0 +1,31 @@
+harnesses:
+  claude:
+    args:
+      - --setting-sources
+      - project
+      - --strict-mcp-config
+      - --permission-mode
+      - acceptEdits
+      - --tools
+      - Read,Edit,Write,Bash,Glob,Grep,Skill
+      - --allowedTools
+      - Read,Edit,Write,Bash,Glob,Grep,Skill
+      - --thinking-display
+      - summarized
+    env: [CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1]
+  codex:
+    args: [--sandbox, workspace-write]
+    env: []
+  opencode:
+    args: [--standalone, --auto]
+    env: []
+  cursor:
+    args: [--trust, --force]
+    env: []
+  pi:
+    args: [--no-extensions, --no-skills, --no-prompt-templates, --no-context-files]
+    env: []
+  hermes:
+    args: [--ignore-rules]
+    env: []
+  acp_permissions: by_path

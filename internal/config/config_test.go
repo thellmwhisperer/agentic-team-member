@@ -5,9 +5,45 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/thellmwhisperer/agentic-team-member/internal/share"
 )
+
+// repoShare is the repository's share/atm, the texts an atm install puts beside the binary.
+var repoShare = func() string {
+	_, file, _, _ := runtime.Caller(0)
+	return filepath.Join(filepath.Dir(file), "..", "..", "share", "atm")
+}()
+
+// TestMain points the installed texts at the repository's share/atm.
+func TestMain(m *testing.M) {
+	share.Dir = func() (string, error) { return repoShare, nil }
+	os.Exit(m.Run())
+}
+
+// FactoryPolicy is the policy share/atm installs: the harness flags and environment main compiled in before them.
+func FactoryPolicy() Policy {
+	var p Policy
+	tools := "Read,Edit,Write,Bash,Glob,Grep,Skill"
+	p.Harnesses = HarnessPolicy{
+		Claude: HarnessOptions{Args: []string{"--setting-sources", "project", "--strict-mcp-config",
+			"--permission-mode", "acceptEdits", "--tools", tools, "--allowedTools", tools,
+			"--thinking-display", "summarized"}, Env: []string{"CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1"}},
+		Codex:    HarnessOptions{Args: []string{"--sandbox", "workspace-write"}, Env: []string{}},
+		Opencode: HarnessOptions{Args: []string{"--standalone", "--auto"}, Env: []string{}},
+		Cursor:   HarnessOptions{Args: []string{"--trust", "--force"}, Env: []string{}},
+		Pi: HarnessOptions{Args: []string{"--no-extensions", "--no-skills", "--no-prompt-templates",
+			"--no-context-files"}, Env: []string{}},
+		Hermes:         HarnessOptions{Args: []string{"--ignore-rules"}, Env: []string{}},
+		ACPPermissions: "by_path",
+	}
+	p.Checks, p.PonytailRules, p.Decisions = DefaultChecks(), DefaultPonytailRules(), DefaultDecisions()
+	p.Sandbox.From = filepath.Join(repoShare, "defaults.yaml")
+	return p
+}
 
 const complete = `install: npm ci
 test: npm test
@@ -39,9 +75,9 @@ func TestLoadLayersEachOverrideTheOneBefore(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := Config{
+		Policy:  FactoryPolicy(),
 		Limits:  DefaultLimits(),
 		Agent:   Agent{Harness: "codex", Model: "gpt-6-mini", Effort: "low"},
-		Policy:  Policy{Checks: DefaultChecks(), PonytailRules: DefaultPonytailRules(), Decisions: DefaultDecisions()},
 		Install: "npm ci", Test: "npm test", RetiredTestFile: "npx vitest run {file}",
 		TestPatterns: []string{"**/*.test.ts"}, DocsPatterns: []string{}, Ponytail: true,
 	}
@@ -157,5 +193,19 @@ func TestLoadRejectsUnknownHarness(t *testing.T) {
 	write(t, filepath.Join(root, ".atm.yaml"), complete)
 	if _, err := Load(root, t.TempDir(), Agent{Harness: "aider"}); err == nil || !strings.Contains(err.Error(), "aider") {
 		t.Fatalf("want an unknown harness error, got %v", err)
+	}
+}
+
+func TestLoadWithoutShippedHarnessDefaultsNamesTheFileAndInstallSh(t *testing.T) {
+	dir := t.TempDir()
+	share.Dir = func() (string, error) { return dir, nil }
+	t.Cleanup(func() { share.Dir = func() (string, error) { return repoShare, nil } })
+	write(t, filepath.Join(dir, "defaults.yaml"), "sandbox:\n  write_allowed: any\n")
+	root := t.TempDir()
+	write(t, filepath.Join(root, ".atm.yaml"), complete)
+	_, err := Load(root, t.TempDir(), Agent{})
+	if err == nil || !strings.Contains(err.Error(), filepath.Join(dir, "harness-defaults.yaml")) ||
+		!strings.Contains(err.Error(), "install.sh") {
+		t.Fatalf("want an error naming the missing harness-defaults.yaml and install.sh, got %v", err)
 	}
 }

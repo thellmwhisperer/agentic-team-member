@@ -62,7 +62,7 @@ func fakeHermes() int {
 		return 3
 	}
 	_, tty := os.Open("/dev/tty")
-	f := fakeACP{in: bufio.NewScanner(os.Stdin), call: obj{"args": os.Args[1:], "tty": tty == nil},
+	f := fakeACP{in: bufio.NewScanner(os.Stdin), call: obj{"args": os.Args[1:], "env": os.Environ(), "tty": tty == nil},
 		save: os.Getenv("FAKE_ACP_CALL")}
 	f.in.Buffer(nil, 1<<24)
 	f.fail, f.message, _ = strings.Cut(os.Getenv("FAKE_ACP_FAIL"), ":")
