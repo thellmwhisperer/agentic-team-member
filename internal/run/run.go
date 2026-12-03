@@ -295,7 +295,7 @@ func (a agent) unit(r *verdict, root, dir, sha, text string, c config.Config, ke
 		})
 	}}, after...)
 	for n := 0; n < len(steps); n++ {
-		if n == 0 || r.FailedNode == "agent" {
+		if n == 0 {
 			r.keep(a.dir, dir, *keep, 1, report, c.Decisions)
 		}
 		if r.err == nil {

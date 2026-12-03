@@ -16,25 +16,25 @@ import (
 // --resume: its issue, as given and as first read, base ref and base commit, the unit it failed at with its
 // agent's report, and work.bundle: the unit's work as one commit on the base.
 type resumePoint struct {
-	Cuts       []string       `json:"cuts,omitempty"`
-	Issue      string         `json:"issue"`
-	Original   *Issue         `json:"original"`
-	BaseRef    string         `json:"base_ref"`
-	Base       string         `json:"base"`
-	Unit       int            `json:"unit"`
-	Report     map[string]any `json:"report"`
-	run        string         // the run that kept it
-	FailedNode string         `json:"failed_node,omitempty"`
-	Finding    string         `json:"finding,omitempty"`
-	FailedRow  string         `json:"failed_row,omitempty"`
-	E2EOutput  string         `json:"e2e_output,omitempty"`
-	Session    string         `json:"session_id,omitempty"`
-	Agent      config.Agent   `json:"agent,omitempty"`
-	Args       []string       `json:"harness_args,omitempty"`
-	Env        []string       `json:"env,omitempty"`
+	Cuts      []string       `json:"cuts,omitempty"`
+	Issue     string         `json:"issue"`
+	Original  *Issue         `json:"original"`
+	BaseRef   string         `json:"base_ref"`
+	Base      string         `json:"base"`
+	Unit      int            `json:"unit"`
+	Report    map[string]any `json:"report"`
+	run       string         // the run that kept it
+	FailedRow string         `json:"failed_row,omitempty"`
+	E2EOutput string         `json:"e2e_output,omitempty"`
+	Session   string         `json:"session_id,omitempty"`
+	Agent     config.Agent   `json:"agent,omitempty"`
+	Args      []string       `json:"harness_args,omitempty"`
+	Env       []string       `json:"env,omitempty"`
 
 	SystemPrompt  *runSystemPrompt            `json:"system_prompt,omitempty"`
 	TextOverrides map[string]*runSystemPrompt `json:"text_overrides,omitempty"`
+
+	failedNode, finding string // from the saved run's report.json
 }
 
 // keepWork writes p and the work in clone, on HEAD, to resume/ in the run's directory dir. The work leaves the
@@ -83,7 +83,6 @@ func (r *verdict) resumable(dir string, d config.Decisions) {
 		var p resumePoint
 		r.Resumable = err == nil && json.Unmarshal(b, &p) == nil
 		if r.Resumable {
-			p.FailedNode, p.Finding = r.FailedNode, r.Reason
 			p.FailedRow, p.E2EOutput = "", ""
 			for _, cmd := range r.checkCommands {
 				if r.FailedNode == "checks" && cmd.Result == "failed" {
@@ -115,7 +114,7 @@ func (p *resumePoint) worker(a agent, ev map[string]any) {
 func (p resumePoint) prompt(a agent) (string, error) {
 	text, err := renderBrief(a.installedText("resume-prompt"), struct {
 		FailedNode, Finding, E2EOutput, Scratch string
-	}{p.FailedNode, p.Finding, p.E2EOutput, filepath.Join(a.dir, "worker-scratch")})
+	}{p.failedNode, p.finding, p.E2EOutput, filepath.Join(a.dir, "worker-scratch")})
 	return strings.TrimSuffix(text, "\n"), err
 }
 
@@ -141,7 +140,7 @@ func (a agent) resumeTurn(r *verdict, clone, text string, p resumePoint) (map[st
 		savedReport = "missing"
 	}
 	ev := map[string]any{"report": savedReport, "session_id": p.Session}
-	failedAgent := p.FailedNode == "agent"
+	failedAgent := p.failedNode == "agent"
 	step := "e2e"
 	if failedAgent {
 		step = "agent"
@@ -218,7 +217,11 @@ func resumeFrom(root, label string) (p resumePoint, err error) {
 	if _, err := os.Stat(dir); err != nil {
 		return p, fmt.Errorf("no run %s", label)
 	}
-	var r struct{ Resumable bool }
+	var r struct {
+		Resumable  bool
+		FailedNode string `json:"failed_node"`
+		Reason     string
+	}
 	b, _ := os.ReadFile(filepath.Join(dir, "report.json")) // none: it failed before its first node
 	_ = json.Unmarshal(b, &r)
 	if b, err = os.ReadFile(filepath.Join(dir, "resume", "resume.json")); r.Resumable && err == nil {
@@ -233,7 +236,7 @@ func resumeFrom(root, label string) (p resumePoint, err error) {
 	if _, err := git(root, "rev-parse", "--verify", "-q", p.Base+"^{commit}"); err != nil {
 		return p, fmt.Errorf("cannot resume run %s: the repository no longer has its base commit %s", label, p.Base)
 	}
-	p.run = label
+	p.run, p.failedNode, p.finding = label, r.FailedNode, r.Reason
 	return p, nil
 }
 

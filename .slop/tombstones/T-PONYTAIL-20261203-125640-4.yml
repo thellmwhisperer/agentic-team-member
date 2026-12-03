@@ -1,0 +1,18 @@
+schema: 1
+id: T-PONYTAIL-20261203-125640-4
+status: accepted
+category: alien_code
+title: "Quité la condición redundante para guardar el trabajo tras un fallo del agente. Ese fallo ya llega a la primera vuelta del bucle."
+created_at: 2026-12-03
+incident:
+  pattern: "Quité la condición redundante para guardar el trabajo tras un fallo del agente. Ese fallo ya llega a la primera vuelta del bucle."
+  what_went_wrong: "A coding agent wrote it and the ponytail pass cut it before delivery."
+  root_cause: "The coding agent wrote more than the issue needed."
+  rule_established: "Cut by the ponytail pass; it does not come back."
+  evidence:
+    - family: speculative_hardening
+      example: "Quité la condición redundante para guardar el trabajo tras un fallo del agente. Ese fallo ya llega a la primera vuelta del bucle.\nissue_sentence: `decisions.askable_steps`, `decisions.resumable_steps: [agent]` and `decisions.resume_any_unit: true`: a run failed at the agent step asks and resumes, at unit 2 too."
+      artifact: "internal/run/run.go"
+match:
+  family: speculative_hardening
+  artifact: "internal/run/run.go"

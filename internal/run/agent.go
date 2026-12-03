@@ -207,8 +207,13 @@ func (a agent) run(clone, name, skill, brief string, check func(map[string]any) 
 	}
 	fallback := config.DefaultDecisions()
 	ev["rejected"] = invalid.Error()
-	for range cmp.Or(a.decisions, &fallback).ReportRetries {
-		if logErr := logRejection(path, invalid); logErr != nil {
+	for retries := cmp.Or(a.decisions, &fallback).ReportRetries; retries > 0 && invalid != nil; retries-- {
+		f, logErr := os.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0)
+		if logErr == nil {
+			logErr = errors.Join(json.NewEncoder(f).Encode(map[string]any{"type": "report_rejected", "error": invalid.Error()}),
+				f.Close())
+		}
+		if logErr != nil {
 			return ev, errors.Join(err, logErr)
 		}
 		prompt := a.text("rejection-message", "Your final message was rejected: "+invalid.Error()+
@@ -222,28 +227,16 @@ func (a agent) run(clone, name, skill, brief string, check func(map[string]any) 
 			argv, stdin = a.argv(clone, dir, final, s.final+"\n"+prompt)
 		}
 		s, exit, cause, err = a.exec(clone, path, argv, stdin, true)
-		if invalid, err = a.reported(name, path, final, exit, cause, err, s, check, ev); invalid == nil {
-			break
-		}
+		invalid, err = a.reported(name, path, final, exit, cause, err, s, check, ev)
 	}
 	if invalid != nil {
 		return ev, reportError{err}
 	}
-	if err != nil {
-		return ev, err
-	}
-	delete(ev, "exit")
-	delete(ev, "tail")
-	return ev, nil
-}
-
-func logRejection(path string, invalid error) error {
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0o666)
 	if err == nil {
-		err = errors.Join(json.NewEncoder(f).Encode(map[string]any{"type": "report_rejected", "error": invalid.Error()}),
-			f.Close())
+		delete(ev, "exit")
+		delete(ev, "tail")
 	}
-	return err
+	return ev, err
 }
 
 // askError is an agent failure the launcher answers: a write outside the clone, or an exit with an error.
