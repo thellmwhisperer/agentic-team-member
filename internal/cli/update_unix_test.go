@@ -143,6 +143,27 @@ func TestUpdateReplacesTheBinaryWithTheLatestRelease(t *testing.T) {
 	assertReleaseTexts(t, share, editedDefaults)
 }
 
+// installedDefaults is the defaults.yaml install.sh writes: today's policy, every key of it.
+const installedDefaults = "sandbox:\n  write_allowed: any\ndelivery:\n  branch: 'atm/{slug40}-{time}'\n" +
+	"  commit_message: 'chore: {title}'\n  commit_hooks: skip\n  agent_may_commit: false\n" +
+	"  checks_may_commit: false\n  allowed_authors: [repository]\n  refuse_localhost_identity: true\n" + `checks:
+  order: [test, e2e, typecheck, lint]
+  stop_on_first_red: true
+  extra: {}
+  require_change: true
+  guard_test_count: true
+  test_count_languages: [go]
+  removal_phrases: [remove, remove the, remove test, remove the test, remove subtest, remove the subtest,
+    delete, delete the, delete test, delete the test, delete subtest, delete the subtest]
+  require_test_file: true
+  failure_tail_lines: 60
+  agent_tail_lines: 20
+  restore_ignored_files: true
+  coverage_env: e2e
+  preflight: [base_green, worker_files, delivery, compile]
+  base_green_workflows: []
+`
+
 // editedDefaults is a defaults.yaml the machine's owner changed from the one install.sh writes.
 const editedDefaults = "sandbox:\n  write_allowed: [clone, scratch]\n"
 
@@ -345,10 +366,7 @@ func TestInstallShInstallsTheLatestRelease(t *testing.T) {
 		t.Fatal(err)
 	}
 	installV2(t, prefix)
-	const defaults = "sandbox:\n  write_allowed: any\ndelivery:\n  branch: 'atm/{slug40}-{time}'\n" +
-		"  commit_message: 'chore: {title}'\n  commit_hooks: skip\n  agent_may_commit: false\n" +
-		"  checks_may_commit: false\n  allowed_authors: [repository]\n  refuse_localhost_identity: true\n"
-	assertReleaseTexts(t, share, defaults)
+	assertReleaseTexts(t, share, installedDefaults)
 	writeDefaults(t, share, editedDefaults) // the owner's defaults.yaml outlives a reinstall
 	installV2(t, prefix)
 	assertReleaseTexts(t, share, editedDefaults)

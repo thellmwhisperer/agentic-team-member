@@ -91,6 +91,22 @@ delivery:
   checks_may_commit: false
   allowed_authors: [repository]
   refuse_localhost_identity: true
+checks:
+  order: [test, e2e, typecheck, lint]
+  stop_on_first_red: true
+  extra: {}
+  require_change: true
+  guard_test_count: true
+  test_count_languages: [go]
+  removal_phrases: [remove, remove the, remove test, remove the test, remove subtest, remove the subtest,
+    delete, delete the, delete test, delete the test, delete subtest, delete the subtest]
+  require_test_file: true
+  failure_tail_lines: 60
+  agent_tail_lines: 20
+  restore_ignored_files: true
+  coverage_env: e2e
+  preflight: [base_green, worker_files, delivery, compile]
+  base_green_workflows: []
 EOF
   )
 fi

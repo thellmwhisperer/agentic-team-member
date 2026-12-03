@@ -16,10 +16,10 @@ import (
 
 // preflightHelp is what atm run checks before it hands a run to the background process (#506).
 const preflightHelp = `Before the run, atm run checks what it stands on and exits 2 at the first check that fails,
-with no clone, no run directory and no agent:
+with no clone, no run directory and no agent. config runs first; checks.preflight lists the others that run:
   config        .atm.yaml as the base ref has it, which the run uses; a working tree's that differs gets a warning
   base green    the latest completed CI run of each workflow on the base ref's head passed or was skipped,
-                as GitHub says;
+                as GitHub says; only checks.base_green_workflows when it names some;
                 skipped when origin is not on GitHub
   worker files  each file a --harness-arg flag names, as --settings or --skill, exists in the base tree
                 (saved base on resume) or is an absolute readable file
@@ -67,24 +67,27 @@ func preflight(root string, ref *string, from resumePoint, a *agent, args, skips
 			}
 			return err
 		}},
-		{"base green", func() error { return baseGreen(sha, c.Limits.HelperTimeout) }},
+		{"base green", func() error { return baseGreen(sha, c.Checks.BaseGreenWorkflows, c.Limits.HelperTimeout) }},
 		{"worker files", func() error {
 			if err := workerFiles(root, cmp.Or(from.Base, sha), args); err != nil {
 				return err
 			}
-			if err := textFlags(a, from, c); err != nil {
-				return err
-			}
-			return a.readPrompts()
+			return textFlags(a, from, c)
 		}},
 		{"delivery", func() error { // sh runs it: its first word is a command sh finds, on PATH or its own
 			return deliveryOnPath(skipping(c, skips).Delivery, c.Limits.HelperTimeout)
 		}},
 		{"compile", func() error { return compile(root, cmp.Or(from.Base, sha), c.Compile, c.Limits.HelperTimeout) }},
 	} {
+		if check.name != "config" && !slices.Contains(c.Checks.Preflight, strings.ReplaceAll(check.name, " ", "_")) {
+			continue // checks.preflight leaves it out; config runs first, as it reads that key
+		}
 		if err := check.fn(); err != nil {
 			return "", fmt.Errorf("preflight: %s: %w", check.name, err)
 		}
+	}
+	if err := a.readPrompts(); err != nil { // the run sends them, whatever checks.preflight says
+		return "", fmt.Errorf("preflight: worker files: %w", err)
 	}
 	return configBase, nil
 }
@@ -222,9 +225,10 @@ func baseYAML(root, ref string) (string, bool, error) {
 	return "", false, err
 }
 
-// baseGreen is why commit sha is not green: the latest completed run of one of its workflows did not pass, or
-// none completed, as GitHub says in one call. A repository whose origin is not on GitHub skips it, saying so.
-func baseGreen(sha string, limit time.Duration) error {
+// baseGreen is why commit sha is not green: the latest completed run of one of its workflows, of workflows when
+// it names some, did not pass, or none completed, as GitHub says in one call. A repository whose origin is not on
+// GitHub skips it, saying so.
+func baseGreen(sha string, workflows []string, limit time.Duration) error {
 	repo := GitHubRepo()
 	if repo == "" {
 		fmt.Fprintln(os.Stderr, "preflight: base green: skipped, origin is not on GitHub")
@@ -236,6 +240,9 @@ func baseGreen(sha string, limit time.Duration) error {
 	if err == nil {
 		err = json.Unmarshal([]byte(out), &runs)
 	}
+	runs = slices.DeleteFunc(runs, func(r struct{ WorkflowName, Conclusion string }) bool {
+		return len(workflows) > 0 && !slices.Contains(workflows, r.WorkflowName)
+	})
 	if err == nil && len(runs) == 0 {
 		err = fmt.Errorf("no completed CI run on %s", sha)
 	}

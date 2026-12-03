@@ -174,7 +174,7 @@ func configureAgent(root, ref, label string, a *agent, limits *config.Limits) (c
 		return config.Config{}, err
 	}
 	a.Agent, a.root, a.dir = c.Agent, root, runDir(root, label)
-	a.restrictWrites = bool(c.Sandbox.RestrictWrites)
+	a.restrictWrites, a.checks = bool(c.Sandbox.RestrictWrites), c.Checks
 	c.Limits = *cmp.Or(limits, &c.Limits)
 	a.limits = c.Limits
 	return c, nil
@@ -405,7 +405,7 @@ func (a agent) runUnit(dir, text string, keep *resumePoint) (map[string]any, err
 	ev := map[string]any{}
 	_, err := w.reviewScratch("worker") // the one writeBrief names
 	if err == nil {
-		ev, err = w.run(dir, "worker", "", text, testFile)
+		ev, err = w.run(dir, "worker", "", text, a.reportCheck())
 	}
 	// A diff never goes for its report's format: without one, the unit goes to Checks with no test file.
 	if errors.As(err, &reportError{}) {
@@ -456,7 +456,7 @@ func deliver(r *verdict, root, clone, sha, base, line string, rules config.Deliv
 		took := timed(func() {
 			ctx, cancel := withLimit(ctx, r.Limits.DeliveryTimeout, "delivery_timeout")
 			defer cancel()
-			tail, _, err = teeRun(ctx, io.MultiWriter(f, screen), clone, line, "ATM_TITLE="+i.Title, "ATM_ISSUE="+issue,
+			tail, _, err = teeRun(ctx, io.MultiWriter(f, screen), clone, line, outputTail, "ATM_TITLE="+i.Title, "ATM_ISSUE="+issue,
 				"ATM_ISSUE_TEXT="+i.Text, "ATM_INTENT="+intent(i.Text, tombs), "ATM_BRANCH="+branch,
 				"ATM_CLONE="+clone, "ATM_REPORT="+r.path, "ATM_PONYTAIL="+cuts)
 		})

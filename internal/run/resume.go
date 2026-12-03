@@ -165,7 +165,7 @@ func (a agent) afterE2E(r *verdict, clone string, p resumePoint) (map[string]any
 		if err == nil {
 			stream, exit, cause, runErr := a.exec(clone, path, argv, stdin, false)
 			var invalid error
-			invalid, err = a.reported("worker", path, final, exit, cause, runErr, stream, testFile, ev)
+			invalid, err = a.reported("worker", path, final, exit, cause, runErr, stream, a.reportCheck(), ev)
 			ev["report"] = savedReport
 			if invalid != nil {
 				delete(ev, "exit")

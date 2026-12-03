@@ -58,7 +58,7 @@ type node struct {
 	AgentModel *string `json:"agent_model,omitempty"`
 	Result     string  `json:"result"`
 	Exit       string  `json:"exit,omitempty"` // how its agent ended, when it failed after it ran
-	Tail       *string `json:"tail,omitempty"` // the last 20 lines that agent wrote, stdout and stderr
+	Tail       *string `json:"tail,omitempty"` // checks.agent_tail_lines: the last lines that agent wrote
 	span
 	Kept          *bool          `json:"kept,omitempty"` // the ponytail decision, absent until it decides
 	Reason        *string        `json:"reason,omitempty"`
@@ -111,7 +111,7 @@ type cmdResult struct {
 	Name    string `json:"name"`
 	Command string `json:"command"`
 	Result  string `json:"result"`
-	Tail    string `json:"tail"` // the last 60 lines of its output
+	Tail    string `json:"tail"` // the last checks.failure_tail_lines lines of its output
 	span
 }
 

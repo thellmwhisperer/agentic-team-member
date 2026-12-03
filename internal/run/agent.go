@@ -50,6 +50,7 @@ type agent struct {
 	scratch          string // the call's scratch directory, also its TMPDIR
 	restrictWrites   bool
 	limits           config.Limits
+	checks           config.Checks // the run's: its report rule and the output its failure keeps
 	root, dir        string
 	follow           bool // atm run --follow: the launching process watches the run itself
 	// installed are the defaults installed beside atm, by text name.
@@ -393,7 +394,7 @@ func (a agent) exec(
 		return nil, "", "", err
 	}
 	s := a.newStream(clone, cmd.Environ())
-	s.restrictWrites = a.restrictWrites
+	s.restrictWrites, s.tailLines = a.restrictWrites, a.checks.AgentTailLines
 	if limit := a.limits.Hang; limit > 0 {
 		s.started = func(pid int) { go watchHang(ctx, hang, pid, &s.heard, limit) }
 	}
@@ -444,6 +445,15 @@ func report(final string, check func(map[string]any) error) (map[string]any, err
 		return nil, errors.New("agent left no report: no JSON object in its final message")
 	}
 	return r, check(r)
+}
+
+// reportCheck is how the implementing agent's report is checked: testFile, unless checks.require_test_file is
+// false.
+func (a agent) reportCheck() func(map[string]any) error {
+	if a.checks.RequireTestFile {
+		return testFile
+	}
+	return func(map[string]any) error { return nil }
 }
 
 // testFile checks the implementing agent's report r names its test file: ATM never guesses it.
@@ -507,6 +517,7 @@ func exclude(clone, pattern string) error {
 // Live gets what each line tells the screen.
 type stream struct {
 	restrictWrites bool
+	tailLines      int // how many of its last lines tail keeps
 
 	final   string
 	model   string   // first model named by this invocation's stream; never the requested model
@@ -553,7 +564,7 @@ func (s *stream) read(cmd *exec.Cmd, log, stderr io.Writer, harness string) erro
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		s.tail = append(s.tail, line)
-		s.tail = s.tail[max(0, len(s.tail)-20):]
+		s.tail = s.tail[max(0, len(s.tail)-s.tailLines):]
 		b := []byte(line)
 		if !json.Valid(b) {
 			b, _ = json.Marshal(line)

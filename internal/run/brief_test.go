@@ -119,7 +119,7 @@ func TestSuiteRunsOnce(t *testing.T) {
 	if err == nil {
 		err = yaml.Unmarshal(b, &c)
 	}
-	if err != nil || c.Test != "scripts/test.sh" || c.TestFile == "" {
+	if err != nil || c.Test != "scripts/test.sh" || c.RetiredTestFile == nil {
 		t.Fatalf("want ATM's .atm.yaml with test scripts/test.sh and a test_file, got %+v, %v", c, err)
 	}
 	for _, typ := range []string{"", "fix", "feature", "greenfield", "refactor", "tests", "docs", "chore", "unknown"} {

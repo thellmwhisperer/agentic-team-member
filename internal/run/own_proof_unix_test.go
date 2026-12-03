@@ -3,6 +3,7 @@
 package run
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -29,10 +30,11 @@ func TestOwnProofDoesNotReuseCachedResult(t *testing.T) {
 	if err == nil {
 		err = yaml.Unmarshal(b, &own)
 	}
-	if err != nil || own.TestFile == "" {
-		t.Fatalf("want ATM's .atm.yaml with a test_file, got %q, %v", own.TestFile, err)
+	if err != nil || own.RetiredTestFile == nil {
+		t.Fatalf("want ATM's .atm.yaml with a test_file, got %v, %v", own.RetiredTestFile, err)
 	}
-	atm := strings.Replace(atmSet(atmYAML, "test_file", own.TestFile), `"**/*_test.sh"`, `"**/*_test.go"`, 1)
+	atm := strings.Replace(atmSet(atmYAML, "test_file", fmt.Sprint(own.RetiredTestFile)), `"**/*_test.sh"`,
+		`"**/*_test.go"`, 1)
 	atm = atmSet(atm, "test", "go test -count=1 ./p")
 	top := gitT(t, repo(t, "https://example.com/owner/repo.git", atm), "rev-parse", "--show-toplevel")
 	stopServing(t, top)

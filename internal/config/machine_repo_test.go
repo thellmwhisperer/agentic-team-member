@@ -63,7 +63,7 @@ func machineRepoConfig(t *testing.T, origin string) {
 		Limits:  config.DefaultLimits(),
 		Agent:   config.Agent{Harness: "codex", Model: "repository-model", Effort: "medium"},
 		Install: "install-command", Test: "test-command", E2E: "e2e-command", Compile: "compile-command",
-		Typecheck: "typecheck-command", Lint: "lint-command", TestFile: "test-command {file}",
+		Typecheck: "typecheck-command", Lint: "lint-command", RetiredTestFile: "test-command {file}",
 		TestPatterns: []string{"**/*_test.go"}, DocsPatterns: []string{"**/*.md", "docs/**"},
 		Delivery: "delivery-command", Ponytail: true, Policy: deliveryPolicy("delivery-command"),
 		RetiredAgentTimeout: "retired-agent", RetiredCheckTimeout: "retired-check",
@@ -117,5 +117,6 @@ func deliveryPolicy(command string) config.Policy {
 	var p config.Policy
 	p.DeliveryRules = config.BuiltInDelivery()
 	p.DeliveryRules.Command = command
+	p.Checks = config.DefaultChecks()
 	return p
 }

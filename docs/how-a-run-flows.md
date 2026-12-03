@@ -27,7 +27,8 @@ to standard error. Interrupting the stream exits 1 and leaves the run going;
 `atm run`, `--resume` too, checks what the run stands on before it hands the
 run to the background process. The first check that fails stops the launch
 with exit 2, `atm: preflight: <check>: <why>` on standard error, no clone, no
-run directory and no agent. `atm run --help` lists them. ATM fetches the
+run directory and no agent. `atm run --help` lists them. `config` runs first;
+[`checks.preflight`](configuration.md#check-rules) lists the others that run. ATM fetches the
 run's [base branch](configuration.md#atmyaml) from `origin` itself, stops if fetching fails, and resolves
 `origin/<base-ref>` once. Configuration, CI and a fresh clone use that commit.
 On resume, configuration and the clone use the saved base commit instead.
@@ -104,7 +105,8 @@ any untracked `ponytail` or `ponytail-review` skill a slop detector pass left in
 the clone, and passes no `--skill` to `pi`. Every line the agent writes
 goes to `worker.jsonl`, and its stderr to `worker.stderr.txt` too, as it is
 written. Its report is the last JSON
-object of its final message and must include `test_file`, which may be empty.
+object of its final message and must include `test_file`, which may be empty,
+unless [`checks.require_test_file`](configuration.md#check-rules) is `false`.
 When named, ATM checks that the file is inside the clone and records its
 contents to protect it during a slop detector cut. The configured suite runs
 the tests. With `sandbox.write_allowed: [clone, scratch]`, ATM checks each
@@ -277,7 +279,8 @@ first stage the completed work and reject it with `no change to prove` when
 there are no changes from the run's base commit. They also validate the
 reported test file before running commands. Checks then run `install` again
 (the agent may have changed dependencies), and run
-`test`, `e2e`, `typecheck` and `lint`, empty ones skipped. In this repository
+`test`, `e2e`, `typecheck` and `lint`, empty ones skipped. Each rule of this
+section is a [`checks`](configuration.md#check-rules) key with today's value as its default. In this repository
 `e2e` runs `scripts/cover-diff.sh` on the counters `test`
 wrote in ATM's fresh `GOCOVERDIR`. Which lines fail,
 and the ways out, are under [`e2e`](configuration.md#atmyaml). The first
