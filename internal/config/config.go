@@ -366,13 +366,7 @@ func MachineRepo(root, home string, flags Agent) (Config, error) {
 func load(project, home string, flags Agent,
 	decodeProject func(*Config, machine) (map[string]any, error)) (Config, error) {
 	c := Config{Ponytail: true}
-	// The shipped harness defaults also cover installations whose preserved defaults.yaml predates them.
-	text, err := share.Read("harness-defaults.yaml")
-	if err != nil {
-		return c, err
-	}
-	dir, _ := share.Dir()
-	shipped, err := decodeBytes(filepath.Join(dir, "harness-defaults.yaml"), []byte(text), &c.Policy)
+	shipped, err := decodeHarnessDefaults(&c.Policy)
 	if err != nil {
 		return c, err
 	}
@@ -416,14 +410,8 @@ func load(project, home string, flags Agent,
 	if err := c.Decisions.validate(project); err != nil {
 		return c, err
 	}
-	var missing []string
-	for _, k := range required {
-		if _, ok := keys[k]; !ok {
-			missing = append(missing, k)
-		}
-	}
-	if len(missing) > 0 {
-		return c, fmt.Errorf("config incomplete: %s lacks %s", project, strings.Join(missing, ", "))
+	if err := requiredError(project, keys); err != nil {
+		return c, err
 	}
 	if err := c.Checks.invalid(); err != nil {
 		return c, err
@@ -439,6 +427,31 @@ func (c *Config) takeRuns() {
 	if runs := c.PonytailRules.runs; runs != nil {
 		c.Ponytail, c.PonytailRules.runs = *runs, nil
 	}
+}
+
+// requiredError names the required keys that keys, the project's, lacks.
+func requiredError(project string, keys map[string]any) error {
+	var missing []string
+	for _, k := range required {
+		if _, ok := keys[k]; !ok {
+			missing = append(missing, k)
+		}
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("config incomplete: %s lacks %s", project, strings.Join(missing, ", "))
+	}
+	return nil
+}
+
+// decodeHarnessDefaults decodes the shipped harness-defaults.yaml over p and returns its keys. The shipped harness
+// defaults also cover installations whose preserved defaults.yaml predates them.
+func decodeHarnessDefaults(p *Policy) (map[string]any, error) {
+	text, err := share.Read("harness-defaults.yaml")
+	if err != nil {
+		return nil, err
+	}
+	dir, _ := share.Dir()
+	return decodeBytes(filepath.Join(dir, "harness-defaults.yaml"), []byte(text), p)
 }
 
 // override decodes set, key=value with a dotted key, over p. The key must be in the installed or shipped defaults;
