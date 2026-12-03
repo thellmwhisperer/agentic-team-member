@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -35,8 +36,9 @@ type Policy struct {
 		RestrictWrites writeScope `yaml:"write_allowed"`
 		From           string     `yaml:"-"`
 	} `yaml:"sandbox"`
-	DeliveryRules Delivery `yaml:"delivery"`
-	Checks        Checks   `yaml:"checks"`
+	DeliveryRules Delivery      `yaml:"delivery"`
+	Checks        Checks        `yaml:"checks"`
+	PonytailRules PonytailRules `yaml:"ponytail"`
 }
 
 // Delivery is how a run commits and delivers its work. In .atm.yaml a scalar is its command alone.
@@ -143,6 +145,48 @@ func (k Checks) invalid() error {
 	return nil
 }
 
+// PonytailRules is the ponytail area: what counts as a valid ponytail cut, and where it leaves its record. In
+// .atm.yaml the key may instead be true or false, whether ponytail runs at all.
+type PonytailRules struct {
+	RequireShorterDiff bool     `yaml:"require_shorter_diff"`
+	RequireFinding     bool     `yaml:"require_finding"`
+	MayAddFiles        bool     `yaml:"may_add_files"`
+	MayDeleteFiles     bool     `yaml:"may_delete_files"`
+	Families           []string `yaml:"families"`       // the slop families a finding may name
+	MaxRechecks        uint     `yaml:"max_rechecks"`   // the checks run again at most this many times per cut file
+	TombstonesDir      string   `yaml:"tombstones_dir"` // repository-relative
+	CommitMessage      string   `yaml:"commit_message"` // {n} is the number of cuts; it also recognises the commit
+	runs               *bool    // the true or false .atm.yaml gave instead
+}
+
+// DefaultPonytailRules is the ponytail area when no file sets it.
+func DefaultPonytailRules() PonytailRules {
+	return PonytailRules{RequireShorterDiff: true, RequireFinding: true, Families: []string{"agent_artifact_in_repo",
+		"documented_as_convention", "environment_layout_coupling", "format_churn", "inline_foreign_language",
+		"mock_heavy_test", "runtime_dependency", "self_validating_test", "speculative_feature", "speculative_hardening",
+		"subprocess_foreign_interpreter", "test_weakening"}, MaxRechecks: 2, TombstonesDir: ".slop/tombstones",
+		CommitMessage: "ponytail: {n} cuts"}
+}
+
+type ponytailRules PonytailRules
+
+func (p *PonytailRules) UnmarshalYAML(node *yaml.Node) error {
+	if node.Kind == yaml.ScalarNode {
+		var on bool
+		p.runs = &on
+		return node.Decode(&on)
+	}
+	fields := reflect.VisibleFields(reflect.TypeFor[ponytailRules]())
+	for n := 0; n+1 < len(node.Content); n += 2 {
+		if key := node.Content[n]; !slices.ContainsFunc(fields, func(f reflect.StructField) bool {
+			return f.Tag.Get("yaml") == key.Value
+		}) {
+			return fmt.Errorf("line %d: ponytail has no key %s", key.Line, key.Value)
+		}
+	}
+	return node.Decode((*ponytailRules)(p))
+}
+
 type writeScope bool
 
 func (w *writeScope) UnmarshalYAML(node *yaml.Node) error {
@@ -172,8 +216,8 @@ type Config struct {
 	Lint         string   `yaml:"lint"`
 	TestPatterns []string `yaml:"test_patterns"`
 	DocsPatterns []string `yaml:"docs_patterns"`
-	Delivery     string   `yaml:"-"`        // DeliveryRules.Command, which only .atm.yaml sets
-	Ponytail     bool     `yaml:"ponytail"` // optional, true by default
+	Delivery     string   `yaml:"-"` // DeliveryRules.Command, which only .atm.yaml sets
+	Ponytail     bool     `yaml:"-"` // .atm.yaml's ponytail: true or false, true by default
 	// Retired keys: a .atm.yaml that still has them loads, and they limit nothing.
 	RetiredAgentTimeout any `yaml:"agent_timeout"`
 	RetiredCheckTimeout any `yaml:"check_timeout"`
@@ -319,10 +363,12 @@ func load(project, home string, flags Agent,
 	}
 	c.Policy = m.Policy
 	c.Agent = Agent{Harness: m.Harness, Model: m.Model, Effort: m.Effort}
+	c.PonytailRules.runs = nil // whether ponytail runs is .atm.yaml's alone
 	keys, err := decodeProject(&c, m)
 	if err != nil {
 		return c, err
 	}
+	c.takeRuns()
 	c.Sandbox.From = writeSource(keys, project, c.Sandbox.From)
 	for _, set := range flags.Set {
 		view := installedPolicy{Policy: c.Policy, Limits: c.Limits}
@@ -352,6 +398,13 @@ func load(project, home string, flags Agent,
 	return c, harnessError(c.Agent)
 }
 
+// takeRuns moves into c.Ponytail the true or false .atm.yaml gave its ponytail key, if it gave one.
+func (c *Config) takeRuns() {
+	if runs := c.PonytailRules.runs; runs != nil {
+		c.Ponytail, c.PonytailRules.runs = *runs, nil
+	}
+}
+
 // override decodes set, key=value with a dotted key, over p. The key must be one the installed defaults file at
 // path, whose keys are installed, has; the value is YAML, as it would follow the key in a file.
 func override(p *installedPolicy, installed map[string]any, path, set string) error {
@@ -366,6 +419,9 @@ func override(p *installedPolicy, installed map[string]any, path, set string) er
 	}
 	doc := "{" + strings.ReplaceAll(key, ".", ": {") + ": " + value + strings.Repeat("}", strings.Count(key, ".")+1)
 	keys, err := decodeBytes("--set "+set, []byte(doc), p)
+	if err == nil && p.PonytailRules.runs != nil {
+		return fmt.Errorf("--set %s: %s is an area of %s: set one of its keys", key, key, path)
+	}
 	p.Sandbox.From = writeSource(keys, "--set "+set, p.Sandbox.From)
 	return err
 }

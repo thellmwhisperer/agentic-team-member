@@ -52,7 +52,7 @@ func runRejectionConsumer(t *testing.T, a agent, root, name, outcome, wantError 
 	switch name {
 	case "ponytail":
 		_, err = a.run(root, name, "ponytail-review", "brief", func(r obj) error {
-			_, err := findings(r, nil)
+			_, err := findings(r, nil, config.DefaultPonytailRules().Families)
 			return err
 		})
 	default:

@@ -36,14 +36,15 @@ a required `.atm.yaml` key there still fails.
 | Layer | Where | Sets |
 |-------|-------|------|
 | Built-in defaults | the binary | `harness: claude`, `screen: close` |
-| Installed defaults | `../share/atm/defaults.yaml` relative to the binary's directory | `sandbox.write_allowed: any`, the [`delivery` rules](#delivery-rules) and every [`checks`](#check-rules) key at today's value |
+| Installed defaults | `../share/atm/defaults.yaml` relative to the binary's directory | `sandbox.write_allowed: any`, the [`delivery` rules](#delivery-rules), every [`checks`](#check-rules) key at today's value and the [`ponytail` rules](#ponytail-rules) |
 | Your machine | `~/.config/atm/config.yaml` | Any policy key from the installed defaults, plus `harness`, `model`, `effort`, `screen`, `repository_overrides` |
 | The repository | `.atm.yaml` at its root, as the base ref has it committed; otherwise the machine's matching `repository_overrides` entry | keys in [`.atm.yaml`](#atmyaml) below |
 | One run | `atm run` flags | [`--follow`](how-a-run-flows.md#following-one-run), `--base-ref`, `--harness`, `--model`, `--effort`, `--system-prompt`, [text overrides](#text-overrides), `--harness-arg`, `--env`, [`--set`](#one-key-for-one-run), `--skip`, `--resume` |
 
 `install.sh` creates the defaults file and preserves it on reinstall.
 If no layer sets a write policy, writes are allowed anywhere; a `delivery` rule
-no layer sets keeps its value in the [table below](#delivery-rules). A defaults
+no layer sets keeps its value in the [table below](#delivery-rules), and a
+`ponytail` rule the value the table in [ponytail rules](#ponytail-rules) gives. A defaults
 file without a `checks` key, as an older install left it, gets that key's value below.
 
 ### Check rules
@@ -79,7 +80,8 @@ and `.atm.yaml`. The key is dotted and the value is YAML, as it would follow
 the key in a file: `--set sandbox.write_allowed=any` lets the agent write
 anywhere even when `.atm.yaml` says `[clone, scratch]`. The flag is
 repeatable. A key the defaults file
-does not have, or a value its key refuses, fails the `config` pre-run check
+does not have, a value its key refuses, or `--set ponytail=false`, since
+whether ponytail runs is `.atm.yaml`'s alone, fails the `config` pre-run check
 with exit 2 and no clone, naming the key. The Agent step's recorded write
 policy names the flag, as `from --set sandbox.write_allowed=any`.
 
@@ -169,6 +171,7 @@ Optional. It selects your agent and screen behaviour, can set a policy key for e
 | `screen` | `close` (default) closes the terminal screen when the run and its gate end. `keep` leaves the boxes and keys working until `q` or Ctrl+C. Any other value fails `atm doctor`, naming `screen`, `close` and `keep` |
 | `sandbox` | Sets the machine's [worker write policy](#atmyaml). A repository can override it |
 | `delivery` | Sets the machine's [delivery rules](#delivery-rules), never the command: a `delivery` line or `delivery.command` here fails, naming it a project key. A repository can override each rule |
+| `ponytail` | Sets the machine's [ponytail rules](#ponytail-rules). A repository can override each. Whether ponytail runs, `ponytail: false`, is the repository's alone: here it is ignored |
 | `repository_overrides` | Map from `origin`'s `owner/name` to a complete repository configuration, used only when the base ref has no `.atm.yaml` |
 
 ```yaml
@@ -272,7 +275,7 @@ your machine's file.
 | `test` | Runs the whole test suite. In this repository it is `scripts/test.sh`; see [contribution checks](../CONTRIBUTING.md#making-a-change) for its execution modes |
 | `e2e` | Optional command after `test` and before `typecheck`; absent or empty means no row. In this repository it is `scripts/cover-diff.sh`. A changed line inside a coverage block that no end-to-end run of the real `atm` binary executed fails; the check names those lines. Delete them, or write the end-to-end test that reaches them from a real `atm` command. Lines that no coverage block spans, `_test.go` files, files under `testdata/` and deletions do not fail it. It reads the diff and the coverage blocks, not the text of a line |
 | `compile` | Optional. A command [preflight](how-a-run-flows.md#before-the-run) runs on the base commit before any clone or agent, for example `go vet ./...` to compile the tests; non-zero stops the launch. Absent or empty means no check |
-| `ponytail` | Optional boolean, defaults to `true`. Set `ponytail: false` to go from Checks straight to delivery, with no ponytail agent, slop detector pass or screen row. The ponytail node in `report.json` records `result: "skipped"` and `reason: "skipped by configuration: ponytail: false"`. The implementing agent receives no ponytail skill in any run; the enabled ponytail step receives `ponytail-review`. |
+| `ponytail` | Optional, either a boolean or the [ponytail rules](#ponytail-rules). As a boolean it defaults to `true`; set `ponytail: false` to go from Checks straight to delivery, with no ponytail agent, slop detector pass or screen row. The ponytail node in `report.json` records `result: "skipped"` and `reason: "skipped by configuration: ponytail: false"`. The implementing agent receives no ponytail skill in any run; the enabled ponytail step receives `ponytail-review`. |
 | `sandbox` | Optional. `write_allowed: any` allows the worker to write anywhere, as set by the installed defaults file. Set `sandbox: {write_allowed: [clone, scratch]}` to fail the agent step on writes outside its clone and scratch directory. The run records the value it applies and the file or [`--set`](#one-key-for-one-run) it came from as the `reason` of the `agent` node in `report.json`. |
 | `limits` | Optional [time limits and retention policy](#limits). |
 | `typecheck` | Typechecks |
@@ -282,6 +285,32 @@ your machine's file.
 | `test_patterns` | Globs of the test files; Checks also uses them for the [test-loss check](how-a-run-flows.md#checks) on changed Go files |
 | `docs_patterns` | Globs of the documentation files |
 | `delivery` | Shell line that takes the run's branch from its clone, for example to a PR. Empty skips delivery. As a map, its `command` is that line and its other keys are the [delivery rules](#delivery-rules) |
+
+### Ponytail rules
+
+The `ponytail` area says what counts as a valid ponytail cut and where it
+leaves its record. Each key may be set in the installed defaults file, your
+machine's file, `.atm.yaml` as a map under `ponytail:`, or for one run with
+`--set ponytail.<key>=<value>`. A key the area does not have fails the run,
+naming it. Setting any of them leaves ponytail on.
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `require_shorter_diff` | `true` | A cut must leave fewer net added lines than the run's diff had |
+| `require_finding` | `true` | A cut must report at least one finding |
+| `may_add_files` | `false` | A cut may add a file, even outside the run's diff |
+| `may_delete_files` | `false` | A cut may delete a file of the run's diff. A test file may always be deleted |
+| `families` | the 12 slopslint families | The families a finding may name. The list replaces the default one; the ponytail brief offers it |
+| `max_rechecks` | `2` | After the cut's first check fails, how many more times per cut file the checks run while files are put back. `0` rejects a cut whose first check fails |
+| `tombstones_dir` | `.slop/tombstones` | Where, relative to the repository, the tombstone of each kept finding goes |
+| `commit_message` | `ponytail: {n} cuts` | The title of the cut's commit, `{n}` its number of findings. Delivery recognises the cut's commits, and their tombstones, by it |
+
+```yaml
+ponytail:
+  may_add_files: true
+  families: [agent_artifact_in_repo, speculative_feature, invented_abstraction]
+  commit_message: "slop: {n} cuts"
+```
 
 Executable commands run with `sh -c`. For a Go repository:
 
