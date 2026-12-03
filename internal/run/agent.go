@@ -75,9 +75,8 @@ func (a *agent) flags(fs *flag.FlagSet) {
 	})
 }
 
-// argv is the agent's command line, in its most minimal mode, and what goes on its stdin: claude reads the
-// brief there, the others take it as the last argument, but an ACP agent and pi, whose prompt it is. final is where
-// codex writes its last message.
+// argv is the agent's command line and the brief it receives on stdin, as a prompt for ACP agents and pi.
+// final is where codex writes its last message.
 func (a agent) argv(clone, skill, final, brief string) (argv []string, stdin string) {
 	if acp, ok := config.ACP[a.Harness]; ok {
 		return append(slices.Clone(acp.Argv), a.args...), brief
@@ -101,6 +100,7 @@ func (a agent) argv(clone, skill, final, brief string) (argv []string, stdin str
 			"-c", "developer_instructions=" + strconv.Quote(a.prompt())}
 		argv = with(argv, a.Model, "-c", "model="+strconv.Quote(a.Model))
 		argv = with(argv, a.Effort, "-c", "model_reasoning_effort="+strconv.Quote(a.Effort))
+		return append(append(argv, a.args...), "-"), brief
 	case "opencode":
 		argv = []string{"opencode", "--standalone", "run", "--auto", "--format", "json"}
 		model := a.Model
@@ -119,7 +119,7 @@ func (a agent) argv(clone, skill, final, brief string) (argv []string, stdin str
 		argv = with(with(argv, a.Model, "--model", a.Model), a.Effort, "--thinking", a.Effort)
 		return append(argv, a.args...), brief
 	}
-	return append(append(argv, a.args...), brief), ""
+	return append(argv, a.args...), brief
 }
 
 // askedOpenCodeModel is the last model flag in the worker's extra arguments, or the run's model.
@@ -151,19 +151,19 @@ func (a agent) resumeArgv(clone, skill, final, session, prompt string) (argv []s
 	case a.Harness == "claude":
 		return append(argv, flag...), stdin, true
 	case a.Harness == "codex":
-		return codexResume(argv, session), "", true
+		return codexResume(argv, session), stdin, true
 	case a.Harness == "pi":
 		return append(argv, "--session", session), stdin, true
-	case a.Harness != "cursor":
+	case a.Harness == "cursor":
+		return append(argv, flag...), stdin, true
+	default:
 		return nil, "", false
 	}
-	last := argv[len(argv)-1]
-	return append(append(slices.Clone(argv[:len(argv)-1]), flag...), last), "", true
 }
 
 // codexResume is `codex exec resume`: it takes neither -C nor --sandbox (codex-cli 0.155.1), so the clone is the
 // process working directory and the sandbox is -c sandbox_mode="workspace-write". It keeps the first call's
-// --json, -o, -m and -c model settings.
+// --json, -o, -m and -c model settings. The final "-" reads the prompt from stdin.
 func codexResume(argv []string, session string) []string {
 	out := []string{argv[0], argv[1], "resume"}
 	args := argv[2 : len(argv)-1]

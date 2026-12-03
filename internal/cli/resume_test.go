@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -19,10 +20,10 @@ func init() {
 		return
 	}
 	args := os.Args[1:]
-	brief := args[len(args)-1]
+	brief, _ := io.ReadAll(os.Stdin)
 	skill, report := "ponytail", `{"test_file": "", "changed_files": ["done.txt"], "summary": "s", "follow_ups": []}`
 	switch {
-	case strings.Contains(brief, "`ponytail-review`"):
+	case strings.Contains(string(brief), "`ponytail-review`"):
 		skill, report = "ponytail-review", `{"findings": [], "summary": "Lean already."}`
 	default:
 		f, err := os.OpenFile(os.Getenv("FAKE_AGENT_CALLS"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
