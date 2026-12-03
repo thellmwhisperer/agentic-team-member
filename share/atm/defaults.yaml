@@ -1,5 +1,13 @@
 sandbox:
   write_allowed: any
+delivery:
+  branch: 'atm/{slug40}-{time}'
+  commit_message: 'chore: {title}'
+  commit_hooks: skip
+  agent_may_commit: false
+  checks_may_commit: false
+  allowed_authors: [repository]
+  refuse_localhost_identity: true
 limits:
   hang: 10m
   helper_timeout: 10m

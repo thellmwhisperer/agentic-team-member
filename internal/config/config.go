@@ -18,8 +18,6 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
-	"mvdan.cc/sh/v3/expand"
-	"mvdan.cc/sh/v3/syntax"
 )
 
 // Agent is the agent selection shared by configuration layers. Empty model or effort: the harness's default.
@@ -37,6 +35,46 @@ type Policy struct {
 		RestrictWrites writeScope `yaml:"write_allowed"`
 		From           string     `yaml:"-"`
 	} `yaml:"sandbox"`
+	DeliveryRules Delivery `yaml:"delivery"`
+}
+
+// Delivery is how a run commits and delivers its work. In .atm.yaml a scalar is its command alone.
+type Delivery struct {
+	Command                 string      `yaml:"command"`        // .atm.yaml's only: Config.Delivery
+	Branch                  string      `yaml:"branch"`         // {slug40}: the title's, {time}: the clone's
+	CommitMessage           string      `yaml:"commit_message"` // {title}: the issue's
+	RunHooks                commitHooks `yaml:"commit_hooks"`
+	AgentMayCommit          bool        `yaml:"agent_may_commit"`
+	ChecksMayCommit         bool        `yaml:"checks_may_commit"`
+	AllowedAuthors          []string    `yaml:"allowed_authors"` // "repository": its git identity
+	RefuseLocalhostIdentity bool        `yaml:"refuse_localhost_identity"`
+}
+
+// BuiltInDelivery is the delivery area when no file sets it.
+func BuiltInDelivery() Delivery {
+	return Delivery{Branch: "atm/{slug40}-{time}", CommitMessage: "chore: {title}",
+		AllowedAuthors: []string{"repository"}, RefuseLocalhostIdentity: true}
+}
+
+func (d *Delivery) UnmarshalYAML(node *yaml.Node) error {
+	if node.Kind == yaml.ScalarNode {
+		return node.Decode(&d.Command)
+	}
+	b, _ := yaml.Marshal(node) // Nodes decoded from YAML can be marshalled back to YAML.
+	dec := yaml.NewDecoder(bytes.NewReader(b))
+	dec.KnownFields(true) // node.Decode would not refuse an unknown key
+	type rules Delivery
+	return dec.Decode((*rules)(d))
+}
+
+type commitHooks bool // true: run
+
+func (h *commitHooks) UnmarshalYAML(node *yaml.Node) error {
+	if node.Kind != yaml.ScalarNode || node.Value != "skip" && node.Value != "run" {
+		return errors.New("delivery.commit_hooks: want skip or run")
+	}
+	*h = node.Value == "run"
+	return nil
 }
 
 type writeScope bool
@@ -69,7 +107,7 @@ type Config struct {
 	TestFile     string   `yaml:"test_file"` // legacy required key, validated but not executed
 	TestPatterns []string `yaml:"test_patterns"`
 	DocsPatterns []string `yaml:"docs_patterns"`
-	Delivery     string   `yaml:"delivery"`
+	Delivery     string   `yaml:"-"`        // DeliveryRules.Command, which only .atm.yaml sets
 	Ponytail     bool     `yaml:"ponytail"` // optional, true by default
 	// Retired keys: a .atm.yaml that still has them loads, and they limit nothing.
 	RetiredAgentTimeout any `yaml:"agent_timeout"`
@@ -127,7 +165,15 @@ func readMachine(home string, inherited Policy) (machine, error) {
 		fmt.Fprintln(os.Stderr, "config: ignored key", k)
 	}
 	m.Sandbox.From = writeSource(keys, path, m.Sandbox.From)
-	return m, nil
+	return m, commandError(path, m.Policy)
+}
+
+// commandError refuses the delivery command in path, a file before .atm.yaml, which decoded p.
+func commandError(path string, p Policy) error {
+	if p.DeliveryRules.Command != "" {
+		return fmt.Errorf("%s: delivery.command is a project key: put it in .atm.yaml", path)
+	}
+	return nil
 }
 
 // KeepScreen says whether home's machine config keeps the screen open after the run and gate end.
@@ -195,6 +241,9 @@ func load(project, home string, flags Agent,
 	decodeProject func(*Config, machine) (map[string]any, error)) (Config, error) {
 	c := Config{Ponytail: true}
 	p, installed, defaults, err := readDefaultsKeys()
+	if err == nil {
+		err = commandError(defaults, p.Policy)
+	}
 	if err != nil {
 		return c, err
 	}
@@ -232,9 +281,7 @@ func load(project, home string, flags Agent,
 	if c.TestFile != "" && !strings.Contains(c.TestFile, "{file}") && !strings.Contains(c.TestFile, "{dir}") {
 		return c, fmt.Errorf("test_file %q: want {file} or {dir} in it", c.TestFile)
 	}
-	if err := deliveryError(project, c.Delivery); err != nil {
-		return c, err
-	}
+	c.Delivery = c.DeliveryRules.Command
 	c.Harness, c.Model, c.Effort = cmp.Or(flags.Harness, c.Harness), cmp.Or(flags.Model, c.Model),
 		cmp.Or(flags.Effort, c.Effort)
 	return c, harnessError(c.Agent)
@@ -264,29 +311,6 @@ func writeSource(keys map[string]any, file, from string) string {
 		return file
 	}
 	return from
-}
-
-// deliveryError rejects a second gate screen; comments and arguments naming it are ordinary shell text.
-func deliveryError(project, line string) error {
-	file, err := syntax.NewParser().Parse(strings.NewReader(line), "")
-	if err != nil {
-		return nil // Shell syntax errors still belong to delivery's shell.
-	}
-	var refusal error
-	syntax.Walk(file, func(node syntax.Node) bool {
-		call, ok := node.(*syntax.CallExpr)
-		if !ok || len(call.Args) < 2 {
-			return true
-		}
-		command, _ := expand.Literal(nil, call.Args[0])
-		subcommand, _ := expand.Literal(nil, call.Args[1])
-		if filepath.Base(command) == "no-mistakes" && subcommand == "attach" {
-			refusal = fmt.Errorf("%s: delivery: no-mistakes attach opens a second screen; "+
-				"replace it with no-mistakes axi run to launch the run; ATM paints the gate", project)
-		}
-		return true
-	})
-	return refusal
 }
 
 // harnessError is why a's harness cannot run as a sets it, nil when it can.

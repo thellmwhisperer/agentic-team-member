@@ -81,18 +81,18 @@ func (a agent) ponytail(root, clone, sha string, proofs []proof, i Issue, c conf
 		return ev, err
 	}
 	ev["kept"], ev["verdicts"] = why == "", settled(verdicts, reported, found, why == "")
-	return ev, conclude(ev, root, clone, before, all, why, i, found)
+	return ev, conclude(ev, root, clone, before, all, why, c.DeliveryRules, i, found)
 }
 
 // conclude records in ev the end of the cut in clone: put back to all when why rejects it, else committed on
 // before with a tombstone per finding of found. It shows the files put back as one row of the screen.
-func conclude(ev map[string]any, root, clone, before, all, why string, i Issue,
+func conclude(ev map[string]any, root, clone, before, all, why string, rules config.Delivery, i Issue,
 	found []finding) (err error) {
 	if why != "" {
 		ev["reason"] = why
 		ev["rejected_files"], err = restoreCut(clone, all, why, ev["rejected_files"].([]rejectedFile))
 	} else {
-		ev["commits"], ev["tombstones"], err = commit(root, clone, before, i, found)
+		ev["commits"], ev["tombstones"], err = commit(root, clone, before, rules, i, found)
 	}
 	if count := len(ev["rejected_files"].([]rejectedFile)); err == nil && count > 0 {
 		liveIn(clone)(map[string]any{"check": fmt.Sprintf("put back %d files", count), "state": "passed"})
@@ -575,12 +575,13 @@ func added(clone, sha, tree string) (int, error) {
 // commit commits in clone, on HEAD, the run's unit, tree unit, then the cut, the
 // working tree with a tombstone per finding, under the git identity of the repository at root, and returns
 // both commits and the tombstones, and shows the commit as a row of the run's screen.
-func commit(root, clone, unit string, i Issue, found []finding) (commits, tombs []string, err error) {
+func commit(root, clone, unit string, rules config.Delivery, i Issue, found []finding) (commits, tombs []string,
+	err error) {
 	defer func() {
 		liveIn(clone)(map[string]any{"check": "commit", "state": outcome(err),
 			"note": fmt.Sprintf("ponytail: %d cuts", len(found))})
 	}()
-	id, err := identity(root)
+	id, err := identity(root, rules)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -596,7 +597,7 @@ func commit(root, clone, unit string, i Issue, found []finding) (commits, tombs 
 	for _, f := range found {
 		msg += fmt.Sprintf("\n- %s: %s (%s)", f.File, f.Finding, f.Family)
 	}
-	for _, c := range [][2]string{{unit, unitMessage(i)}, {cut, msg}} {
+	for _, c := range [][2]string{{unit, unitMessage(rules, i)}, {cut, msg}} {
 		if parent, err = git(clone, append(id, "commit-tree", c[0], "-p", parent, "-m", c[1])...); err != nil {
 			return commits, tombs, err
 		}
@@ -607,8 +608,9 @@ func commit(root, clone, unit string, i Issue, found []finding) (commits, tombs 
 }
 
 // identity is the git identity of the repository at root, as -c flags for git in its clone, which does not
-// inherit root's own config. None, or an email at localhost, is an error: ATM never makes one up.
-func identity(root string) ([]string, error) {
+// inherit root's own config. None is an error, and so is an email at localhost when rules refuse it: ATM never
+// makes one up.
+func identity(root string, rules config.Delivery) ([]string, error) {
 	var flags []string
 	for _, who := range []string{"author", "committer"} {
 		id, err := git(root, "-c", "user.useConfigOnly=true", "var", "GIT_"+strings.ToUpper(who)+"_IDENT")
@@ -617,7 +619,7 @@ func identity(root string) ([]string, error) {
 		}
 		name, rest, _ := strings.Cut(id, " <")
 		email, _, _ := strings.Cut(rest, ">")
-		if strings.HasSuffix(email, "@localhost") {
+		if rules.RefuseLocalhostIdentity && strings.HasSuffix(email, "@localhost") {
 			return nil, fmt.Errorf("the git %s identity of %s is %s, at localhost", who, root, email)
 		}
 		flags = append(flags, "-c", who+".name="+name, "-c", who+".email="+email)

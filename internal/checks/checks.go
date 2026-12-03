@@ -45,8 +45,9 @@ func Run[C any](clone, runDir, sha, base, test string, issue *string, needChange
 		result["commands"] = ran
 		return err
 	}
+	head := sha
 	if err == nil {
-		err = t.Moved(clone, sha, "the agent")
+		head, err = agentHead(t, clone, sha, c.DeliveryRules)
 	}
 	if err == nil {
 		var restore func() error
@@ -76,7 +77,19 @@ func Run[C any](clone, runDir, sha, base, test string, issue *string, needChange
 		}
 	}
 	result["commands"] = ran
-	return result, t.Moved(clone, sha, "the commands")
+	if c.DeliveryRules.ChecksMayCommit {
+		return result, nil
+	}
+	return result, t.Moved(clone, head, "the commands")
+}
+
+// agentHead is the HEAD the agent left in clone at base commit sha, an error when it made commits and rules do not
+// let it.
+func agentHead[C any](t Tools[C], clone, sha string, rules config.Delivery) (string, error) {
+	if rules.AgentMayCommit {
+		return t.Git(clone, "rev-parse", "HEAD")
+	}
+	return sha, t.Moved(clone, sha, "the agent")
 }
 
 // checkChanges rejects empty work when needChange and, when issue is not nil, a changed test file that

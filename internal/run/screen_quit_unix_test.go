@@ -120,6 +120,8 @@ func TestRealDoctorReadsTheMachineConfig(t *testing.T) {
 	for _, c := range []struct{ config, stdout, stderr string }{
 		{"harness: codex\nretired_key: ATM\n", "ok .atm.yaml: every key declared", "config: ignored key retired_key\n"},
 		{"test: npm test\n", "fail .atm.yaml: " + machine + ": test is a project key: put it in .atm.yaml", ""},
+		{"delivery: sh scripts/deliver.sh\n",
+			"fail .atm.yaml: " + machine + ": delivery.command is a project key: put it in .atm.yaml", ""},
 		{"harness: [\n", "fail .atm.yaml: " + machine + ":", ""},
 	} {
 		writeFixture(t, machine, c.config)

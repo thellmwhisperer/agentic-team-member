@@ -36,13 +36,14 @@ a required `.atm.yaml` key there still fails.
 | Layer | Where | Sets |
 |-------|-------|------|
 | Built-in defaults | the binary | `harness: claude`, `screen: close` |
-| Installed defaults | `../share/atm/defaults.yaml` relative to the binary's directory | `sandbox.write_allowed: any` |
+| Installed defaults | `../share/atm/defaults.yaml` relative to the binary's directory | `sandbox.write_allowed: any` and the [`delivery` rules](#delivery-rules) |
 | Your machine | `~/.config/atm/config.yaml` | Any policy key from the installed defaults, plus `harness`, `model`, `effort`, `screen`, `repository_overrides` |
 | The repository | `.atm.yaml` at its root, as the base ref has it committed; otherwise the machine's matching `repository_overrides` entry | keys in [`.atm.yaml`](#atmyaml) below |
 | One run | `atm run` flags | [`--follow`](how-a-run-flows.md#following-one-run), `--base-ref`, `--harness`, `--model`, `--effort`, `--system-prompt`, [text overrides](#text-overrides), `--harness-arg`, `--env`, [`--set`](#one-key-for-one-run), `--skip`, `--resume` |
 
 `install.sh` creates the defaults file and preserves it on reinstall.
-If no layer sets a write policy, writes are allowed anywhere.
+If no layer sets a write policy, writes are allowed anywhere; a `delivery` rule
+no layer sets keeps its value in the [table below](#delivery-rules).
 
 ### One key for one run
 
@@ -141,6 +142,7 @@ Optional. It selects your agent and screen behaviour, can set a policy key for e
 | `effort` | Its effort; empty is the CLI's default |
 | `screen` | `close` (default) closes the terminal screen when the run and its gate end. `keep` leaves the boxes and keys working until `q` or Ctrl+C. Any other value fails `atm doctor`, naming `screen`, `close` and `keep` |
 | `sandbox` | Sets the machine's [worker write policy](#atmyaml). A repository can override it |
+| `delivery` | Sets the machine's [delivery rules](#delivery-rules), never the command: a `delivery` line or `delivery.command` here fails, naming it a project key. A repository can override each rule |
 | `repository_overrides` | Map from `origin`'s `owner/name` to a complete repository configuration, used only when the base ref has no `.atm.yaml` |
 
 ```yaml
@@ -253,7 +255,7 @@ your machine's file.
 | `test_file` | Legacy configuration key, required but not executed. An empty value is allowed; a non-empty value must contain `{file}` or `{dir}`. Tests run through the configured `test` suite. |
 | `test_patterns` | Globs of the test files; Checks also uses them for the [test-loss check](how-a-run-flows.md#checks) on changed Go files |
 | `docs_patterns` | Globs of the documentation files |
-| `delivery` | Shell line that takes the run's branch from its clone, for example to a PR. Empty skips delivery |
+| `delivery` | Shell line that takes the run's branch from its clone, for example to a PR. Empty skips delivery. As a map, its `command` is that line and its other keys are the [delivery rules](#delivery-rules) |
 
 Executable commands run with `sh -c`. For a Go repository:
 
@@ -282,11 +284,33 @@ exit 1 once its 8 minute hold elapses while the gate goes on, and the run takes
 Delivery as failed. The screen still shows Delivery running while the gate goes
 on; see [the screen](how-a-run-flows.md#the-screen).
 
-A project's delivery only launches the no-mistakes run with `no-mistakes axi run`;
-ATM reads and paints the gate in its own screen. A delivery that runs
-`no-mistakes attach` is refused by `atm run` before creating a clone or run
-directory. The error names `.atm.yaml`'s `delivery` line and the replacement:
-launch the run with `no-mistakes axi run` and let ATM paint the gate.
+ATM reads and paints the no-mistakes gate in its own screen. `atm init`'s
+script only launches the no-mistakes run with `no-mistakes axi run`; any other
+delivery line, `no-mistakes attach` included, loads as written.
+
+### Delivery rules
+
+How a run commits and delivers lives in the `delivery` area. The installed
+defaults file sets each rule to the value below, `~/.config/atm/config.yaml`
+can override it for the machine and `.atm.yaml` for the repository, where
+`delivery` becomes a map whose `command` is the delivery line:
+
+```yaml
+delivery:
+  command: sh scripts/deliver.sh
+  branch: 'feat/{slug40}-{time}'
+  commit_hooks: run
+```
+
+| Rule | Default | Meaning |
+|------|---------|---------|
+| `branch` | `atm/{slug40}-{time}` | The delivered branch. `{slug40}` is the issue title in lowercase, other characters as `-`, cut at 40 (`run` when empty); `{time}` is the clone's timestamp |
+| `commit_message` | `chore: {title}` | The message of the unit commit, also when the slop detector commits it. `{title}` is the issue title |
+| `commit_hooks` | `skip` | `run` runs the repository's git hooks, those of its `core.hooksPath` or `.git/hooks`, on the unit commit; `skip` passes `--no-verify`. Any other value fails the launch |
+| `agent_may_commit` | `false` | `true` lets the worker commit; otherwise Checks fails when the agent made commits |
+| `checks_may_commit` | `false` | `true` lets the Checks commands commit; otherwise Checks fails when they made commits |
+| `allowed_authors` | `[repository]` | Who may author and commit each commit from the base to the delivered head: `repository` is the repository's git identity, any other entry a `Name <email>`. Delivery fails on any other |
+| `refuse_localhost_identity` | `true` | Refuses a repository git identity whose email is at `localhost` |
 
 The `Go` workflow of this repository keeps, for every push to `main`, the
 end-to-end coverage profile of that commit as the artifact `cover-main-<sha>`

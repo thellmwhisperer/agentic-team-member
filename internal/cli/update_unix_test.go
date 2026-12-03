@@ -345,7 +345,10 @@ func TestInstallShInstallsTheLatestRelease(t *testing.T) {
 		t.Fatal(err)
 	}
 	installV2(t, prefix)
-	assertReleaseTexts(t, share, "sandbox:\n  write_allowed: any\n")
+	const defaults = "sandbox:\n  write_allowed: any\ndelivery:\n  branch: 'atm/{slug40}-{time}'\n" +
+		"  commit_message: 'chore: {title}'\n  commit_hooks: skip\n  agent_may_commit: false\n" +
+		"  checks_may_commit: false\n  allowed_authors: [repository]\n  refuse_localhost_identity: true\n"
+	assertReleaseTexts(t, share, defaults)
 	writeDefaults(t, share, editedDefaults) // the owner's defaults.yaml outlives a reinstall
 	installV2(t, prefix)
 	assertReleaseTexts(t, share, editedDefaults)

@@ -44,6 +44,7 @@ func TestLoadLayersEachOverrideTheOneBefore(t *testing.T) {
 		Install: "npm ci", Test: "npm test", TestFile: "npx vitest run {file}",
 		TestPatterns: []string{"**/*.test.ts"}, DocsPatterns: []string{}, Ponytail: true,
 	}
+	want.DeliveryRules = BuiltInDelivery()
 	if !reflect.DeepEqual(c, want) {
 		t.Fatalf("got %+v\nwant %+v", c, want)
 	}
