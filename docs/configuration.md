@@ -62,7 +62,7 @@ list fails `preflight: config`.
 | `require_change` | `true` | With `false`, work with no change from the base commit is not rejected |
 | `guard_test_count` | `true` | With `false`, a changed test file may lose tests |
 | `test_count_languages` | `[go]` | The languages whose test files the guard counts; `go` is the only one. `[]` counts none |
-| `removal_phrases` | `remove`, `delete`, each alone or followed by `the`, `test`, `the test`, `subtest` or `the subtest` | What the issue writes before a test's name to remove it, any case, at the start of a line or sentence or after `and`; the longest phrase wins. `[]` lets no issue remove a test |
+| `removal_phrases` | `remove`, `delete`, each alone or followed by `the`, `test`, `the test`, `subtest` or `the subtest` | What the issue writes before a test's name to remove it, any case, at the start of a line or sentence or after `and`. `[]` lets no issue remove a test |
 | `require_test_file` | `true` | With `false`, the worker's report need not name `test_file`; a named one is still read inside the clone |
 | `failure_tail_lines` | `60` | The last lines of a Checks command's output kept in `report.json` and its finding |
 | `agent_tail_lines` | `20` | The last lines of a failed agent's output kept as its `tail` in `report.json` |

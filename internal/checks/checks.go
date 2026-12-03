@@ -244,8 +244,7 @@ func inventories(git func(dir string, args ...string) (string, error), clone, ba
 }
 
 // removalPattern finds, in an issue, a test it removes: one of phrases, any case, its words apart by blanks, then the
-// test's name, at the start of a line or sentence or after "and". The longest phrase wins, as "remove the test" over
-// "remove". With no phrase, the issue removes no test.
+// test's name, at the start of a line or sentence or after "and". With no phrase, the issue removes no test.
 func removalPattern(phrases []string) *regexp.Regexp {
 	var alternatives []string
 	for _, phrase := range phrases {
@@ -255,8 +254,6 @@ func removalPattern(phrases []string) *regexp.Regexp {
 		}
 		alternatives = append(alternatives, strings.Join(words, "[ \t]+"))
 	}
-	alternatives = slices.DeleteFunc(alternatives, func(a string) bool { return a == "" })
-	slices.SortStableFunc(alternatives, func(a, b string) int { return len(b) - len(a) })
 	return regexp.MustCompile("(?im)(?:^[ \t]*(?:[-*][ \t]+)?|[.!?][ \t]+|[ \t]+and[ \t]+)" +
 		"(?:" + strings.Join(append(alternatives, "[^\\x00-\\x{10FFFF}]"), "|") + ")[ \t]+" +
 		"(?:`([^`]+)`|\"([^\"]+)\"|([[:alnum:]_/-]+))([.!](?:[ \t]|$)|[ \t]*$)")

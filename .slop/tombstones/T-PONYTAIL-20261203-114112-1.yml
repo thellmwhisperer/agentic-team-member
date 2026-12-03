@@ -1,0 +1,18 @@
+schema: 1
+id: T-PONYTAIL-20261203-114112-1
+status: accepted
+category: alien_code
+title: "Cut the new `outputTail` constant and its comment. Its two callers, shOutput and tee, now pass the literal 60 to teeRun, and sh's comment says '60 lines' again, as it did on main. Behaviour is the same."
+created_at: 2026-12-03
+incident:
+  pattern: "Cut the new `outputTail` constant and its comment. Its two callers, shOutput and tee, now pass the literal 60 to teeRun, and sh's comment says '60 lines' again, as it did on main. Behaviour is the same."
+  what_went_wrong: "A coding agent wrote it and the ponytail pass cut it before delivery."
+  root_cause: "The coding agent wrote more than the issue needed."
+  rule_established: "Cut by the ponytail pass; it does not come back."
+  evidence:
+    - family: speculative_feature
+      example: "Cut the new `outputTail` constant and its comment. Its two callers, shOutput and tee, now pass the literal 60 to teeRun, and sh's comment says '60 lines' again, as it did on main. Behaviour is the same."
+      artifact: "internal/run/checks.go"
+match:
+  family: speculative_feature
+  artifact: "internal/run/checks.go"
