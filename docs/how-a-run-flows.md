@@ -253,7 +253,8 @@ failed with `the background process ended while the run waited for an answer`,
 and its `next_step` names `atm run --resume <run>` when it was resumable, else
 `atm run <issue>` again.
 
-The Agent and a worker fixing a failure must not commit. A Delivery command
+The Agent and a worker fixing a failure must not commit unless the
+[delivery rules](configuration.md#delivery-rules) set `agent_may_commit`. A Delivery command
 may commit before failing; Checks use the commit left by Delivery as the
 starting point for the fix turn. ATM records the clone's paths before the
 agent starts, including contents of ignored nested repositories. Before
@@ -281,7 +282,8 @@ reported test file before running commands. Checks then run `install` again
 wrote in ATM's fresh `GOCOVERDIR`. Which lines fail,
 and the ways out, are under [`e2e`](configuration.md#atmyaml). The first
 failed command asks the launcher with its last 60 lines as the finding. A
-command that commits fails the checks too.
+command that commits fails the checks too, unless the delivery rules set
+`checks_may_commit`.
 
 A red `test` or `lint` row first resolves itself once a run, before any
 question. A red `test` row runs Checks once more with no agent turn; when the
