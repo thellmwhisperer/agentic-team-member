@@ -259,7 +259,10 @@ cloning with `opencode sets effort through the model: use '<provider/model>#<eff
 not through ACP. `atm doctor` checks `agy` on PATH; signing in to Antigravity
 is the operator's. See [Agent](how-a-run-flows.md#agent) for the command ATM
 runs: `model` goes to `--model` and `effort` to `--effort`. ATM reads its
-`stream-json` lines as it reads claude's. `agy` has no flag for a system
+`stream-json` events: `init` supplies the model, `step_update` supplies response
+fragments and tool calls, and `result` supplies the final response and status.
+See Google's [headless protocol](https://antigravity.google/docs/cli/headless/).
+`agy` has no flag for a system
 prompt or a skill directory, so it receives no `SYSTEM.md`, and the slop
 detector receives `ponytail-review` at the end of its brief, as Hermes does.
 

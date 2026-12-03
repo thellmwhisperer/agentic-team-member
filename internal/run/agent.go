@@ -290,6 +290,8 @@ func (a agent) reported(name, path, final, exit, cause string, runErr error, s *
 		if s.failure != "" && s.reach == "" {
 			if a.Harness == "pi" {
 				err = fmt.Errorf("%s; pi: %s; log: %s", exit, s.failure, path)
+			} else if a.Harness == "antigravity" {
+				err = fmt.Errorf("%w; antigravity: %s", err, s.failure)
 			} else {
 				err = fmt.Errorf("%w; cursor: %s", err, s.failure)
 			}
@@ -699,6 +701,10 @@ func (s *stream) see(harness string, line []byte) {
 		s.showContext(harness, line, event{})
 		return
 	}
+	if harness == "antigravity" {
+		s.antigravity(line)
+		return
+	}
 	var e event
 	_ = json.Unmarshal(line, &e) // a field of another type is left empty, the rest is read
 	if s.model == "" {
@@ -720,7 +726,7 @@ func (s *stream) see(harness string, line []byte) {
 		}
 	}
 	if s.pending != "" && !e.followsFinal(harness) {
-		s.flush(e.Type == "result" && (claudeStream(harness) && ends || harness == "cursor"))
+		s.flush(e.Type == "result" && (harness == "claude" && ends || harness == "cursor"))
 	}
 	if s.restrictWrites {
 		s.reach = cmp.Or(s.reach, outside(e.calls(harness), s.clone, s.scratch))
@@ -755,7 +761,7 @@ func (e event) followsFinal(harness string) bool {
 // agentModel reads only model metadata, never text or a tool's arguments.
 func (e event) agentModel(harness string) string {
 	switch harness {
-	case "claude", "cursor", "antigravity":
+	case "claude", "cursor":
 		if e.Type == "system" && e.Subtype == "init" {
 			return e.Model
 		}
@@ -859,7 +865,7 @@ func (s *stream) liveAnswer(ev map[string]any) {
 // final is the final message e ends, if it ends one; codex's is in its -o file instead.
 func (e event) final(harness string) (string, bool) {
 	switch {
-	case claudeStream(harness) && e.Type == "result":
+	case harness == "claude" && e.Type == "result":
 		var text string
 		_ = json.Unmarshal(e.Result, &text)
 		return text, true
@@ -898,13 +904,8 @@ func lastObject(text string) (map[string]any, int) {
 // activity is what e tells the screen the agent does: what it says, its thinking, and its tool calls, each by
 // its id, with its result once known: running, passed or failed.
 func (e event) activity(harness string) []map[string]any {
-	return map[string]func(event) []map[string]any{"claude": event.blocks, "antigravity": event.blocks, "pi": event.pi,
-		"codex": event.codex, "opencode": event.opencode, "cursor": event.cursor}[harness](e)
-}
-
-// claudeStream says whether harness writes claude's stream-json: claude, and agy in its print mode.
-func claudeStream(harness string) bool {
-	return harness == "claude" || harness == "antigravity"
+	return map[string]func(event) []map[string]any{"claude": event.blocks, "pi": event.pi, "codex": event.codex,
+		"opencode": event.opencode, "cursor": event.cursor}[harness](e)
 }
 
 func (e event) cursor() []map[string]any {
@@ -1125,7 +1126,7 @@ func shellCommand(tool string, input json.RawMessage) string {
 
 func writesFile(tool string) bool {
 	switch strings.ToLower(tool) {
-	case "write", "edit", "write_file", "edit_file":
+	case "write", "edit", "write_file", "edit_file", "write_to_file", "replace_file_content", "multi_replace_file_content":
 		return true
 	default:
 		return false
