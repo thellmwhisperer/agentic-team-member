@@ -1,0 +1,18 @@
+schema: 1
+id: T-PONYTAIL-20261203-125640-3
+status: accepted
+category: alien_code
+title: "Quité de `resume.json` la copia del paso fallido y su motivo. Al reanudar, ATM los lee del `report.json` que ya abre."
+created_at: 2026-12-03
+incident:
+  pattern: "Quité de `resume.json` la copia del paso fallido y su motivo. Al reanudar, ATM los lee del `report.json` que ya abre."
+  what_went_wrong: "A coding agent wrote it and the ponytail pass cut it before delivery."
+  root_cause: "The coding agent wrote more than the issue needed."
+  rule_established: "Cut by the ponytail pass; it does not come back."
+  evidence:
+    - family: speculative_feature
+      example: "Quité de `resume.json` la copia del paso fallido y su motivo. Al reanudar, ATM los lee del `report.json` que ya abre.\nissue_sentence: The resume prompt at `resume.go:136` becomes a replaceable text like the other briefs."
+      artifact: "internal/run/resume.go"
+match:
+  family: speculative_feature
+  artifact: "internal/run/resume.go"

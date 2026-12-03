@@ -32,7 +32,8 @@ type Agent struct {
 
 // Policy holds the optional settings shared by the installed defaults, machine and repository.
 type Policy struct {
-	Sandbox struct {
+	Decisions Decisions `yaml:"decisions"`
+	Sandbox   struct {
 		RestrictWrites writeScope `yaml:"write_allowed"`
 		From           string     `yaml:"-"`
 	} `yaml:"sandbox"`
@@ -378,6 +379,9 @@ func load(project, home string, flags Agent,
 		c.Policy, c.Limits = view.Policy, view.Limits
 	}
 	if err := c.Limits.validate(project); err != nil {
+		return c, err
+	}
+	if err := c.Decisions.validate(project); err != nil {
 		return c, err
 	}
 	var missing []string

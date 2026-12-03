@@ -1,0 +1,4 @@
+{{if eq .FailedNode "agent"}}The previous agent turn failed. Continue the issue from the work already in the clone.
+{{.Finding}}{{else}}Checks failed at e2e: these changed lines are not executed by any end-to-end run of the real binary. Delete them, or write the end-to-end test that reaches them from a real command. Do not touch anything else.
+{{.E2EOutput}}{{end}}
+Your scratch directory for this turn is `{{.Scratch}}`, your `$TMPDIR`: use it for logs, outputs and files you set aside, instead of any previous scratch or the system temp directory.

@@ -29,7 +29,7 @@ type verdict struct {
 	Reproofs   []unitResult   `json:"reproofs"`
 	Commands   []cmdResult    `json:"commands"`
 	Decisions  []Decision     `json:"decisions,omitempty"`
-	Flaky      []string       `json:"flaky,omitempty"`    // a red test row's finding that its second run passed
+	Flaky      []string       `json:"flaky,omitempty"`    // a red test row's finding that a rerun passed
 	HeadSHA    string         `json:"head_sha,omitempty"` // the delivered branch's
 	Serve      string         `json:"serve,omitempty"`    // buildinfo.String() of the serve that wrote it
 	path       string
@@ -42,11 +42,12 @@ type verdict struct {
 	SystemPromptSHA256 string `json:"system_prompt_sha256,omitempty"`
 
 	checkCommands []cmdResult
-	retried       bool // Checks gave its own red its one turn
+	retried       bool // Checks used its automatic recovery for this run
+	fixRounds     int
 
 	CloneCleanup []map[string]string `json:"clone_cleanup,omitempty"`
 
-	// Resumable says atm run --resume picks the run up, from ResumableUnit's checks: it failed after its agent.
+	// Resumable says atm run --resume can pick up ResumableUnit's saved work.
 	Resumable     bool `json:"resumable"`
 	ResumableUnit int  `json:"resumable_unit,omitempty"`
 	saved         int  // the last unit whose agent's work is kept for atm run --resume, 0 for none

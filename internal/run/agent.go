@@ -51,6 +51,7 @@ type agent struct {
 	restrictWrites   bool
 	limits           config.Limits
 	checks           config.Checks // the run's: its report rule and the output its failure keeps
+	decisions        *config.Decisions
 	root, dir        string
 	follow           bool // atm run --follow: the launching process watches the run itself
 	// installed are the defaults installed beside atm, by text name.
@@ -147,7 +148,7 @@ func askedOpenCodeModel(model string, args []string) string {
 	return model
 }
 
-// resumeArgv continues the harness's session with prompt, the rejected report sent back once. ok is false when
+// resumeArgv continues the harness's session with prompt. ok is false when
 // the harness keeps no session ATM can continue.
 func (a agent) resumeArgv(clone, skill, final, session, prompt string) (argv []string, stdin string, ok bool) {
 	argv, stdin = a.argv(clone, skill, final, prompt)
@@ -185,9 +186,7 @@ func codexResume(argv []string, session string) []string {
 }
 
 // run runs the agent on brief in clone with skill and returns its report, which check accepts. A report check
-// rejects is sent back once, in the same session, with that error; the step passes with the new report, and ev
-// records the rejection. A second rejection fails as the first did, as a reportError. Once it ran, a failure
-// puts in ev how it ended, its exit, and the last lines it wrote, its tail.
+// rejects is sent back up to the configured retry count, in the same session when possible.
 func (a agent) run(clone, name, skill, brief string, check func(map[string]any) error) (map[string]any, error) {
 	path := filepath.Join(a.dir, name+".jsonl")
 	ev := map[string]any{"log": path}
@@ -206,35 +205,38 @@ func (a agent) run(clone, name, skill, brief string, check func(map[string]any) 
 	if invalid == nil {
 		return ev, err
 	}
+	fallback := config.DefaultDecisions()
 	ev["rejected"] = invalid.Error()
-	f, logErr := os.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0o666)
-	if logErr != nil {
-		return ev, errors.Join(err, logErr)
+	for retries := cmp.Or(a.decisions, &fallback).ReportRetries; retries > 0 && invalid != nil; retries-- {
+		f, logErr := os.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0)
+		if logErr == nil {
+			logErr = errors.Join(json.NewEncoder(f).Encode(map[string]any{"type": "report_rejected", "error": invalid.Error()}),
+				f.Close())
+		}
+		if logErr != nil {
+			return ev, errors.Join(err, logErr)
+		}
+		prompt := a.text("rejection-message", "Your final message was rejected: "+invalid.Error()+
+			". Reply with only the JSON object the brief asks for, nothing else.")
+		if prompt == "" {
+			break
+		}
+		session, _ := ev["session_id"].(string)
+		argv, stdin, ok := a.resumeArgv(clone, dir, final, session, prompt)
+		if !ok {
+			argv, stdin = a.argv(clone, dir, final, s.final+"\n"+prompt)
+		}
+		s, exit, cause, err = a.exec(clone, path, argv, stdin, true)
+		invalid, err = a.reported(name, path, final, exit, cause, err, s, check, ev)
 	}
-	logErr = json.NewEncoder(f).Encode(map[string]any{"type": "report_rejected", "error": invalid.Error()})
-	if logErr = errors.Join(logErr, f.Close()); logErr != nil {
-		return ev, errors.Join(err, logErr)
-	}
-	prompt := a.text("rejection-message", "Your final message was rejected: "+invalid.Error()+
-		". Reply with only the JSON object the brief asks for, nothing else.")
-	if prompt == "" {
-		return ev, reportError{err}
-	}
-	argv, stdin, ok := a.resumeArgv(clone, dir, final, s.session, prompt)
-	if !ok {
-		argv, stdin = a.argv(clone, dir, final, s.final+"\n"+prompt)
-	}
-	s, exit, cause, err = a.exec(clone, path, argv, stdin, true)
-	invalid, err = a.reported(name, path, final, exit, cause, err, s, check, ev)
 	if invalid != nil {
 		return ev, reportError{err}
 	}
-	if err != nil {
-		return ev, err
+	if err == nil {
+		delete(ev, "exit")
+		delete(ev, "tail")
 	}
-	delete(ev, "exit")
-	delete(ev, "tail")
-	return ev, nil
+	return ev, err
 }
 
 // askError is an agent failure the launcher answers: a write outside the clone, or an exit with an error.
@@ -245,7 +247,7 @@ type reportError struct{ error }
 
 func (e reportError) Unwrap() error { return e.error }
 
-// reported reads the run's report into ev. invalid is a validation error, so the caller can return it once;
+// reported reads the run's report into ev. invalid is a validation error, so the caller can retry;
 // fatal is why the step fails, that error wrapped as today when the report is what failed.
 func (a agent) reported(name, path, final, exit, cause string, runErr error, s *stream,
 	check func(map[string]any) error, ev map[string]any) (invalid, fatal error) {
