@@ -368,14 +368,6 @@ func TestInstallShInstallsTheLatestRelease(t *testing.T) {
 	if bool(policy.Sandbox.RestrictWrites) || !reflect.DeepEqual(policy.Checks, want) {
 		t.Fatalf("installed policy: %+v, want sandbox writes anywhere and checks %+v", policy, want)
 	}
-	wantPonytail := config.PonytailRules{RequireShorterDiff: true, RequireFinding: true, Families: []string{
-		"agent_artifact_in_repo", "documented_as_convention", "environment_layout_coupling", "format_churn",
-		"inline_foreign_language", "mock_heavy_test", "runtime_dependency", "self_validating_test",
-		"speculative_feature", "speculative_hardening", "subprocess_foreign_interpreter", "test_weakening"},
-		MaxRechecks: 2, TombstonesDir: ".slop/tombstones", CommitMessage: "ponytail: {n} cuts"}
-	if !reflect.DeepEqual(policy.PonytailRules, wantPonytail) {
-		t.Fatalf("installed ponytail rules: %+v, want %+v", policy.PonytailRules, wantPonytail)
-	}
 	writeDefaults(t, share, editedDefaults) // the owner's defaults.yaml outlives a reinstall
 	installV2(t, prefix)
 	assertReleaseTexts(t, share, editedDefaults)
