@@ -68,7 +68,7 @@ func buildReleaseArchive(t *testing.T) string {
 	cmd := exec.Command("bash", "-c", script)
 	cmd.Dir = checkout
 	cmd.Env = append(os.Environ(), "PATH="+stubs+string(os.PathListSeparator)+os.Getenv("PATH"), "GOOS=linux",
-		"GOARCH=amd64", "TAG=v9.9.9", "GITHUB_ENV="+env)
+		"GOARCH=amd64", "TAG=v9.9.9", "GITHUB_ENV="+env, "COPYFILE_DISABLE=1")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("Build archive: %v\n%s", err, out)
 	}
