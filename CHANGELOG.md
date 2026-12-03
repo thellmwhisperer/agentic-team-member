@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.30.0](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.29.0...v1.30.0) (2026-12-03)
+
+
+### Features
+
+* **config:** read run commit and delivery rules from a delivery policy area ([#786](https://github.com/thellmwhisperer/agentic-team-member/issues/786)) ([f1191b6](https://github.com/thellmwhisperer/agentic-team-member/commit/f1191b639c6d7f70fdd693d23ac2d955fd546a06))
+
 ## [1.29.0](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.28.0...v1.29.0) (2026-12-03)
 
 
