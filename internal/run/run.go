@@ -344,7 +344,7 @@ func (a agent) resolve(r *verdict, dir, text string, keep *resumePoint, report *
 			// What Checks left ignored is not the agent's: the turn's record of the clone must not keep it.
 			ev, err := map[string]any{}, unmade(dir)
 			if err == nil {
-				ev, err = a.afterCheck(dir, text, keep.Session, finding, 0) // worker-fix-0: a fix answer's are 1 on
+				ev, err = a.afterCheck(dir, text, keep, finding, 0) // worker-fix-0: a fix answer's are 1 on
 				keep.worker(a, ev)
 			}
 			if next, ok := ev["report"].(map[string]any); ok {
