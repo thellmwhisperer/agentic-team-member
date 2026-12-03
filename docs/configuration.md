@@ -116,7 +116,7 @@ file; a run of a GitHub issue reads the issue template when it reads the issue.
 
 ## `~/.config/atm/config.yaml`
 
-Optional. It selects your agent and screen behaviour and can supply configuration for repositories without a committed `.atm.yaml`.
+Optional. It selects your agent and screen behaviour, can set a policy key for every repository, and can supply configuration for repositories without a committed `.atm.yaml`.
 
 | Key | Meaning |
 |-----|---------|
