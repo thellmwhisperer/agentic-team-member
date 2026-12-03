@@ -60,7 +60,6 @@ func machineRepoConfig(t *testing.T, origin string) {
 		strings.ReplaceAll(strings.TrimSpace(machineProject), "\n", "\n    ") + "\n"
 	writeMachineFile(t, filepath.Join(dir, "config.yaml"), machine)
 	want := config.Config{
-		Policy:  config.FactoryPolicy(),
 		Limits:  config.DefaultLimits(),
 		Agent:   config.Agent{Harness: "codex", Model: "repository-model", Effort: "medium"},
 		Install: "install-command", Test: "test-command", E2E: "e2e-command", Compile: "compile-command",
@@ -115,7 +114,7 @@ func writeMachineFile(t *testing.T, path, content string) {
 
 // deliveryPolicy is the built-in policy with command as .atm.yaml's delivery line.
 func deliveryPolicy(command string) config.Policy {
-	var p config.Policy
+	p := config.FactoryPolicy()
 	p.DeliveryRules = config.BuiltInDelivery()
 	p.PonytailRules = config.DefaultPonytailRules()
 	p.DeliveryRules.Command = command

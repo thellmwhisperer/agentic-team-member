@@ -365,7 +365,7 @@ func MachineRepo(root, home string, flags Agent) (Config, error) {
 // load is Load with .atm.yaml, which project names, decoded over its argument by decodeProject.
 func load(project, home string, flags Agent,
 	decodeProject func(*Config, machine) (map[string]any, error)) (Config, error) {
-	c := Config{Ponytail: true}
+	c := Config{Policy: defaults.Policy, Ponytail: true}
 	shipped, err := decodeHarnessDefaults(&c.Policy)
 	if err != nil {
 		return c, err
