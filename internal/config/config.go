@@ -388,8 +388,7 @@ func load(project, home string, flags Agent,
 	if err != nil {
 		return Config{}, err
 	}
-	c.Policy = m.Policy
-	c.Agent = Agent{Harness: m.Harness, Model: m.Model, Effort: m.Effort}
+	c.Policy, c.Agent = m.Policy, Agent{Harness: m.Harness, Model: m.Model, Effort: m.Effort}
 	c.PonytailRules.runs = nil // whether ponytail runs is .atm.yaml's alone
 	keys, err := decodeProject(&c, m)
 	if err != nil {
