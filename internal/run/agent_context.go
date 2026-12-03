@@ -4,9 +4,9 @@ import "cmp"
 
 // newStream is the stream of a worker in clone with env, which keeps the context its live events say the
 // worker's last model call used.
-func (a agent) newStream(clone string, env []string) *stream {
+func (a agent) newStream(clone string, env, args []string) *stream {
 	live := relative(clone, liveIn(clone))
-	s := &stream{clone: clone, scratch: a.scratch, env: env, asked: askedOpenCodeModel(a.Model, a.args)}
+	s := &stream{clone: clone, scratch: a.scratch, env: env, asked: askedOpenCodeModel(a.Model, args)}
 	s.live = func(ev map[string]any) {
 		if c, ok := ev["context"].(map[string]any); ok {
 			used, _ := c["used"].(int)

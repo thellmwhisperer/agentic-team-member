@@ -53,7 +53,7 @@ func doctorCmd() *cobra.Command {
 					failed++
 					last = "FAIL agent: " + cmp.Or(c.Harness, "(none)") + ": " + cfgErr.Error()
 				} else {
-					took, err := run.Hello(c.Agent, c.Limits.HelloLimit)
+					took, err := run.Hello(c, c.Limits.HelloLimit)
 					last = "ok agent: " + harness + " " + c.Model + " answered in " + run.Human(took)
 					if err != nil {
 						failed++

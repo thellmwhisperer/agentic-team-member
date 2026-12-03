@@ -87,7 +87,7 @@ The native agents run in the clone in their most minimal mode.
 For Hermes's ACP invocation and completion rules, see
 [Hermes](configuration.md#hermes).
 
-| Harness | Command | Reads the brief |
+| Harness | Default command | Reads the brief |
 |---------|---------|-----------------|
 | `claude` | `claude -p --setting-sources project --strict-mcp-config --thinking-display summarized`, tools `Read,Edit,Write,Bash,Glob,Grep,Skill` only; `--harness-arg`s follow this default | on stdin |
 | `codex` | `codex exec`, which still loads your skills | on stdin, through a final `-` argument |
@@ -95,10 +95,10 @@ For Hermes's ACP invocation and completion rules, see
 | `pi` | `pi --mode rpc --no-extensions --no-skills --no-prompt-templates --no-context-files` | as the `prompt` command on its stdin |
 | `cursor` | `cursor-agent -p --output-format stream-json --trust --force --workspace <clone>`, then `--model <model>` when set and any `--harness-arg`s | on stdin |
 
-For `claude`, ATM sets `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` for every
-agent call, including the slop detector. It overrides
-an inherited value or one passed with `--env`, so their turns wait for running
-commands to finish.
+The [harness policy](configuration.md#harness-policy) can replace the default
+arguments and environment. The factory environment for `claude` sets
+`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`, so turns wait for running commands to
+finish. This applies to the worker and the slop detector.
 
 The implementing agent gets no ATM skill: before each of its turns ATM removes
 any untracked `ponytail` or `ponytail-review` skill a slop detector pass left in

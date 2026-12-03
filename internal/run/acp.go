@@ -194,15 +194,18 @@ func jsonLine(m map[string]any) []byte {
 	return append(b, '\n')
 }
 
-// permit answers a permission request with the first allow_once or reject_once the write policy allows.
+// permit selects the first option of the configured kind, or checks the write policy when set to by_path.
 func (s *stream) permit(params json.RawMessage) map[string]any {
 	var p struct {
 		ToolCall acpUpdate
 		Options  []struct{ OptionID, Kind string }
 	}
 	_ = json.Unmarshal(params, &p)
-	inside := p.ToolCall.inside(s.clone, s.scratch, s.restrictWrites)
-	kind := map[bool]string{true: "allow_once", false: "reject_once"}[inside]
+	kind := s.acpPermissions
+	if kind == "" || kind == "by_path" {
+		inside := p.ToolCall.inside(s.clone, s.scratch, s.restrictWrites)
+		kind = map[bool]string{true: "allow_once", false: "reject_once"}[inside]
+	}
 	for _, o := range p.Options {
 		if o.Kind == kind {
 			return map[string]any{"outcome": map[string]any{"outcome": "selected", "optionId": o.OptionID}}

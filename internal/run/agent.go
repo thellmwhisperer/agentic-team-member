@@ -35,13 +35,11 @@ import (
 var skillDirs = map[string]string{"claude": ".claude/skills", "codex": ".agents/skills",
 	"opencode": ".opencode/skills", "pi": ".atm/skills", "cursor": ".cursor/skills"}
 
-// tools is all claude needs for a unit.
-const tools = "Read,Edit,Write,Bash,Glob,Grep,Skill"
-
 // agent is the coding agent of the run: its harness, model and effort, the --harness-arg and --env of the run,
 // the repository it runs in and the run's directory, where its logs go.
 type agent struct {
 	config.Agent
+	harnesses        config.HarnessPolicy
 	args, env        []string
 	systemPromptFile string
 	systemPrompt     *runSystemPrompt
@@ -86,9 +84,7 @@ func (a *agent) flags(fs *flag.FlagSet) {
 // argv is the agent's command line and the brief it receives on stdin, as a prompt for ACP agents and pi.
 // final is where codex writes its last message.
 func (a agent) argv(clone, skill, final, brief string) (argv []string, stdin string) {
-	if acp, ok := config.ACP[a.Harness]; ok {
-		return append(slices.Clone(acp.Argv), a.args...), brief
-	}
+	args := a.harnesses.For(a.Harness).Args
 	with := func(argv []string, value string, args ...string) []string {
 		if value == "" {
 			return argv
@@ -97,20 +93,17 @@ func (a agent) argv(clone, skill, final, brief string) (argv []string, stdin str
 	}
 	switch a.Harness {
 	case "claude":
-		argv = []string{"claude", "-p", "--output-format", "stream-json", "--verbose", "--setting-sources", "project",
-			"--strict-mcp-config", "--permission-mode", "acceptEdits", "--tools", tools, "--allowedTools", tools,
-			"--thinking-display", "summarized", // else claude's thinking blocks come empty
-			"--append-system-prompt", a.prompt()}
+		argv = append([]string{"claude", "-p", "--output-format", "stream-json", "--verbose"}, args...)
+		argv = append(argv, "--append-system-prompt", a.prompt())
 		argv = with(with(argv, a.Model, "--model", a.Model), a.Effort, "--effort", a.Effort)
-		return append(argv, a.args...), brief
 	case "codex":
-		argv = []string{"codex", "exec", "--json", "-C", clone, "--sandbox", "workspace-write", "-o", final,
-			"-c", "developer_instructions=" + strconv.Quote(a.prompt())}
+		argv = append([]string{"codex", "exec", "--json", "-C", clone}, args...)
+		argv = append(argv, "-o", final, "-c", "developer_instructions="+strconv.Quote(a.prompt()))
 		argv = with(argv, a.Model, "-c", "model="+strconv.Quote(a.Model))
 		argv = with(argv, a.Effort, "-c", "model_reasoning_effort="+strconv.Quote(a.Effort))
 		return append(append(argv, a.args...), "-"), brief
 	case "opencode":
-		argv = []string{"opencode", "--standalone", "run", "--auto", "--format", "json"}
+		argv = openCodeArgv(args)
 		model := a.Model
 		if a.Effort != "" {
 			model, _, _ = strings.Cut(model, "#")
@@ -118,19 +111,31 @@ func (a agent) argv(clone, skill, final, brief string) (argv []string, stdin str
 		}
 		argv = with(argv, model, "-m", model)
 	case "cursor":
-		argv = []string{"cursor-agent", "-p", "--output-format", "stream-json", "--trust", "--force", "--workspace", clone}
+		argv = append([]string{"cursor-agent", "-p", "--output-format", "stream-json"}, args...)
+		argv = append(argv, "--workspace", clone)
 		argv = with(argv, a.Model, "--model", a.Model)
 	case "pi": // in RPC mode the brief is its stdin's prompt command, and a steer can follow it (atm steer)
-		argv = []string{"pi", "--mode", "rpc", "--no-extensions", "--no-skills", "--no-prompt-templates",
-			"--no-context-files"}
+		argv = append([]string{"pi", "--mode", "rpc"}, args...)
 		argv = append(with(argv, skill, "--skill", skill), "--append-system-prompt", a.prompt())
 		argv = with(with(argv, a.Model, "--model", a.Model), a.Effort, "--thinking", a.Effort)
-		return append(argv, a.args...), brief
+	case "hermes":
+		argv = append(append([]string{"hermes"}, args...), "acp")
 	}
 	return append(argv, a.args...), brief
 }
 
-// askedOpenCodeModel is the last model flag in the worker's extra arguments, or the run's model.
+// openCodeArgv keeps the global --standalone flag before OpenCode's run subcommand.
+func openCodeArgv(args []string) []string {
+	argv := []string{"opencode"}
+	if i := slices.Index(args, "--standalone"); i >= 0 {
+		argv = append(argv, args[i])
+		args = slices.Delete(slices.Clone(args), i, i+1)
+	}
+	argv = append(argv, "run")
+	return append(append(argv, args...), "--format", "json")
+}
+
+// askedOpenCodeModel is the last model flag in the worker's command line, or the run's model.
 func askedOpenCodeModel(model string, args []string) string {
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
@@ -170,19 +175,27 @@ func (a agent) resumeArgv(clone, skill, final, session, prompt string) (argv []s
 }
 
 // codexResume is `codex exec resume`: it takes neither -C nor --sandbox (codex-cli 0.155.1), so the clone is the
-// process working directory and the sandbox is -c sandbox_mode="workspace-write". It keeps the first call's
+// process working directory and the sandbox flag becomes a -c sandbox_mode override. It keeps the first call's
 // --json, -o, -m and -c model settings. The final "-" reads the prompt from stdin.
 func codexResume(argv []string, session string) []string {
 	out := []string{argv[0], argv[1], "resume"}
 	args := argv[2 : len(argv)-1]
 	for i := 0; i < len(args); i++ {
-		if args[i] == "-C" || args[i] == "--cd" || args[i] == "--sandbox" {
-			i++
-			continue
+		flag, value, inline := strings.Cut(args[i], "=")
+		switch flag {
+		case "-C", "--cd", "-s", "--sandbox":
+			if !inline && i+1 < len(args) {
+				i++
+				value = args[i]
+			}
+			if flag == "-s" || flag == "--sandbox" {
+				out = append(out, "-c", "sandbox_mode="+strconv.Quote(value))
+			}
+		default:
+			out = append(out, args[i])
 		}
-		out = append(out, args[i])
 	}
-	return append(out, "-c", `sandbox_mode="workspace-write"`, session, argv[len(argv)-1])
+	return append(out, session, argv[len(argv)-1])
 }
 
 // run runs the agent on brief in clone with skill and returns its report, which check accepts. A report check
@@ -378,13 +391,7 @@ func (a agent) exec(
 	defer stop()
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 	cmd.Dir, cmd.Stdin, cmd.WaitDelay = clone, strings.NewReader(stdin), time.Second
-	cmd.Env = append(slices.DeleteFunc(os.Environ(), func(kv string) bool {
-		return strings.HasPrefix(kv, "CLAUDE_CODE_CHILD_SESSION=") || // set, the agent's transcripts are off
-			a.scratch != "" && strings.HasPrefix(kv, "TMPDIR=") // this call's scratch is its TMPDIR
-	}), a.env...)
-	if a.Harness == "claude" { // else a background command outlives its turn, and the run its report
-		cmd.Env = append(cmd.Env, "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1")
-	}
+	cmd.Env = a.environment()
 	var rule string
 	cmd.Env, rule, err = a.systemEnvironment(clone, cmd.Env)
 	defer func() {
@@ -395,8 +402,9 @@ func (a agent) exec(
 	if err != nil {
 		return nil, "", "", err
 	}
-	s := a.newStream(clone, cmd.Environ())
+	s := a.newStream(clone, cmd.Environ(), argv[1:])
 	s.restrictWrites, s.tailLines = a.restrictWrites, a.checks.AgentTailLines
+	s.acpPermissions = a.harnesses.ACPPermissions
 	if limit := a.limits.Hang; limit > 0 {
 		s.started = func(pid int) { go watchHang(ctx, hang, pid, &s.heard, limit) }
 	}
@@ -417,6 +425,13 @@ func (a agent) processContext() (context.Context, context.CancelCauseFunc, func(
 		deadline()
 		stop()
 	}
+}
+
+func (a agent) environment() []string {
+	env := slices.DeleteFunc(agentEnv(), func(kv string) bool {
+		return a.scratch != "" && strings.HasPrefix(kv, "TMPDIR=") // this call's scratch is its TMPDIR
+	})
+	return append(append(env, a.harnesses.For(a.Harness).Env...), a.env...)
 }
 
 // ended is how the agent run under ctx ended, its exit, "" when it never ran, and the cause its step fails
@@ -520,6 +535,7 @@ func exclude(clone, pattern string) error {
 type stream struct {
 	restrictWrites bool
 	tailLines      int // how many of its last lines tail keeps
+	acpPermissions string
 
 	final   string
 	model   string   // first model named by this invocation's stream; never the requested model

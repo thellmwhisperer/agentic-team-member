@@ -18,6 +18,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/thellmwhisperer/agentic-team-member/internal/share"
 	"gopkg.in/yaml.v3"
 )
 
@@ -32,7 +33,8 @@ type Agent struct {
 
 // Policy holds the optional settings shared by the installed defaults, machine and repository.
 type Policy struct {
-	Decisions Decisions `yaml:"decisions"`
+	Decisions Decisions     `yaml:"decisions"`
+	Harnesses HarnessPolicy `yaml:"harnesses"`
 	Sandbox   struct {
 		RestrictWrites writeScope `yaml:"write_allowed"`
 		From           string     `yaml:"-"`
@@ -188,6 +190,23 @@ func (p *PonytailRules) UnmarshalYAML(node *yaml.Node) error {
 	return node.Decode((*ponytailRules)(p))
 }
 
+// HarnessPolicy uses a field per harness so YAML layers can replace args or env independently.
+type HarnessPolicy struct {
+	Claude, Codex, Opencode, Cursor, Pi, Hermes HarnessOptions
+	ACPPermissions                              string `yaml:"acp_permissions"`
+}
+
+// HarnessOptions are the arguments and environment entries supplied by policy, before per-run flags.
+type HarnessOptions struct {
+	Args []string `yaml:"args"`
+	Env  []string `yaml:"env"`
+}
+
+func (h HarnessPolicy) For(name string) HarnessOptions {
+	return map[string]HarnessOptions{"claude": h.Claude, "codex": h.Codex, "opencode": h.Opencode,
+		"cursor": h.Cursor, "pi": h.Pi, "hermes": h.Hermes}[name]
+}
+
 type writeScope bool
 
 func (w *writeScope) UnmarshalYAML(node *yaml.Node) error {
@@ -234,14 +253,11 @@ type projectConfig struct {
 	projectBase `yaml:",inline"`
 }
 
-// ACP is the agents ATM speaks ACP with, by harness: the command line it runs in the clone, and, since it takes
-// its model and effort from its own config, the error either fails the run with (rule 8).
+// ACP is the agents ATM speaks ACP with, by harness, and the error when a model or effort is configured.
 var ACP = map[string]struct {
-	Argv  []string
 	Unset string
 }{
-	"hermes": {[]string{"hermes", "--ignore-rules", "acp"},
-		"hermes takes model and effort from its own config; unset them in .atm.yaml"},
+	"hermes": {"hermes takes model and effort from its own config; unset them in .atm.yaml"},
 }
 
 // required is every key .atm.yaml must declare; an empty value is a deliberate "none".
@@ -350,6 +366,15 @@ func MachineRepo(root, home string, flags Agent) (Config, error) {
 func load(project, home string, flags Agent,
 	decodeProject func(*Config, machine) (map[string]any, error)) (Config, error) {
 	c := Config{Ponytail: true}
+	dir, err := share.Dir()
+	// The shipped harness defaults also cover installations whose preserved defaults.yaml predates them.
+	var shipped map[string]any
+	if err == nil {
+		shipped, err = decode(filepath.Join(dir, "harness-defaults.yaml"), &c.Policy)
+	}
+	if err != nil {
+		return c, err
+	}
 	p, installed, defaults, err := readDefaultsKeys()
 	if err == nil {
 		err = commandError(defaults, p.Policy)
@@ -357,7 +382,13 @@ func load(project, home string, flags Agent,
 	if err != nil {
 		return c, err
 	}
-	c.Policy, c.Limits = p.Policy, p.Limits
+	// The installed file wins over the shipped harness defaults, so decode it again over them.
+	view := installedPolicy{Policy: c.Policy, Limits: p.Limits}
+	if _, err := decode(defaults, &view); err != nil {
+		return c, err
+	}
+	view.Sandbox.From = p.Sandbox.From
+	c.Policy, c.Limits = view.Policy, view.Limits
 	m, err := readMachine(home, c.Policy)
 	if err != nil {
 		return Config{}, err
@@ -373,7 +404,7 @@ func load(project, home string, flags Agent,
 	c.Sandbox.From = writeSource(keys, project, c.Sandbox.From)
 	for _, set := range flags.Set {
 		view := installedPolicy{Policy: c.Policy, Limits: c.Limits}
-		if err := override(&view, installed, defaults, set); err != nil {
+		if err := override(&view, installed, shipped, defaults, set); err != nil {
 			return c, err
 		}
 		c.Policy, c.Limits = view.Policy, view.Limits
@@ -399,7 +430,7 @@ func load(project, home string, flags Agent,
 	c.Delivery = c.DeliveryRules.Command
 	c.Harness, c.Model, c.Effort = cmp.Or(flags.Harness, c.Harness), cmp.Or(flags.Model, c.Model),
 		cmp.Or(flags.Effort, c.Effort)
-	return c, harnessError(c.Agent)
+	return c, harnessError(c.Agent, c.Harnesses.ACPPermissions)
 }
 
 // takeRuns moves into c.Ponytail the true or false .atm.yaml gave its ponytail key, if it gave one.
@@ -409,17 +440,13 @@ func (c *Config) takeRuns() {
 	}
 }
 
-// override decodes set, key=value with a dotted key, over p. The key must be one the installed defaults file at
-// path, whose keys are installed, has; the value is YAML, as it would follow the key in a file.
-func override(p *installedPolicy, installed map[string]any, path, set string) error {
+// override decodes set, key=value with a dotted key, over p. The key must be in the installed or shipped defaults;
+// the value is YAML, as it would follow the key in a file.
+func override(p *installedPolicy, installed, shipped map[string]any, path, set string) error {
 	key, value, _ := strings.Cut(set, "=")
-	node := installed
-	for _, part := range strings.Split(key, ".") {
-		next, found := node[part]
-		if !found {
-			return fmt.Errorf("--set %s: %s has no key %s", key, path, key)
-		}
-		node, _ = next.(map[string]any)
+	parts := strings.Split(key, ".")
+	if !hasKey(installed, parts) && !hasKey(shipped, parts) {
+		return fmt.Errorf("--set %s: %s has no key %s", key, path, key)
 	}
 	doc := "{" + strings.ReplaceAll(key, ".", ": {") + ": " + value + strings.Repeat("}", strings.Count(key, ".")+1)
 	keys, err := decodeBytes("--set "+set, []byte(doc), p)
@@ -428,6 +455,17 @@ func override(p *installedPolicy, installed map[string]any, path, set string) er
 	}
 	p.Sandbox.From = writeSource(keys, "--set "+set, p.Sandbox.From)
 	return err
+}
+
+func hasKey(node map[string]any, parts []string) bool {
+	for _, part := range parts {
+		next, found := node[part]
+		if !found {
+			return false
+		}
+		node, _ = next.(map[string]any)
+	}
+	return true
 }
 
 // writeSource is file when its keys set sandbox.write_allowed, else from.
@@ -439,7 +477,13 @@ func writeSource(keys map[string]any, file, from string) string {
 }
 
 // harnessError is why a's harness cannot run as a sets it, nil when it can.
-func harnessError(a Agent) error {
+func harnessError(a Agent, permissions string) error {
+	switch permissions {
+	case "", "by_path", "allow_once", "allow_always", "reject_once", "reject_always":
+	default:
+		return fmt.Errorf("harnesses.acp_permissions %q: want by_path, allow_once, allow_always, "+
+			"reject_once or reject_always", permissions)
+	}
 	acp, isACP := ACP[a.Harness]
 	switch {
 	case !slices.Contains([]string{"claude", "codex", "opencode", "pi", "cursor"}, a.Harness) && !isACP:

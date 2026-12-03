@@ -36,12 +36,14 @@ a required `.atm.yaml` key there still fails.
 | Layer | Where | Sets |
 |-------|-------|------|
 | Built-in defaults | the binary | `harness: claude`, `screen: close` |
-| Installed defaults | `../share/atm/defaults.yaml` relative to the binary's directory | `sandbox.write_allowed: any`, the [`delivery` rules](#delivery-rules), every [`checks`](#check-rules) key at today's value and the [`ponytail` rules](#ponytail-rules) |
+| Installed defaults | `../share/atm/defaults.yaml` relative to the binary's directory | `sandbox.write_allowed: any`, the [`delivery` rules](#delivery-rules), every [`checks`](#check-rules) key at today's value, the [`ponytail` rules](#ponytail-rules) and [harness policy](#harness-policy) |
 | Your machine | `~/.config/atm/config.yaml` | Any policy key from the installed defaults, plus `harness`, `model`, `effort`, `screen`, `repository_overrides` |
 | The repository | `.atm.yaml` at its root, as the base ref has it committed; otherwise the machine's matching `repository_overrides` entry | keys in [`.atm.yaml`](#atmyaml) below |
 | One run | `atm run` flags | [`--follow`](how-a-run-flows.md#following-one-run), `--base-ref`, `--harness`, `--model`, `--effort`, `--system-prompt`, [text overrides](#text-overrides), `--harness-arg`, `--env`, [`--set`](#one-key-for-one-run), `--skip`, `--resume` |
 
 `install.sh` creates the defaults file and preserves it on reinstall.
+The adjacent `harness-defaults.yaml` supplies factory values for harness keys
+that the installed defaults file omits, including files from older installs.
 If no layer sets a write policy, writes are allowed anywhere; a `delivery` rule
 no layer sets keeps its value in the [table below](#delivery-rules), and a
 `ponytail` rule the value the table in [ponytail rules](#ponytail-rules) gives. A defaults
@@ -72,9 +74,31 @@ list fails `preflight: config`.
 | `preflight` | `[base_green, worker_files, delivery, compile]` | The [pre-run checks](how-a-run-flows.md#before-the-run) that run in the declared order after `config`, which always runs first because it reads this key. Installed texts and `--system-prompt` are read whatever it says |
 | `base_green_workflows` | `[]` | The workflows `base green` judges; `[]` judges every one |
 
+### Harness policy
+
+Each entry under `harnesses` can set `args` as a list of individual command-line
+arguments and `env` as a list of `KEY=VALUE` strings. Setting either list replaces
+that list from the previous layer. An empty list `[]` clears it. ATM supplies the
+arguments it uses to exchange messages with the harness. `--harness-arg` and
+`--env` add values for one run, and `--env` takes precedence for the same variable.
+
+For example, to let pi load the repository's context files while keeping the
+other factory flags, add this to `.atm.yaml`:
+
+```yaml
+harnesses:
+  pi:
+    args: [--no-extensions, --no-skills, --no-prompt-templates]
+```
+
+For agents using ACP, `harnesses.acp_permissions` defaults to `by_path`, which
+chooses `allow_once` or `reject_once` according to the write policy. To select
+the same option kind for each request, set `allow_once`, `allow_always`,
+`reject_once`, or `reject_always`. See [Hermes](#hermes) for the path rules.
+
 ### One key for one run
 
-`atm run --set key=value` sets one key of the installed defaults file for
+`atm run --set key=value` sets one key from the installed or factory defaults for
 that run only, and wins over every file: the installed defaults, your machine
 and `.atm.yaml`. The key is dotted and the value is YAML, as it would follow
 the key in a file: `--set sandbox.write_allowed=any` lets the agent write
@@ -241,7 +265,7 @@ Any other request from the agent gets `-32601 method not found`.
 `--ignore-rules` prevents Hermes from automatically loading workspace rules
 and skills outside the brief.
 
-With `sandbox.write_allowed: [clone, scratch]`, permission requests get the
+With `harnesses.acp_permissions: by_path` and `sandbox.write_allowed: [clone, scratch]`, permission requests get the
 first `allow_once` option when every location and raw-input path is inside
 the clone or the worker's scratch directory and commands write only there.
 Path values are taken whole. Relative values resolve against the clone.
@@ -257,14 +281,12 @@ The implementing agent receives no ponytail skill. When enabled, the slop detect
 Hermes takes its model and effort from its own config: a non-empty effective
 `model` or `effort` after merging the layers fails before cloning with
 `hermes takes model and effort from its own config; unset them in .atm.yaml`.
-The next ACP agent is one entry in `config.ACP`: its command line and that
-error.
 
 ## `.atm.yaml`
 
 The repository declares every command a run needs. ATM detects nothing and
-defaults nothing per language. Every key in the table below except `base_ref`, `e2e`, `compile`, `ponytail`, `sandbox`, `limits` and `checks` is required. An
-empty value is a deliberate "none", a missing key fails with
+defaults nothing per language. The table marks the optional keys. An empty
+value is a deliberate "none", a missing required key fails with
 `config incomplete`. `harness`, `model` and `effort` may go here too, over
 your machine's file.
 
@@ -278,6 +300,7 @@ your machine's file.
 | `ponytail` | Optional, either a boolean or the [ponytail rules](#ponytail-rules). As a boolean it defaults to `true`; set `ponytail: false` to go from Checks straight to delivery, with no ponytail agent, slop detector pass or screen row. The ponytail node in `report.json` records `result: "skipped"` and `reason: "skipped by configuration: ponytail: false"`. The implementing agent receives no ponytail skill in any run; the enabled ponytail step receives `ponytail-review`. |
 | `sandbox` | Optional. `write_allowed: any` allows the worker to write anywhere, as set by the installed defaults file. Set `sandbox: {write_allowed: [clone, scratch]}` to fail the agent step on writes outside its clone and scratch directory. The run records the value it applies and the file or [`--set`](#one-key-for-one-run) it came from as the `reason` of the `agent` node in `report.json`. |
 | `limits` | Optional [time limits and retention policy](#limits). |
+| `harnesses` | Optional. Replaces selected lists of arguments or environment variables, or sets the ACP permission answer. See [harness policy](#harness-policy). |
 | `typecheck` | Typechecks |
 | `lint` | Lints |
 | `checks` | Optional. Any [check rule](#check-rules) key, over the machine's and the installed defaults |
