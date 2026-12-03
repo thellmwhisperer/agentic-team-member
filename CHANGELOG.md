@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.33.0](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.32.0...v1.33.0) (2026-12-03)
+
+
+### Features
+
+* **run:** read retry, ask, resume and skip rules from the decisions config ([#794](https://github.com/thellmwhisperer/agentic-team-member/issues/794)) ([69cd97c](https://github.com/thellmwhisperer/agentic-team-member/commit/69cd97cb58f30d5e9ea07026cf4cc515a763107d))
+
 ## [1.32.0](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.31.0...v1.32.0) (2026-12-03)
 
 
