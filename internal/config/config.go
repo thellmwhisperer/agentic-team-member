@@ -366,12 +366,13 @@ func MachineRepo(root, home string, flags Agent) (Config, error) {
 func load(project, home string, flags Agent,
 	decodeProject func(*Config, machine) (map[string]any, error)) (Config, error) {
 	c := Config{Ponytail: true}
-	dir, err := share.Dir()
 	// The shipped harness defaults also cover installations whose preserved defaults.yaml predates them.
-	var shipped map[string]any
-	if err == nil {
-		shipped, err = decode(filepath.Join(dir, "harness-defaults.yaml"), &c.Policy)
+	text, err := share.Read("harness-defaults.yaml")
+	if err != nil {
+		return c, err
 	}
+	dir, _ := share.Dir()
+	shipped, err := decodeBytes(filepath.Join(dir, "harness-defaults.yaml"), []byte(text), &c.Policy)
 	if err != nil {
 		return c, err
 	}

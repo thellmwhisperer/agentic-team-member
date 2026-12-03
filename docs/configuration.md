@@ -36,14 +36,15 @@ a required `.atm.yaml` key there still fails.
 | Layer | Where | Sets |
 |-------|-------|------|
 | Built-in defaults | the binary | `harness: claude`, `screen: close` |
-| Installed defaults | `../share/atm/defaults.yaml` relative to the binary's directory | `sandbox.write_allowed: any`, the [`delivery` rules](#delivery-rules), every [`checks`](#check-rules) key at today's value, the [`ponytail` rules](#ponytail-rules) and [harness policy](#harness-policy) |
+| Installed defaults | `../share/atm/defaults.yaml` relative to the binary's directory | `sandbox.write_allowed: any`, the [`delivery` rules](#delivery-rules), every [`checks`](#check-rules) key at today's value and the [`ponytail` rules](#ponytail-rules); the adjacent `harness-defaults.yaml` sets the [harness policy](#harness-policy) |
 | Your machine | `~/.config/atm/config.yaml` | Any policy key from the installed defaults, plus `harness`, `model`, `effort`, `screen`, `repository_overrides` |
 | The repository | `.atm.yaml` at its root, as the base ref has it committed; otherwise the machine's matching `repository_overrides` entry | keys in [`.atm.yaml`](#atmyaml) below |
 | One run | `atm run` flags | [`--follow`](how-a-run-flows.md#following-one-run), `--base-ref`, `--harness`, `--model`, `--effort`, `--system-prompt`, [text overrides](#text-overrides), `--harness-arg`, `--env`, [`--set`](#one-key-for-one-run), `--skip`, `--resume` |
 
 `install.sh` creates the defaults file and preserves it on reinstall.
 The adjacent `harness-defaults.yaml` supplies factory values for harness keys
-that the installed defaults file omits, including files from older installs.
+that the installed defaults file omits, including files from older installs;
+without it, configuration fails to load, naming the file and `install.sh`.
 If no layer sets a write policy, writes are allowed anywhere; a `delivery` rule
 no layer sets keeps its value in the [table below](#delivery-rules), and a
 `ponytail` rule the value the table in [ponytail rules](#ponytail-rules) gives. A defaults
