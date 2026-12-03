@@ -80,16 +80,24 @@ func Run[C any](clone, runDir, sha, base, test string, issue *string, needChange
 	if err != nil {
 		return result, head, err
 	}
+	err = commands(t, run, c, cover, clone, head)
+	result["commands"] = ran
+	return result, head, err
+}
+
+// commands runs the configured commands with run, then, unless rules let checks commit, an error when they moved
+// HEAD in clone from head.
+func commands[C any](t Tools[C], run func(name, line string, env ...string) error, c config.Config,
+	cover []string, clone, head string) error {
 	for _, cmd := range [][2]string{{"test", c.Test}, {"e2e", c.E2E}, {"typecheck", c.Typecheck}, {"lint", c.Lint}} {
 		if err := run(cmd[0], cmd[1], coverFor(cover, cmd[0])...); err != nil {
-			return result, head, err
+			return err
 		}
 	}
-	result["commands"] = ran
 	if c.DeliveryRules.ChecksMayCommit {
-		return result, head, nil
+		return nil
 	}
-	return result, head, t.Moved(clone, head, "the commands")
+	return t.Moved(clone, head, "the commands")
 }
 
 // agentHead is the HEAD the agent left in clone at base commit sha, an error when it made commits and rules do not
