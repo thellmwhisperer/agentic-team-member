@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.31.0](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.30.0...v1.31.0) (2026-12-03)
+
+
+### Features
+
+* **config:** make check rules configurable under a checks policy area ([#790](https://github.com/thellmwhisperer/agentic-team-member/issues/790)) ([00a7e4e](https://github.com/thellmwhisperer/agentic-team-member/commit/00a7e4e64422b68b32c545b9852d2aa24bcca529))
+
 ## [1.30.0](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.29.0...v1.30.0) (2026-12-03)
 
 
