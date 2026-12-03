@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.32.0](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.31.0...v1.32.0) (2026-12-03)
+
+
+### Features
+
+* **run:** make ponytail cut rules configurable in the policy file ([#793](https://github.com/thellmwhisperer/agentic-team-member/issues/793)) ([c91f70d](https://github.com/thellmwhisperer/agentic-team-member/commit/c91f70dadd6942e3ba1e45aa974d5ad8c678417c))
+
 ## [1.31.0](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.30.0...v1.31.0) (2026-12-03)
 
 
