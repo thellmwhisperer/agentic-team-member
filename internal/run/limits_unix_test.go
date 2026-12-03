@@ -42,7 +42,7 @@ func TestLimitsComeFromConfig(t *testing.T) {
 
 func testHangPolicy(t *testing.T) {
 	for _, c := range []struct{ name, yaml string }{
-		{"short", "limits:\n  hang: 2s\n"},
+		{"short", "limits:\n  hang: 2s\n" + askAgentFailures},
 		{"default", ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {

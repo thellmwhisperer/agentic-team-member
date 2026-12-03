@@ -15,7 +15,7 @@ func TestSetFlagOverridesThePolicyForOneRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	top := repo(t, "local", atmYAML+"ponytail: false\n"+restrictWorkerWrites)
+	top := repo(t, "local", atmYAML+"ponytail: false\n"+restrictWorkerWrites+askAgentFailures)
 	file := outsideWriter(t)
 
 	t.Run("the flag wins over .atm.yaml", func(t *testing.T) {

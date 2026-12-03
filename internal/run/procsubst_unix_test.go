@@ -87,7 +87,7 @@ func TestRealRunProcessSubstitutionKeepsCloneBoundary(t *testing.T) {
 			name = "write inside process substitution"
 		}
 		t.Run(name, func(t *testing.T) {
-			top := gitT(t, repo(t, "local", atmYAML+restrictWorkerWrites), "rev-parse", "--show-toplevel")
+			top := gitT(t, repo(t, "local", atmYAML+restrictWorkerWrites+askAgentFailures), "rev-parse", "--show-toplevel")
 			stopServing(t, top)
 			command := "printf x > " + filepath.Join(top, "outside.txt")
 			if nested {
