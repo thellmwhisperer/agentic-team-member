@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.26.1](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.26.0...v1.26.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* **run:** read .atm.yaml from the saved base commit on resume ([#778](https://github.com/thellmwhisperer/agentic-team-member/issues/778)) ([a78d7e5](https://github.com/thellmwhisperer/agentic-team-member/commit/a78d7e50fb86738ed5fa07e418061285f5080bfb))
+
 ## [1.26.0](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.25.0...v1.26.0) (2026-12-03)
 
 
