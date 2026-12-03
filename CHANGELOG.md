@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.23.2](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.23.1...v1.23.2) (2026-12-03)
+
+
+### Bug Fixes
+
+* **run:** send codex, opencode and cursor their brief on stdin ([#768](https://github.com/thellmwhisperer/agentic-team-member/issues/768)) ([33a6d9e](https://github.com/thellmwhisperer/agentic-team-member/commit/33a6d9eda393d9bde4543d679f97bc4cfa26e1e0))
+
 ## [1.23.1](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.23.0...v1.23.1) (2026-12-02)
 
 
