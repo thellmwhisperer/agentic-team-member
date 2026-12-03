@@ -459,8 +459,8 @@ func deliver(r *verdict, root, clone, sha, base, line string, rules config.Deliv
 		took := timed(func() {
 			ctx, cancel := withLimit(ctx, r.Limits.DeliveryTimeout, "delivery_timeout")
 			defer cancel()
-			tail, _, err = teeRun(ctx, io.MultiWriter(f, screen), clone, line, outputTail, "ATM_TITLE="+i.Title, "ATM_ISSUE="+issue,
-				"ATM_ISSUE_TEXT="+i.Text, "ATM_INTENT="+intent(i.Text, tombs), "ATM_BRANCH="+branch,
+			tail, _, err = teeRun(ctx, io.MultiWriter(f, screen), clone, line, outputTail, "ATM_TITLE="+i.Title,
+				"ATM_ISSUE="+issue, "ATM_ISSUE_TEXT="+i.Text, "ATM_INTENT="+intent(i.Text, tombs), "ATM_BRANCH="+branch,
 				"ATM_CLONE="+clone, "ATM_REPORT="+r.path, "ATM_PONYTAIL="+cuts)
 		})
 		r.live(map[string]any{"check": "command", "state": outcome(err), "duration_ms": took.DurationMS})

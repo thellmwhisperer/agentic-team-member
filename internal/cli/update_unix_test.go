@@ -360,7 +360,8 @@ func TestInstallShInstallsTheLatestRelease(t *testing.T) {
 		Order: []string{"test", "e2e", "typecheck", "lint"}, StopOnFirstRed: true, Extra: map[string]string{},
 		RequireChange: true, GuardTestCount: true, TestCountLanguages: []string{"go"},
 		RemovalPhrases: []string{"remove", "remove the", "remove test", "remove the test", "remove subtest",
-			"remove the subtest", "delete", "delete the", "delete test", "delete the test", "delete subtest", "delete the subtest"},
+			"remove the subtest", "delete", "delete the", "delete test", "delete the test", "delete subtest",
+			"delete the subtest"},
 		RequireTestFile: true, FailureTailLines: 60, AgentTailLines: 20, RestoreIgnoredFiles: true, CoverageEnv: "e2e",
 		Preflight: []string{"base_green", "worker_files", "delivery", "compile"}, BaseGreenWorkflows: []string{},
 	}

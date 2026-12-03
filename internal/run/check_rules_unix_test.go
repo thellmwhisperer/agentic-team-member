@@ -89,12 +89,7 @@ func checkRulesResumeFirstRed(t *testing.T) {
 			}
 			cfg := atmSet(checkRulesYAML, "lint", "echo lint-red; exit 1") +
 				"e2e: 'echo e2e-red; exit 1'\nchecks: {order: [" + order + "], stop_on_first_red: false}\n"
-			top := gitT(t, repo(t, "local", cfg), "rev-parse", "--show-toplevel")
-			call := filepath.Join(t.TempDir(), "call")
-			t.Setenv("FAKE_AGENT_CALL", call)
-			t.Setenv("FAKE_AGENT_STREAM", `{"type":"system","subtype":"init","session_id":"sess-1"}`+"\n")
-			t.Setenv("FAKE_AGENT_WORK", fixWork)
-			bin := followUpsServer(t, top)
+			top, call, bin := claudeFixRepo(t, cfg)
 			followedRun(t, bin, top, 1, issueFile(t, issue))
 			label := lastRun(t, top, "failed")
 			assertLatestAttemptSaved(t, top, label, first, output)

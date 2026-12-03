@@ -64,19 +64,7 @@ func preflight(root string, ref *string, from resumePoint, a *agent, args, skips
 			"which the run uses\n", cmp.Or(from.Base, *ref))
 	}
 	for _, name := range c.Checks.Preflight {
-		switch name {
-		case "base_green":
-			err = baseGreen(sha, c.Checks.BaseGreenWorkflows, c.Limits.HelperTimeout)
-		case "worker_files":
-			if err = workerFiles(root, configBase, args); err == nil {
-				err = textFlags(a, from, c)
-			}
-		case "delivery":
-			err = deliveryOnPath(skipping(c, skips).Delivery, c.Limits.HelperTimeout)
-		case "compile":
-			err = compile(root, configBase, c.Compile, c.Limits.HelperTimeout)
-		}
-		if err != nil {
+		if err := preflightCheck(name, root, sha, configBase, from, a, c, args, skips); err != nil {
 			return "", fmt.Errorf("preflight: %s: %w", strings.ReplaceAll(name, "_", " "), err)
 		}
 	}
@@ -84,6 +72,25 @@ func preflight(root string, ref *string, from resumePoint, a *agent, args, skips
 		return "", fmt.Errorf("preflight: worker files: %w", err)
 	}
 	return configBase, nil
+}
+
+// preflightCheck runs the preflight check name, of checks.preflight, on base sha and config c.
+func preflightCheck(name, root, sha, configBase string, from resumePoint, a *agent, c config.Config,
+	args, skips []string) error {
+	switch name {
+	case "base_green":
+		return baseGreen(sha, c.Checks.BaseGreenWorkflows, c.Limits.HelperTimeout)
+	case "worker_files":
+		if err := workerFiles(root, configBase, args); err != nil {
+			return err
+		}
+		return textFlags(a, from, c)
+	case "delivery":
+		return deliveryOnPath(skipping(c, skips).Delivery, c.Limits.HelperTimeout)
+	case "compile":
+		return compile(root, configBase, c.Compile, c.Limits.HelperTimeout)
+	}
+	return nil
 }
 
 func repositoryBaseRef(root string) (string, error) {

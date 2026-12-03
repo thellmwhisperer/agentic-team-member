@@ -427,7 +427,8 @@ func shOutput(dir, line string, limit time.Duration, env ...string) (tail, outpu
 }
 
 // teeRun copies the command's output to w and the screen, and returns its last keep lines and full output.
-func teeRun(ctx context.Context, w io.Writer, dir, line string, keep int, env ...string) (tail, output string, err error) {
+func teeRun(ctx context.Context, w io.Writer, dir, line string, keep int,
+	env ...string) (tail, output string, err error) {
 	cmd := exec.CommandContext(ctx, "sh", "-c", line)
 	var out bytes.Buffer
 	live := liveIn(dir)
