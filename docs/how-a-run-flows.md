@@ -397,9 +397,12 @@ ATM runs on Linux and macOS, and on Windows through WSL.
 | What | Limit |
 |------|-------|
 | Reading a GitHub issue | 60 s |
-| Each checks command (`install`, `test`, `e2e`, `typecheck`, `lint`) | none |
-| Each agent call, the slop detector's included | none; stopped when [hung](#hung-agents) |
-| The delivery command | none |
+| Each helper command, including the clone step's `install` and preflight's `compile` | `limits.helper_timeout` |
+| Each checks command (`install`, `test`, `e2e`, `typecheck`, `lint`) | `limits.checks_timeout` |
+| Each agent call, the slop detector's included | `limits.agent_timeout`; stopped when [hung](#hung-agents) |
+| The delivery command | `limits.delivery_timeout` |
+
+The defaults are in [Limits](configuration.md#limits).
 
 Past its limit, or when the background process executing the run gets
 Ctrl-C or SIGTERM, a process is killed with

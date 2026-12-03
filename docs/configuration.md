@@ -305,8 +305,8 @@ Checks and exports it to `test` and `e2e` only. `scripts/test.sh` does
 not create it. With no counters, `scripts/cover-diff.sh` fails in the `e2e`
 row with its no-coverage-data diagnostic. Counters remain in the run directory.
 
-The retired `check_timeout` and `agent_timeout` keys still load and limit
-nothing. See [Time limits](how-a-run-flows.md#time-limits) for run behavior.
+The retired top-level `check_timeout` and `agent_timeout` keys still load and limit
+nothing; set [`limits`](#limits) instead. See [Time limits](how-a-run-flows.md#time-limits) for run behavior.
 
 ## Commands
 
