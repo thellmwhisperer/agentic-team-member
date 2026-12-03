@@ -103,7 +103,12 @@ func (a agent) argv(clone, skill, final, brief string) (argv []string, stdin str
 		argv = with(argv, a.Effort, "-c", "model_reasoning_effort="+strconv.Quote(a.Effort))
 		return append(append(argv, a.args...), "-"), brief
 	case "opencode":
-		argv = openCodeArgv(args)
+		argv = []string{"opencode", "run"}
+		if i := slices.Index(args, "--standalone"); i >= 0 { // global option, before run
+			argv = append([]string{"opencode", "--standalone", "run"}, args[:i]...)
+			args = args[i+1:]
+		}
+		argv = append(append(argv, args...), "--format", "json")
 		model := a.Model
 		if a.Effort != "" {
 			model, _, _ = strings.Cut(model, "#")
@@ -122,17 +127,6 @@ func (a agent) argv(clone, skill, final, brief string) (argv []string, stdin str
 		argv = append(append([]string{"hermes"}, args...), "acp")
 	}
 	return append(argv, a.args...), brief
-}
-
-// openCodeArgv keeps the global --standalone flag before OpenCode's run subcommand.
-func openCodeArgv(args []string) []string {
-	argv := []string{"opencode"}
-	if i := slices.Index(args, "--standalone"); i >= 0 {
-		argv = append(argv, args[i])
-		args = slices.Delete(slices.Clone(args), i, i+1)
-	}
-	argv = append(argv, "run")
-	return append(append(argv, args...), "--format", "json")
 }
 
 // askedOpenCodeModel is the last model flag in the worker's command line, or the run's model.
@@ -425,13 +419,6 @@ func (a agent) processContext() (context.Context, context.CancelCauseFunc, func(
 		deadline()
 		stop()
 	}
-}
-
-func (a agent) environment() []string {
-	env := slices.DeleteFunc(agentEnv(), func(kv string) bool {
-		return a.scratch != "" && strings.HasPrefix(kv, "TMPDIR=") // this call's scratch is its TMPDIR
-	})
-	return append(append(env, a.harnesses.For(a.Harness).Env...), a.env...)
 }
 
 // ended is how the agent run under ctx ended, its exit, "" when it never ran, and the cause its step fails

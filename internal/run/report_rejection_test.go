@@ -176,12 +176,9 @@ func TestReportReturnUsesNativeSession(t *testing.T) {
 			root, order := nativeReportSession(t, stream)
 			call := filepath.Join(t.TempDir(), "call.json")
 			t.Setenv("FAKE_AGENT_CALL", call)
-			cfg, err := config.Parse(".atm.yaml", []byte(atmYAML), os.Getenv("HOME"), config.Agent{})
-			if err != nil {
-				t.Fatal(err)
-			}
 			a := agent{installed: defaultTexts(t), Agent: config.Agent{Harness: harness, Model: "m", Effort: "e"},
-				harnesses: cfg.Harnesses, root: root, dir: t.TempDir()}
+				root: root, dir: t.TempDir()}
+			a.harnesses.Codex.Args = []string{"--sandbox", "workspace-write"}
 			ev, err := a.run(root, "worker", "ponytail", "brief", testFile)
 			if err != nil || ev["rejected"] != noJSON || workerCalls(t, order) != 2 {
 				t.Fatalf("native session did not continue once: %v, %v", ev, err)

@@ -1,0 +1,18 @@
+schema: 1
+id: T-PONYTAIL-20261203-120949-2
+status: accepted
+category: alien_code
+title: "`atm run` y `atm doctor --agent` comparten un único filtrado del entorno antes de aplicar la configuración."
+created_at: 2026-12-03
+incident:
+  pattern: "`atm run` y `atm doctor --agent` comparten un único filtrado del entorno antes de aplicar la configuración."
+  what_went_wrong: "A coding agent wrote it and the ponytail pass cut it before delivery."
+  root_cause: "The coding agent wrote more than the issue needed."
+  rule_established: "Cut by the ponytail pass; it does not come back."
+  evidence:
+    - family: speculative_feature
+      example: "`atm run` y `atm doctor --agent` comparten un único filtrado del entorno antes de aplicar la configuración.\nissue_sentence: each harness's command line and environment live in the installed defaults file, with today's values as defaults, and a repository can replace them."
+      artifact: "internal/run/hello.go"
+match:
+  family: speculative_feature
+  artifact: "internal/run/hello.go"

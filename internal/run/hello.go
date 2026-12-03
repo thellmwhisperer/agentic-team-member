@@ -67,11 +67,12 @@ func Hello(c config.Config, limit time.Duration) (time.Duration, error) {
 	return helloResult(ctx, err, &log, s.final, took)
 }
 
-// agentEnv is the agent's environment: atm's, but CLAUDE_CODE_CHILD_SESSION.
-func agentEnv() []string {
-	return slices.DeleteFunc(os.Environ(), func(kv string) bool {
-		return strings.HasPrefix(kv, "CLAUDE_CODE_CHILD_SESSION=")
+func (a agent) environment() []string {
+	env := slices.DeleteFunc(os.Environ(), func(kv string) bool {
+		return strings.HasPrefix(kv, "CLAUDE_CODE_CHILD_SESSION=") || // set, the agent's transcripts are off
+			a.scratch != "" && strings.HasPrefix(kv, "TMPDIR=") // this call's scratch is its TMPDIR
 	})
+	return append(append(env, a.harnesses.For(a.Harness).Env...), a.env...)
 }
 
 func helloResult(
