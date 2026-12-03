@@ -350,7 +350,7 @@ does. Replace the path to inspect another file. Any other percentage names a
 file whose tests already reach it.
 
 When `e2e` is non-empty, ATM supplies one fresh `GOCOVERDIR` directory per
-Checks and exports it to `test` and `e2e` only. `scripts/test.sh` does
+Checks, or as [`checks.coverage_env`](#check-rules) says, and exports it to `test` and `e2e` only. `scripts/test.sh` does
 not create it. With no counters, `scripts/cover-diff.sh` fails in the `e2e`
 row with its no-coverage-data diagnostic. Counters remain in the run directory.
 
