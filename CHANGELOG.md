@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.36.0](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.35.1...v1.36.0) (2026-12-04)
+
+
+### Features
+
+* **tui:** name each gate step's no-mistakes agent in the Gate box ([#805](https://github.com/thellmwhisperer/agentic-team-member/issues/805)) ([480c252](https://github.com/thellmwhisperer/agentic-team-member/commit/480c2526aa99846fb7975e83bea4fcf9dde1fc2a))
+
 ## [1.35.1](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.35.0...v1.35.1) (2026-12-04)
 
 
