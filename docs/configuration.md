@@ -293,8 +293,11 @@ also applies to calls made without asking permission.
 
 The implementing agent receives no ponytail skill. When enabled, the slop detector receives
 `ponytail-review` in the brief's text.
-Hermes takes its model and effort from its own config: a non-empty effective
-`model` or `effort` after merging the layers fails before cloning with
+Hermes takes its model and effort from its own config. `--harness hermes`
+drops any `model` and `effort` the global config or `.atm.yaml` set. Passing
+`--model` or `--effort` (even empty), or a non-empty effective `model` or
+`effort` when the layers rather than the flag choose hermes, fails before
+cloning with
 `hermes takes model and effort from its own config; unset them in .atm.yaml`.
 
 ## `.atm.yaml`
