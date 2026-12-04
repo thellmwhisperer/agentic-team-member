@@ -28,10 +28,11 @@ type gate struct {
 
 // gateStep is a step of the gate: its state as the screen names it, its log and its findings.
 type gateStep struct {
-	name, state, agent string
-	took               time.Duration
-	log                []*activity
-	findings           []map[string]string
+	name, state string
+	agent       string
+	took        time.Duration
+	log         []*activity
+	findings    []map[string]string
 }
 
 // gateStates is each no-mistakes step status as the screen names it; any other is unknown.
@@ -111,27 +112,14 @@ func (a gateAgent) label() string {
 	return strings.Join(strings.Fields(oneLine(name+" "+a.Model+" "+a.Effort)), " ")
 }
 
-type gateAgentLabels struct{ review, base string }
-
-func (l gateAgentLabels) forStep(step string) string {
-	switch step {
-	case "review":
-		return l.review
-	case "rebase", "test", "document", "lint":
-		return l.base
-	default:
-		return ""
-	}
-}
-
 var gateRunID = regexp.MustCompile(`^[0-7][0-9A-HJKMNP-TV-Z]{25}$`)
 
 // gateAgents reads the machine's config only when attaching to a terminal. The first ten characters
 // of a no-mistakes run ID encode its creation time in milliseconds.
-func gateAgents(id string) gateAgentLabels {
+func gateAgents(id string) (reviewLabel, baseLabel string) {
 	home, _ := os.UserHomeDir()
 	if home == "" || !gateRunID.MatchString(id) {
-		return gateAgentLabels{}
+		return "", ""
 	}
 	const digits = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 	var started int64
@@ -142,10 +130,10 @@ func gateAgents(id string) gateAgentLabels {
 	data, readErr := os.ReadFile(path)
 	info, statErr := os.Stat(path)
 	if readErr != nil || statErr != nil {
-		return gateAgentLabels{}
+		return "", ""
 	}
 	if info.ModTime().After(time.UnixMilli(started)) {
-		return gateAgentLabels{review: "config changed", base: "config changed"}
+		return "config changed", "config changed"
 	}
 	var cfg struct {
 		Agent        string               `yaml:"agent"`
@@ -153,7 +141,7 @@ func gateAgents(id string) gateAgentLabels {
 		ReviewAgents map[string]gateAgent `yaml:"review_agents"`
 	}
 	if yaml.Unmarshal(data, &cfg) != nil {
-		return gateAgentLabels{}
+		return "", ""
 	}
 	var review []string
 	for _, role := range []string{"reviewer", "fixer"} {
@@ -163,7 +151,7 @@ func gateAgents(id string) gateAgentLabels {
 	}
 	base := cfg.AgentConfig[cfg.Agent]
 	base.Agent = cfg.Agent
-	return gateAgentLabels{review: strings.Join(review, " · "), base: base.label()}
+	return strings.Join(review, " · "), base.label()
 }
 
 // axi is no-mistakes axi args in dir, read as TOON.
@@ -242,12 +230,16 @@ func (m *Model) gate(g gate) {
 	if m.gateSteps == nil {
 		m.rows = slices.DeleteFunc(m.rows, func(r *row) bool { return strings.HasPrefix(r.step, "gate:") })
 	}
-	var agents gateAgentLabels
+	var agents map[string]string
 	if m.width > 0 {
-		agents = gateAgents(g.id)
+		review, base := gateAgents(g.id)
+		agents = map[string]string{
+			"review": review,
+			"rebase": base, "test": base, "document": base, "lint": base,
+		}
 	}
 	for i, s := range g.steps {
-		g.steps[i].agent = agents.forStep(s.name)
+		g.steps[i].agent = agents[s.name]
 		for _, old := range m.gateSteps {
 			if old.name == s.name {
 				for i := range min(len(old.log), len(s.log)) {

@@ -1,0 +1,18 @@
+schema: 1
+id: T-PONYTAIL-20261204-032912-2
+status: accepted
+category: alien_code
+title: "Puse `agent` en su propia línea para quitar el reformateo de los campos existentes."
+created_at: 2026-12-04
+incident:
+  pattern: "Puse `agent` en su propia línea para quitar el reformateo de los campos existentes."
+  what_went_wrong: "A coding agent wrote it and the ponytail pass cut it before delivery."
+  root_cause: "The coding agent wrote more than the issue needed."
+  rule_established: "Cut by the ponytail pass; it does not come back."
+  evidence:
+    - family: format_churn
+      example: "Puse `agent` en su propia línea para quitar el reformateo de los campos existentes."
+      artifact: "internal/tui/gate.go"
+match:
+  family: format_churn
+  artifact: "internal/tui/gate.go"
