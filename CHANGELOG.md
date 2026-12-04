@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.35.0](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.34.0...v1.35.0) (2026-12-04)
+
+
+### Features
+
+* **run:** add antigravity harness running agy in print mode ([#799](https://github.com/thellmwhisperer/agentic-team-member/issues/799)) ([6005f61](https://github.com/thellmwhisperer/agentic-team-member/commit/6005f6146238f510dd5595e82f13b28857d9de11))
+
 ## [1.34.0](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.33.0...v1.34.0) (2026-12-03)
 
 
