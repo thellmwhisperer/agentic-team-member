@@ -248,6 +248,9 @@ func parseArgs(args []string) (ordered []string, base, resume *string, a *agent,
 		i := len(args) - fs.NArg()
 		ordered = append(append(args[:i:i], args[i+1:]...), args[i])
 	}
+	fs.Visit(func(f *flag.Flag) {
+		a.ModelOrEffortSet = a.ModelOrEffortSet || f.Name == "model" || f.Name == "effort"
+	})
 	switch {
 	case err == nil && ordered == nil && *resume != "": // the issue comes from the run it resumes
 		ordered = args
