@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.37.0](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.36.0...v1.37.0) (2026-12-04)
+
+
+### Features
+
+* **tui:** name the harness, model and effort on the Agent and Slop detector rows ([#806](https://github.com/thellmwhisperer/agentic-team-member/issues/806)) ([8efd0e6](https://github.com/thellmwhisperer/agentic-team-member/commit/8efd0e63822d50e4b61b0efe4f8ecf3a8d9b5bfe))
+
 ## [1.36.0](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.35.1...v1.36.0) (2026-12-04)
 
 
