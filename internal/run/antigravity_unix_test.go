@@ -14,19 +14,19 @@ import (
 )
 
 // A run with harness: antigravity starts agy in print mode in its clone with the layers' model and effort, gives
-// it the brief on stdin, the slop detector's skill at the end of its brief, and shows its stream as the Agent box's
+// it the brief in --print, the slop detector's skill at the end of its brief, and shows its stream as the Agent box's
 // events.
 func TestAntigravityRunsAgyInPrintMode(t *testing.T) {
 	t.Log("Protocol oracle: https://antigravity.google/docs/cli/headless/ and https://antigravity.google/docs/hooks")
 	bin := builtATM(t)
-	yaml := atmYAML + "harness: antigravity\nmodel: gemini-4-pro\n" + restrictWorkerWrites
-	top := gitT(t, repo(t, "local", yaml), "rev-parse", "--show-toplevel")
-	call := filepath.Join(t.TempDir(), "call.json")
-	t.Setenv("FAKE_AGENT_CALL", call)
 	stream, err := os.ReadFile(filepath.Join("testdata", "antigravity.jsonl"))
 	if err != nil {
 		t.Fatal(err)
 	}
+	yaml := atmYAML + "harness: antigravity\nmodel: gemini-4-pro\n" + restrictWorkerWrites
+	top := gitT(t, repo(t, "local", yaml), "rev-parse", "--show-toplevel")
+	call := filepath.Join(t.TempDir(), "call.json")
+	t.Setenv("FAKE_AGENT_CALL", call)
 	t.Setenv("FAKE_AGENT_STREAM", string(stream))
 	t.Setenv("FAKE_WORKER_TMPDIR", "1")
 	report, _ := json.Marshal(obj{"test_file": "a_test.sh", "changed_files": []string{"a.txt"}, "summary": "s",
@@ -38,18 +38,19 @@ func TestAntigravityRunsAgyInPrintMode(t *testing.T) {
 	evs := followedRun(t, bin, top, 0, "--effort", "xhigh", issueFile(t, issue))
 
 	worker := agentCall(t, call)
-	want := []string{"-p", "--output-format", "stream-json", "--dangerously-skip-permissions",
-		"--model", "gemini-4-pro", "--effort", "xhigh"}
-	if !slices.Equal(worker.Args, want) {
-		t.Fatalf("agy's arguments = %q, want %q", worker.Args, want)
-	}
 	brief, err := os.ReadFile(filepath.Join(runDir(top, lastRun(t, top, "passed")), "brief.md"))
-	if err != nil || worker.Stdin != string(brief) {
-		t.Fatalf("agy's stdin = %q, want the brief %q (%v)", worker.Stdin, brief, err)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"--print=" + string(brief), "--output-format", "stream-json", "--dangerously-skip-permissions",
+		"--model", "gemini-4-pro", "--effort", "xhigh"}
+	if !slices.Equal(worker.Args, want) || worker.Stdin != "" {
+		t.Fatalf("agy's arguments = %q, want %q; stdin = %q, want empty", worker.Args, want, worker.Stdin)
 	}
 	review := agentCall(t, call+".ponytail")
 	skill := "## SKILL `ponytail-review`\n" + installed(t, "skills/ponytail-review/SKILL.md")
-	if !slices.Equal(review.Args, want) || !strings.HasSuffix(review.Stdin, skill) {
+	if len(review.Args) != len(want) || !slices.Equal(review.Args[1:], want[1:]) ||
+		!strings.HasPrefix(review.Args[0], "--print=") || !strings.HasSuffix(review.Args[0], skill) || review.Stdin != "" {
 		t.Fatalf("the slop detector's agy got %q and a brief not ending with its skill:\n%s", review.Args, review.Stdin)
 	}
 	for _, ev := range []obj{
@@ -74,6 +75,37 @@ func TestAntigravityRunsAgyInPrintMode(t *testing.T) {
 		if says, _ := ev["says"].(string); strings.Contains(says, "test_file") {
 			t.Errorf("the Agent box showed agy's report: %v", ev)
 		}
+	}
+}
+
+func TestAntigravityReturnsRejectedReportInPrintMode(t *testing.T) {
+	bin := builtATM(t)
+	top := repo(t, "local", atmYAML+"ponytail: false\nharness: antigravity\n")
+	call := filepath.Join(t.TempDir(), "call.json")
+	order := filepath.Join(t.TempDir(), "order")
+	rejection := filepath.Join(t.TempDir(), "rejection.md")
+	const prompt = "Return JSON only.\nKeep '$HOME', \"quotes\", and --flags literal.\n"
+	writeFixture(t, rejection, prompt)
+	t.Setenv("FAKE_AGENT_CALL", call)
+	t.Setenv("FAKE_AGENT_ORDER", order)
+	t.Setenv("FAKE_AGENT_WORK", reportWork)
+	t.Setenv("FAKE_REPORT_1", "not json")
+	t.Setenv("FAKE_REPORT_2", validWorker)
+	ponytailConfigServer(t, bin, top)
+	followedRun(t, bin, top, 0, "--rejection-message", rejection, issueFile(t, issue))
+	retry := agentCall(t, call)
+	want := []string{"--print=not json\n" + prompt, "--output-format", "stream-json", "--dangerously-skip-permissions"}
+	if !slices.Equal(retry.Args, want) || retry.Stdin != "" || workerCalls(t, order) != 2 {
+		t.Fatalf("agy did not retry once with --print: args %q, stdin %q", retry.Args, retry.Stdin)
+	}
+}
+
+func TestAntigravityRejectsMissingPrintPrompt(t *testing.T) {
+	bin := builtATM(t)
+	repo(t, "local", atmYAML+"harness: antigravity\nharnesses: {antigravity: {args: [--print=]}}\n")
+	out, err := exec.Command(bin, "doctor", "--agent").CombinedOutput()
+	if err == nil || !strings.Contains(string(out), "FAIL agent: antigravity: exit code 2: agy requires --print=<prompt>") {
+		t.Fatalf("doctor accepted a print flag without a prompt: %v\n%s", err, out)
 	}
 }
 
@@ -173,8 +205,8 @@ func TestDoctorSaysHelloToAntigravity(t *testing.T) {
 		t.Fatalf("atm doctor --agent: %v\n%s", err, out)
 	}
 	hello := agentCall(t, call)
-	want := []string{"-p", "--output-format", "stream-json", "--dangerously-skip-permissions", "--model", "m1"}
-	if !slices.Equal(hello.Args, want) || hello.Stdin != helloBrief {
+	want := []string{"--print=" + helloBrief, "--output-format", "stream-json", "--dangerously-skip-permissions", "--model", "m1"}
+	if !slices.Equal(hello.Args, want) || hello.Stdin != "" {
 		t.Fatalf("doctor called agy with %q and %q", hello.Args, hello.Stdin)
 	}
 }

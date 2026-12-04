@@ -209,6 +209,17 @@ func fakeAgentTask(name string, args []string, mode *string) (string, string, st
 	switch name {
 	case "pi": // in RPC mode
 		brief, stdin = piPrompt()
+	case "agy":
+		stdin, _ = io.ReadAll(os.Stdin)
+		for _, arg := range args {
+			if value, ok := strings.CutPrefix(arg, "--print="); ok {
+				brief = value
+			}
+		}
+		if brief == "" {
+			fmt.Fprintln(os.Stderr, "agy requires --print=<prompt>")
+			os.Exit(2)
+		}
 	default:
 		stdin, _ = io.ReadAll(os.Stdin)
 		brief = string(stdin)

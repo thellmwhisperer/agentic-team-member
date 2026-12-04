@@ -127,8 +127,9 @@ func (a agent) argv(clone, skill, final, brief string) (argv []string, stdin str
 		argv = append(argv, "--workspace", clone)
 		argv = with(argv, a.Model, "--model", a.Model)
 	case "antigravity":
-		argv = with(with(append([]string{"agy", "-p", "--output-format", "stream-json"}, args...),
+		argv = with(with(append([]string{"agy", "--print=" + brief, "--output-format", "stream-json"}, args...),
 			a.Model, "--model", a.Model), a.Effort, "--effort", a.Effort)
+		return append(argv, a.args...), ""
 	case "pi": // in RPC mode the brief is its stdin's prompt command, and a steer can follow it (atm steer)
 		argv = append([]string{"pi", "--mode", "rpc"}, args...)
 		argv = append(with(argv, skill, "--skill", skill), "--append-system-prompt", a.prompt())

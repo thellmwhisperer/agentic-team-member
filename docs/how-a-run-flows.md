@@ -94,7 +94,7 @@ For Hermes's ACP invocation and completion rules, see
 | `opencode` | `opencode --standalone run --auto --format json`, in the clone; model and effort use `-m provider/model#variant` | on stdin |
 | `pi` | `pi --mode rpc --no-extensions --no-skills --no-prompt-templates --no-context-files` | as the `prompt` command on its stdin |
 | `cursor` | `cursor-agent -p --output-format stream-json --trust --force --workspace <clone>`, then `--model <model>` when set and any `--harness-arg`s | on stdin |
-| `antigravity` | `agy -p --output-format stream-json --dangerously-skip-permissions`, in the clone, then `--model <model>` and `--effort <effort>` when set and any `--harness-arg`s | on stdin |
+| `antigravity` | `agy --print=<brief> --output-format stream-json --dangerously-skip-permissions`, in the clone, then `--model <model>` and `--effort <effort>` when set and any `--harness-arg`s | as the value of `--print`, with empty stdin |
 
 The [harness policy](configuration.md#harness-policy) can replace the default
 arguments and environment. The factory environment for `claude` sets

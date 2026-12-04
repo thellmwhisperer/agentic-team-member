@@ -28,7 +28,8 @@ func TestHarnessArgsComeFromConfig(t *testing.T) {
 		{"opencode", "args: [--agent, local]", []string{"run", "--format", "json", "--agent", "local"},
 			[]string{"--standalone", "--auto"}},
 		{"cursor", "args: [--force]", []string{"stream-json", "--force", "--workspace"}, []string{"--trust"}},
-		{"antigravity", "args: [--sandbox]", []string{"-p", "--sandbox"}, []string{"--dangerously-skip-permissions"}},
+		{"antigravity", "args: [--sandbox]", []string{"--output-format", "stream-json", "--sandbox"},
+			[]string{"-p", "--dangerously-skip-permissions"}},
 		{"hermes", "args: [--verbose], env: [ATM_HARNESS_ENV=policy]", []string{"--verbose", "acp"},
 			[]string{"--ignore-rules"}},
 	} {
