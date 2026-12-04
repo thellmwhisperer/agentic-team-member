@@ -15,11 +15,13 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"gopkg.in/yaml.v3"
 )
 
 // gate is what no-mistakes, the gate after Delivery, shows of the run of the delivered branch: its steps, and
 // whether it ended; not ok when it shows no run.
 type gate struct {
+	id                 string
 	steps              []gateStep
 	ok, over, afterEnd bool
 }
@@ -27,6 +29,7 @@ type gate struct {
 // gateStep is a step of the gate: its state as the screen names it, its log and its findings.
 type gateStep struct {
 	name, state string
+	agent       string
 	took        time.Duration
 	log         []*activity
 	findings    []map[string]string
@@ -62,7 +65,11 @@ func askGate(dir string, runArgs ...string) gate {
 	if err != nil || run["run.status"] == "" {
 		return gate{}
 	}
-	g := gate{ok: true, over: slices.Contains([]string{"completed", "failed", "cancelled"}, run["run.status"])}
+	g := gate{
+		id:   run["run.id"],
+		ok:   true,
+		over: slices.Contains([]string{"completed", "failed", "cancelled"}, run["run.status"]),
+	}
 	active := map[string]string{} // how long each running step has run: its duration_ms is 0 until it ends
 	for _, a := range tables["run.active_steps"] {
 		active[a["step"]] = a["active_for"]
@@ -88,6 +95,61 @@ func askGate(dir string, runArgs ...string) gate {
 		g.steps = append(g.steps, step)
 	}
 	return g
+}
+
+type gateAgent struct {
+	Agent  string `yaml:"agent"`
+	Model  string `yaml:"model"`
+	Effort string `yaml:"effort"`
+}
+
+func (a gateAgent) label() string {
+	if a.Agent == "" {
+		return ""
+	}
+	return strings.Join(strings.Fields(oneLine(a.Agent+" "+a.Model+" "+a.Effort)), " ")
+}
+
+var gateRunID = regexp.MustCompile(`^[0-7][0-9A-HJKMNP-TV-Z]{25}$`)
+
+// gateAgents reads the machine's config only when attaching to a terminal. The first ten characters
+// of a no-mistakes run ID encode its creation time in milliseconds.
+func gateAgents(id string) (reviewLabel, baseLabel string) {
+	home, _ := os.UserHomeDir()
+	if home == "" || !gateRunID.MatchString(id) {
+		return "", ""
+	}
+	const digits = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+	var started int64
+	for i := range 10 {
+		started = started*32 + int64(strings.IndexByte(digits, id[i]))
+	}
+	path := filepath.Join(home, ".no-mistakes", "config.yaml")
+	data, readErr := os.ReadFile(path)
+	info, statErr := os.Stat(path)
+	if readErr != nil || statErr != nil {
+		return "", ""
+	}
+	if info.ModTime().After(time.UnixMilli(started)) {
+		return "config changed", "config changed"
+	}
+	var cfg struct {
+		Agent        string               `yaml:"agent"`
+		AgentConfig  map[string]gateAgent `yaml:"agent_config"`
+		ReviewAgents map[string]gateAgent `yaml:"review_agents"`
+	}
+	if yaml.Unmarshal(data, &cfg) != nil {
+		return "", ""
+	}
+	var review []string
+	for _, role := range []string{"reviewer", "fixer"} {
+		if name := cfg.ReviewAgents[role].label(); name != "" {
+			review = append(review, role+": "+name)
+		}
+	}
+	base := cfg.AgentConfig[cfg.Agent]
+	base.Agent = cfg.Agent
+	return strings.Join(review, " · "), base.label()
 }
 
 // axi is no-mistakes axi args in dir, read as TOON.
@@ -166,7 +228,16 @@ func (m *Model) gate(g gate) {
 	if m.gateSteps == nil {
 		m.rows = slices.DeleteFunc(m.rows, func(r *row) bool { return strings.HasPrefix(r.step, "gate:") })
 	}
-	for _, s := range g.steps {
+	var agents map[string]string
+	if m.width > 0 {
+		review, base := gateAgents(g.id)
+		agents = map[string]string{
+			"review": review,
+			"rebase": base, "test": base, "document": base, "lint": base,
+		}
+	}
+	for i, s := range g.steps {
+		g.steps[i].agent = agents[s.name]
 		for _, old := range m.gateSteps {
 			if old.name == s.name {
 				for i := range min(len(old.log), len(s.log)) {
@@ -433,7 +504,11 @@ func (m *Model) gateBox(width, lines int) string {
 		}
 		key := "gate:" + s.name
 		open := m.unfolded(key)
-		out = append(out, paneLine{key: key, toggle: key, text: fold(open) + " " + m.icon(s.state) + " " + s.name})
+		label := s.name
+		if s.agent != "" {
+			label += " · " + s.agent
+		}
+		out = append(out, paneLine{key: key, toggle: key, text: fold(open) + " " + m.icon(s.state) + " " + label})
 		out = m.gateLogLines(out, s, width, open)
 		for _, f := range s.findings {
 			out = append(out, paneLine{key: key + ":finding:" + f["id"], parent: key,

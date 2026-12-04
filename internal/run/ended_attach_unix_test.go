@@ -123,6 +123,122 @@ func TestRealAttachEndedATMRunKeepsItsGateLive(t *testing.T) {
 	a.exits()
 }
 
+func TestRealAttachGateStepsNameTheirAgent(t *testing.T) {
+	bin := builtATM(t)
+	top, config, label := runWithGateAgents(t, bin)
+	show := func() string {
+		t.Helper()
+		a := &attached{t: t, chunks: make(chan string, 64), rows: 55}
+		a.attach(bin, top, 95, 55, label)
+		s := a.drawn(func(s string) bool { return strings.Contains(s, "▸ ✓ push") && strings.Contains(s, "q close") })
+		a.key("q")
+		a.exits()
+		return s
+	}
+	shown := show()
+	for _, want := range []string{
+		"▸ ✓ review · reviewer: claude opus high · fixer: codex gpt-5.4 xhigh",
+		"▸ ✓ rebase · claude opus medium", "▸ ✓ test · claude opus medium",
+		"▸ ✓ document · claude opus medium", "▸ ✓ lint · claude opus medium",
+	} {
+		if !strings.Contains(shown, want) {
+			t.Errorf("Gate lacks %q:\n%s", want, shown)
+		}
+	}
+	t.Logf("Gate with its original config:\n%s", shown)
+
+	writeFixture(t, config, strings.ReplaceAll(gateAgentsYAML, "opus", "sonnet"))
+	setGateConfigTime(t, config, gateAgentsStarted.Add(time.Second))
+	shown = show()
+	for _, name := range strings.Fields("review rebase test document lint") {
+		if !strings.Contains(shown, "▸ ✓ "+name+" · config changed") {
+			t.Errorf("Gate lacks the config change for %s:\n%s", name, shown)
+		}
+	}
+	if strings.Contains(shown, "opus") || strings.Contains(shown, "sonnet") || strings.Contains(shown, "gpt-5.4") {
+		t.Fatalf("Gate names a model after the config changed:\n%s", shown)
+	}
+	t.Logf("Gate after its config changed:\n%s", shown)
+
+	for _, contents := range []string{"agent: [", "agent_config: {}"} {
+		writeFixture(t, config, contents)
+		setGateConfigTime(t, config, gateAgentsStarted.Add(-time.Second))
+		if shown := show(); strings.Contains(shown, "▸ ✓ review · ") || strings.Contains(shown, "▸ ✓ test · ") {
+			t.Fatalf("Gate names agents for config %q:\n%s", contents, shown)
+		}
+	}
+}
+
+const gateAgentsYAML = `agent: claude
+agent_config:
+  claude: {model: opus, effort: medium}
+review_agents:
+  reviewer: {agent: claude, model: opus, effort: high}
+  fixer: {agent: codex, model: gpt-5.4, effort: xhigh}
+`
+
+// The timestamp in the no-mistakes run ID in gateAgentsStatus.
+var gateAgentsStarted = time.Date(2026, 10, 20, 16, 2, 40, 532_000_000, time.UTC)
+
+const gateAgentsStatus = `run:
+  id: "01M5D0SWRMZ44NM79H2NNC3YZ8"
+  status: completed
+  steps[6]{step,status,findings,duration_ms}:
+    rebase,completed,0,1200
+    review,completed,0,1200
+    test,completed,0,1200
+    document,completed,0,1200
+    lint,completed,0,1200
+    push,completed,0,1200
+`
+
+const gateAgentsNM = `#!/bin/sh
+case "$*" in
+"axi run")
+	touch "$FAKE_NM/launched"
+	cat "$FAKE_NM/status" ;;
+"axi status --run 01M5D0SWRMZ44NM79H2NNC3YZ8")
+	test -f "$FAKE_NM/launched" && cat "$FAKE_NM/status" ;;
+"axi logs --step "*" --full --run 01M5D0SWRMZ44NM79H2NNC3YZ8") exit 0 ;;
+*) exit 2 ;;
+esac
+`
+
+func runWithGateAgents(t *testing.T, bin string) (top, config, label string) {
+	t.Helper()
+	top = repo(t, t.TempDir(), atmSet(atmYAML, "delivery", "no-mistakes axi run"))
+	top = gitT(t, top, "rev-parse", "--show-toplevel")
+	config = filepath.Join(os.Getenv("HOME"), ".no-mistakes", "config.yaml")
+	if err := os.MkdirAll(filepath.Dir(config), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	writeFixture(t, config, gateAgentsYAML)
+	setGateConfigTime(t, config, gateAgentsStarted.Add(-time.Second))
+	nm := t.TempDir()
+	writeFixture(t, filepath.Join(nm, "status"), gateAgentsStatus)
+	writeFixture(t, filepath.Join(nm, "no-mistakes"), gateAgentsNM, 0o755)
+	t.Setenv("FAKE_NM", nm)
+	t.Setenv("PATH", nm+string(os.PathListSeparator)+os.Getenv("PATH"))
+	stopServing(t, top)
+	cmd := exec.Command(bin, "run", "--follow", issueFile(t, issue))
+	cmd.Dir = top
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("atm run: %v\n%s", err, out)
+	}
+	runs, err := RecordedRuns(top)
+	if err != nil || len(runs) != 1 || runs[0].Outcome != "passed" {
+		t.Fatalf("run did not deliver: %+v, %v", runs, err)
+	}
+	return top, config, runs[0].Run
+}
+
+func setGateConfigTime(t *testing.T, config string, at time.Time) {
+	t.Helper()
+	if err := os.Chtimes(config, at, at); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func endedAttachFixture(t *testing.T, mode string) (top, reportPath, nm string) {
 	t.Helper()
 	top, nm = atmRepo(t), t.TempDir()

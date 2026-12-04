@@ -594,6 +594,11 @@ level, its rationale and the testing summary, with the reviewed paths in a
 folded `Ficheros revisados (n)` row. Findings
 from status also show for the current gate step when its log has not shown them;
 an ID already in the log is shown only once.
+On a terminal, a step's header row also names its agent, read from `~/.no-mistakes/config.yaml`
+(never written): `review` names `review_agents.reviewer` and `review_agents.fixer` with their
+`agent`, `model` and `effort`; `rebase`, `test`, `document` and `lint` name the base `agent` with
+the `model` and `effort` of its `agent_config` entry. A config file modified after the gate run
+started shows `config changed` instead; a missing or unreadable one names no agent.
 Before that, from the first frame of a run whose base ref's `.atm.yaml` has a
 delivery, the ATM box shows a pending row below Delivery for each of `intent`,
 `rebase`, `review`, `test`, `document`, `lint`, `push`, `pr` and `ci`, and the
