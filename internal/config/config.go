@@ -29,6 +29,9 @@ type Agent struct {
 	Model   string   `yaml:"model"`
 	Effort  string   `yaml:"effort"`
 	Set     []string `yaml:"-"`
+
+	// ModelOrEffortSet distinguishes an explicit empty flag from an omitted flag.
+	ModelOrEffortSet bool `yaml:"-" json:"-"`
 }
 
 // Policy holds the optional settings shared by the installed defaults, machine and repository.
@@ -416,9 +419,8 @@ func load(project, home string, flags Agent,
 		return c, err
 	}
 	c.Delivery = c.DeliveryRules.Command
-	c.Harness, c.Model, c.Effort = cmp.Or(flags.Harness, c.Harness), cmp.Or(flags.Model, c.Model),
-		cmp.Or(flags.Effort, c.Effort)
-	return c, harnessError(c.Agent, c.Harnesses.ACPPermissions)
+	err = c.applyFlags(flags, c.Harnesses.ACPPermissions)
+	return c, err
 }
 
 // takeRuns moves into c.Ponytail the true or false .atm.yaml gave its ponytail key, if it gave one.
@@ -489,8 +491,13 @@ func writeSource(keys map[string]any, file, from string) string {
 	return from
 }
 
-// harnessError is why a's harness cannot run as a sets it, nil when it can.
-func harnessError(a Agent, permissions string) error {
+// applyFlags applies the run's selection and validates the resulting harness configuration.
+func (a *Agent) applyFlags(flags Agent, permissions string) error {
+	if _, explicitACP := ACP[flags.Harness]; explicitACP {
+		a.Model, a.Effort = "", ""
+	}
+	a.Harness, a.Model, a.Effort = cmp.Or(flags.Harness, a.Harness), cmp.Or(flags.Model, a.Model),
+		cmp.Or(flags.Effort, a.Effort)
 	switch permissions {
 	case "", "by_path", "allow_once", "allow_always", "reject_once", "reject_always":
 	default:
@@ -501,7 +508,7 @@ func harnessError(a Agent, permissions string) error {
 	switch {
 	case !slices.Contains([]string{"claude", "codex", "opencode", "pi", "cursor", "antigravity"}, a.Harness) && !isACP:
 		return fmt.Errorf("harness %q unknown, want claude, codex, opencode, pi, cursor, antigravity or hermes", a.Harness)
-	case isACP && (a.Model != "" || a.Effort != ""):
+	case isACP && (flags.ModelOrEffortSet || a.Model != "" || a.Effort != ""):
 		return errors.New(acp.Unset)
 	case a.Harness == "cursor" && a.Effort != "":
 		return fmt.Errorf("cursor has no effort flag: put it in the model, as '<model>[effort=%s]'", a.Effort)

@@ -328,16 +328,57 @@ func TestHermesGetsMethodNotFoundForWhatATMDidNotOffer(t *testing.T) {
 	}
 }
 
-func TestHermesTakesNoModelOrEffort(t *testing.T) {
-	for _, flags := range [][]string{{"--effort", "high"}, {"--model", "m"}} {
-		t.Run(flags[0], func(t *testing.T) {
-			w, root, _, err := hermesRun(t, nil, flags...)
-			want := "hermes takes model and effort from its own config; unset them in .atm.yaml"
-			if err == nil || !strings.Contains(err.Error(), want) {
-				t.Fatalf("got %v, want %s", err, want)
+func TestHermesIgnoresInheritedModelAndEffort(t *testing.T) {
+	bin := builtATM(t)
+	for _, tc := range []struct{ name, machine, project string }{
+		{"machine", "model: machine-model\neffort: high\n", ""},
+		{"repository", "", "model: project-model\neffort: low\n"},
+		{"both", "model: machine-model\neffort: high\n", "model: project-model\neffort: low\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			top := repo(t, "local", atmYAML+"harness: codex\nponytail: false\n"+tc.project)
+			top = gitT(t, top, "rev-parse", "--show-toplevel")
+			dir := filepath.Join(os.Getenv("HOME"), ".config", "atm")
+			if err := os.MkdirAll(dir, 0o700); err != nil {
+				t.Fatal(err)
 			}
-			if strings.Contains(w.String(), `"step":"clone"`) || len(clones(t, root)) != 0 {
-				t.Fatalf("clone ran: %s", w)
+			writeFixture(t, filepath.Join(dir, "config.yaml"), "harness: claude\n"+tc.machine)
+			fakeHermesOnPath(t)
+			call := filepath.Join(t.TempDir(), "call.json")
+			t.Setenv("FAKE_ACP_CALL", call)
+			ponytailConfigServer(t, bin, top)
+			f := startFollow(t, bin, top, false, "run", "--follow", "--harness", "hermes", issueFile(t, issue))
+			f.exit(0)
+			report := readReport(t, filepath.Join(runDir(top, "issue-1"), "report.json"))
+			a, _ := report["agent"].(obj)
+			if a["harness"] != "hermes" || a["model"] != "" || a["effort"] != "" {
+				t.Fatalf("report agent = %v, want hermes with empty model and effort", a)
+			}
+			if got := hermesCall(t, call)["args"]; !reflect.DeepEqual(got, []any{"--ignore-rules", "acp"}) {
+				t.Fatalf("hermes args = %v, want [--ignore-rules acp]", got)
+			}
+		})
+	}
+}
+
+func TestHermesTakesNoModelOrEffort(t *testing.T) {
+	bin := builtATM(t)
+	for _, tc := range []struct{ name, flag, value string }{
+		{"--effort", "--effort", "high"},
+		{"--model", "--model", "m"},
+		{"empty effort", "--effort", ""},
+		{"empty model", "--model", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := repo(t, "local", atmYAML+"model: project-model\neffort: low\n")
+			fakeHermesOnPath(t)
+			stopServing(t, root)
+			out, code := preflightLaunch(t, bin, root, "--follow", "--harness", "hermes", tc.flag, tc.value,
+				issueFile(t, issue))
+			want := "hermes takes model and effort from its own config; unset them in .atm.yaml"
+			assertStopped(t, root, out, code, "config", want)
+			if strings.Contains(out, `"step":"clone"`) || len(clones(t, root)) != 0 {
+				t.Fatalf("clone ran: %s", out)
 			}
 		})
 	}
