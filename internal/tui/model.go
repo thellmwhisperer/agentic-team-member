@@ -2,6 +2,7 @@
 package tui
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -17,6 +18,7 @@ import (
 // row is a row of the ATM box: a node of the graph, or, when check, a command of the node before.
 type row struct {
 	step, label, state, note string // state's icon and colour are in states
+	agentModel               string // the model its harness reported
 	by                       string // approval attribution for the Checks row
 	check                    bool
 	start                    time.Time
@@ -69,7 +71,7 @@ type finding struct {
 // Model is a run's screen: what the run's frames said so far, drawn at the terminal's size.
 type Model struct {
 	label, title, state           string
-	agentLabel                    string // " · " and the agent's harness, model and, when set, effort
+	agentSettings                 *run.AgentSettings
 	number                        int
 	rows                          []*row
 	agent                         []*activity
@@ -465,6 +467,7 @@ type event struct {
 		Used, Window int
 		Compactions  *int
 	}
+	AgentModel *string `json:"agent_model"`
 }
 
 // speaks says whether e is the agent thinking or saying something, or a steer sent to it.
@@ -477,10 +480,10 @@ func (m *Model) apply(f run.Frame) {
 		return
 	}
 	at, _ := time.Parse(time.RFC3339Nano, e.TS)
-	m.settings(e.Agent)
+	m.agentSettings = cmp.Or(e.Agent, m.agentSettings)
 	m.skipPonytail(e.PonytailSkipped)
 	m.skipDelivery(e.DeliverySkipped)
-	m.context(e)
+	m.agentMetadata(e)
 	switch {
 	case e.Step == "decision":
 		m.decision(e)
@@ -509,11 +512,15 @@ func (m *Model) apply(f run.Frame) {
 	}
 }
 
-// context keeps on the Agent row the context its worker's last model call used, when e says it: the running
-// row's, and the ended row's with its compactions.
-func (m *Model) context(e event) {
-	if r := m.current(e.Step); e.Context != nil && e.Step == "agent" && r != nil {
-		r.used, r.window, r.compactions = e.Context.Used, e.Context.Window, e.Context.Compactions
+// agentMetadata keeps the model and context a step's agent reports.
+func (m *Model) agentMetadata(e event) {
+	if r := m.current(e.Step); r != nil {
+		if e.AgentModel != nil {
+			r.agentModel = *e.AgentModel
+		}
+		if e.Context != nil && e.Step == "agent" {
+			r.used, r.window, r.compactions = e.Context.Used, e.Context.Window, e.Context.Compactions
+		}
 	}
 }
 
@@ -583,15 +590,18 @@ func (m *Model) showRunFindings() bool {
 		slices.ContainsFunc(m.findings, func(f finding) bool { return f.ref == "Decision" })
 }
 
-// settings names agent a, when the event carries it, in the Agent box's title.
-func (m *Model) settings(a *run.AgentSettings) {
-	if a == nil {
-		return
+// agentLabel names the harness, model and effort, using the configured model if the harness named none.
+func (m *Model) agentLabel(model string) string {
+	if m.agentSettings == nil {
+		return ""
 	}
-	m.agentLabel = " · " + run.Outcome{Agent: a}.AgentLabel()
+	a := *m.agentSettings
+	a.Model = cmp.Or(model, a.Model)
+	label := " · " + run.Outcome{Agent: &a}.AgentLabel()
 	if a.Effort != "" {
-		m.agentLabel += " · " + a.Effort
+		label += " · " + a.Effort
 	}
+	return label
 }
 
 // current is the last row of node step.
@@ -615,6 +625,7 @@ func (m *Model) started(step string, at time.Time) {
 		m.agent, m.history, m.open = nil, pane{}, nil
 	}
 	r.state, r.start, r.used, r.window = "running", at, 0, 0
+	r.agentModel = ""
 }
 
 // tools is how many tool calls the Agent box has.

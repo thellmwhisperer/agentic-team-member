@@ -1,0 +1,18 @@
+schema: 1
+id: T-PONYTAIL-20261204-033351-1
+status: accepted
+category: alien_code
+title: "Quité la segunda búsqueda de la fila al guardar el modelo junto al contexto y usé cmp.Or para conservar la configuración entre eventos."
+created_at: 2026-12-04
+incident:
+  pattern: "Quité la segunda búsqueda de la fila al guardar el modelo junto al contexto y usé cmp.Or para conservar la configuración entre eventos."
+  what_went_wrong: "A coding agent wrote it and the ponytail pass cut it before delivery."
+  root_cause: "The coding agent wrote more than the issue needed."
+  rule_established: "Cut by the ponytail pass; it does not come back."
+  evidence:
+    - family: speculative_feature
+      example: "Quité la segunda búsqueda de la fila al guardar el modelo junto al contexto y usé cmp.Or para conservar la configuración entre eventos.\nissue_sentence: the Agent row and the Slop detector row each show the harness, the model the harness reported (the configured model when it reported none) and the effort;"
+      artifact: "internal/tui/model.go"
+match:
+  family: speculative_feature
+  artifact: "internal/tui/model.go"

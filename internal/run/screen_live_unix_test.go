@@ -71,6 +71,97 @@ func TestRealAttachNamesAgentSettings(t *testing.T) {
 	}
 }
 
+func TestRealAttachRowsNameTheirAgent(t *testing.T) {
+	for _, c := range []struct{ name, init, model string }{
+		{"reported", `{"type":"system","subtype":"init","model":"claude-opus-5-5"}` + "\n", "claude-opus-5-5"},
+		{"configured", "", "opus"},
+	} {
+		t.Run(c.name, func(t *testing.T) { realAttachRowsNameTheirAgent(t, c.init, c.model) })
+	}
+}
+
+// Hold each model's step after the fake has streamed its metadata, then hold Delivery while both sets of rows show.
+func realAttachRowsNameTheirAgent(t *testing.T, init, model string) {
+	t.Helper()
+	writeFixture(t, filepath.Join(gateFake(t), "none"), "")
+	worker, slop, delivery := filepath.Join(t.TempDir(), "worker"), filepath.Join(t.TempDir(), "slop"),
+		filepath.Join(t.TempDir(), "delivery")
+	for _, path := range []string{worker, slop, delivery} {
+		held(t, path)
+	}
+	wait := func(path string) string { return fmt.Sprintf("read -r release < %q", path) }
+	t.Setenv("FAKE_AGENT_WORK", fixWork+"; "+wait(worker))
+	t.Setenv("FAKE_PONYTAIL_WORK", wait(slop))
+	t.Setenv("FAKE_AGENT_STREAM", init+`{"type":"assistant","message":{"content":[`+
+		`{"type":"text","text":"model metadata sent"}]}}`+"\n")
+	top := gitT(t, repo(t, "local", atmSet(atmYAML, "delivery", wait(delivery))), "rev-parse", "--show-toplevel")
+	bin := versionServer(t, top, "follow-test")
+	cmd := exec.Command(bin, "run", "--harness", "claude", "--model", "opus", "--effort", "high", issueFile(t, issue))
+	cmd.Dir = top
+	out, err := stdout(cmd)
+	if err != nil {
+		t.Fatalf("atm run: %v\n%s", err, out)
+	}
+	label := strings.TrimSpace(string(out))
+	const cols, rows = 95, 65
+	a := &attached{t: t, chunks: make(chan string, 64), rows: rows}
+	a.attach(bin, top, cols, rows, label)
+	want := "claude " + model + " · high"
+	for _, s := range []struct{ name, marker, release string }{
+		{"Agent", "model metadata sent", worker},
+		{"Slop detector", "model metadata sent", slop},
+		{"Delivery", "Delivery", delivery},
+	} {
+		running := regexp.MustCompile(`(?m)^│ \S+ ` + s.name + `  .* running │$`)
+		screen := a.drawn(func(screen string) bool {
+			return running.MatchString(screen) && strings.Contains(screen, s.marker)
+		})
+		if s.name == "Delivery" {
+			assertAttachAgentRows(t, screen, want)
+		} else {
+			assertAttachRowAgent(t, screen, s.name, want)
+		}
+		free(t, s.release)
+	}
+	a.drawn(func(s string) bool { return strings.Contains(s, "q close") })
+	a.key("q")
+	a.exits()
+	lastRun(t, top, "passed")
+	b := &attached{t: t, chunks: make(chan string, 64), rows: rows}
+	b.attach(bin, top, cols, rows, label)
+	assertAttachAgentRows(t, b.drawn(func(s string) bool { return strings.Contains(s, "q close") }), want)
+	b.key("q")
+	b.exits()
+}
+
+func assertAttachAgentRows(t *testing.T, screen, want string) {
+	t.Helper()
+	assertAttachRowAgent(t, screen, "Agent", want)
+	assertAttachRowAgent(t, screen, "Slop detector", want)
+	assertAttachRowAgent(t, screen, "Checks", "")
+	assertAttachRowAgent(t, screen, "Delivery", "")
+}
+
+func assertAttachRowAgent(t *testing.T, screen, label, want string) {
+	t.Helper()
+	i := rowOf(screen, " "+label+"  ")
+	if i < 0 {
+		t.Fatalf("screen has no %s row:\n%s", label, screen)
+	}
+	line := strings.Split(screen, "\n")[i]
+	if want != "" && !strings.Contains(line, want) {
+		t.Fatalf("%s row agent want %q, got:\n%s", label, want, line)
+	}
+	if want == "" {
+		for _, token := range []string{"claude", "opus", "high"} {
+			if strings.Contains(line, token) {
+				t.Fatalf("%s row shows %q:\n%s", label, token, line)
+			}
+		}
+	}
+	t.Log(strings.TrimSpace(line))
+}
+
 // The real screen folds issue #467's eleven-word title to one line, the arrow in front and an ellipsis at its end;
 // i and a click on the arrow split it in whole lines, and fold it again. No label names the fold.
 //

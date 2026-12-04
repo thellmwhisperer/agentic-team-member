@@ -531,6 +531,11 @@ records of its session file under `$CODEX_HOME/sessions` (`~/.codex` by
 default), as `exec --json` only totals the turn. Hermes's come from the `used`
 and `size` of its ACP `usage_update`. The window reads `?` when the
 harness provides none. The figure gives way when the row is too narrow for it.
+While the Agent or Slop detector row runs, and once it passes or fails, it ends
+with the harness, the model the harness reported (the configured model until it
+reports one) and, when set, the effort, as `· claude claude-opus-5-5 · high`;
+it gives way when the row is too narrow. Checks and Delivery run commands and
+name none.
 Above the rows, the issue's title shows on one line beside the state. A
 longer one folds behind `▸`, cut with `…`; `i` or a click on the arrow splits
 it in whole lines behind `▾`, and folds it again. The title stays above the
