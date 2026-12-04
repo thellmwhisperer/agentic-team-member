@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.35.1](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.35.0...v1.35.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **config:** let --harness hermes drop inherited model and effort ([#801](https://github.com/thellmwhisperer/agentic-team-member/issues/801)) ([513449d](https://github.com/thellmwhisperer/agentic-team-member/commit/513449d90527e1bd488848756722ea2f4cc5a974))
+
 ## [1.35.0](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.34.0...v1.35.0) (2026-12-04)
 
 
