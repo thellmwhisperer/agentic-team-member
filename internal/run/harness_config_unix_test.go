@@ -40,11 +40,9 @@ func TestHarnessArgsComeFromConfig(t *testing.T) {
 			}
 			args, env := runHarnessConfig(t, bin, tc.harness, policy)
 			assertHarnessArgs(t, args, tc.want, tc.removed)
-			if tc.harness == "claude" || tc.harness == "hermes" {
-				if !slices.Contains(env, "ATM_HARNESS_ENV=policy") ||
-					slices.Contains(env, "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1") {
-					t.Error("the harness did not receive the replacement environment")
-				}
+			if (tc.harness == "claude" || tc.harness == "hermes") && (!slices.Contains(env, "ATM_HARNESS_ENV=policy") ||
+				slices.Contains(env, "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1")) {
+				t.Error("the harness did not receive the replacement environment")
 			}
 		})
 	}

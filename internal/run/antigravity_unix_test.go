@@ -104,7 +104,8 @@ func TestAntigravityRejectsMissingPrintPrompt(t *testing.T) {
 	bin := builtATM(t)
 	repo(t, "local", atmYAML+"harness: antigravity\nharnesses: {antigravity: {args: [--print=]}}\n")
 	out, err := exec.Command(bin, "doctor", "--agent").CombinedOutput()
-	if err == nil || !strings.Contains(string(out), "FAIL agent: antigravity: exit code 2: agy requires --print=<prompt>") {
+	want := "FAIL agent: antigravity: exit code 2: agy requires --print=<prompt>"
+	if err == nil || !strings.Contains(string(out), want) {
 		t.Fatalf("doctor accepted a print flag without a prompt: %v\n%s", err, out)
 	}
 }
@@ -205,7 +206,8 @@ func TestDoctorSaysHelloToAntigravity(t *testing.T) {
 		t.Fatalf("atm doctor --agent: %v\n%s", err, out)
 	}
 	hello := agentCall(t, call)
-	want := []string{"--print=" + helloBrief, "--output-format", "stream-json", "--dangerously-skip-permissions", "--model", "m1"}
+	want := []string{"--print=" + helloBrief, "--output-format", "stream-json", "--dangerously-skip-permissions",
+		"--model", "m1"}
 	if !slices.Equal(hello.Args, want) || hello.Stdin != "" {
 		t.Fatalf("doctor called agy with %q and %q", hello.Args, hello.Stdin)
 	}
