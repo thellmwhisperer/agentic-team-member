@@ -459,15 +459,15 @@ type event struct {
 	DurationMS                                       int64 `json:"duration_ms"`
 	Kept                                             bool
 	Agent                                            *run.AgentSettings
-	AgentModel                                       *string `json:"agent_model"`
-	PonytailSkipped                                  bool    `json:"ponytail_skipped"`
-	DeliverySkipped                                  bool    `json:"delivery_skipped"`
+	PonytailSkipped                                  bool `json:"ponytail_skipped"`
+	DeliverySkipped                                  bool `json:"delivery_skipped"`
 	Report                                           json.RawMessage
 	Verdicts                                         []struct{ File, Finding, Verdict string }
 	Context                                          *struct {
 		Used, Window int
 		Compactions  *int
 	}
+	AgentModel *string `json:"agent_model"`
 }
 
 // speaks says whether e is the agent thinking or saying something, or a steer sent to it.
@@ -480,10 +480,10 @@ func (m *Model) apply(f run.Frame) {
 		return
 	}
 	at, _ := time.Parse(time.RFC3339Nano, e.TS)
-	m.agentMetadata(e)
+	m.agentSettings = cmp.Or(e.Agent, m.agentSettings)
 	m.skipPonytail(e.PonytailSkipped)
 	m.skipDelivery(e.DeliverySkipped)
-	m.context(e)
+	m.agentMetadata(e)
 	switch {
 	case e.Step == "decision":
 		m.decision(e)
@@ -512,11 +512,15 @@ func (m *Model) apply(f run.Frame) {
 	}
 }
 
-// context keeps on the Agent row the context its worker's last model call used, when e says it: the running
-// row's, and the ended row's with its compactions.
-func (m *Model) context(e event) {
-	if r := m.current(e.Step); e.Context != nil && e.Step == "agent" && r != nil {
-		r.used, r.window, r.compactions = e.Context.Used, e.Context.Window, e.Context.Compactions
+// agentMetadata keeps the model and context a step's agent reports.
+func (m *Model) agentMetadata(e event) {
+	if r := m.current(e.Step); r != nil {
+		if e.AgentModel != nil {
+			r.agentModel = *e.AgentModel
+		}
+		if e.Context != nil && e.Step == "agent" {
+			r.used, r.window, r.compactions = e.Context.Used, e.Context.Window, e.Context.Compactions
+		}
 	}
 }
 
@@ -584,15 +588,6 @@ func (m *Model) approveChecks(by string) {
 func (m *Model) showRunFindings() bool {
 	return m.done && m.outcome.Outcome == "failed" && m.outcome.Reason != "" ||
 		slices.ContainsFunc(m.findings, func(f finding) bool { return f.ref == "Decision" })
-}
-
-func (m *Model) agentMetadata(e event) {
-	if e.Agent != nil {
-		m.agentSettings = e.Agent
-	}
-	if r := m.current(e.Step); e.AgentModel != nil && r != nil {
-		r.agentModel = *e.AgentModel
-	}
 }
 
 // agentLabel names the harness, model and effort, using the configured model if the harness named none.
