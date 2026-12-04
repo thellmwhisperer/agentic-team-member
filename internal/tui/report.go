@@ -14,6 +14,7 @@ const maxDurationMS = int64(^uint64(0)>>1) / int64(time.Millisecond)
 
 type savedNode struct {
 	Name          string            `json:"name"`
+	AgentModel    string            `json:"agent_model"`
 	ClonePath     string            `json:"clone"`
 	Result        string            `json:"result"`
 	Reason        string            `json:"reason"`
@@ -38,6 +39,7 @@ func (m *Model) restoreReport(path string, outcome run.Outcome) {
 		return
 	}
 	var report struct {
+		Agent     *run.AgentSettings
 		Nodes     []savedNode
 		Decisions []run.Decision
 	}
@@ -49,6 +51,7 @@ func (m *Model) restoreReport(path string, outcome run.Outcome) {
 		m.findings = append(m.findings, finding{"warning", "report.json", "Node results unavailable: " + err.Error()})
 		return
 	}
+	m.agentSettings = report.Agent
 	m.skipPonytail(skippedByConfig(report.Nodes))
 	seen := make(map[string]bool, len(report.Nodes))
 	for _, n := range report.Nodes {
@@ -62,7 +65,7 @@ func (m *Model) restoreReport(path string, outcome run.Outcome) {
 		if approval == nil && !validSavedNode(n, outcome) {
 			continue
 		}
-		r.state = n.Result
+		r.state, r.agentModel = n.Result, n.AgentModel
 		if n.Name == "clone" {
 			m.clone = n.ClonePath
 		}

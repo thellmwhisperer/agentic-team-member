@@ -2,6 +2,7 @@
 package tui
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -17,6 +18,7 @@ import (
 // row is a row of the ATM box: a node of the graph, or, when check, a command of the node before.
 type row struct {
 	step, label, state, note string // state's icon and colour are in states
+	agentModel               string // the model its harness reported
 	by                       string // approval attribution for the Checks row
 	check                    bool
 	start                    time.Time
@@ -69,7 +71,7 @@ type finding struct {
 // Model is a run's screen: what the run's frames said so far, drawn at the terminal's size.
 type Model struct {
 	label, title, state           string
-	agentLabel                    string // " · " and the agent's harness, model and, when set, effort
+	agentSettings                 *run.AgentSettings
 	number                        int
 	rows                          []*row
 	agent                         []*activity
@@ -457,8 +459,9 @@ type event struct {
 	DurationMS                                       int64 `json:"duration_ms"`
 	Kept                                             bool
 	Agent                                            *run.AgentSettings
-	PonytailSkipped                                  bool `json:"ponytail_skipped"`
-	DeliverySkipped                                  bool `json:"delivery_skipped"`
+	AgentModel                                       *string `json:"agent_model"`
+	PonytailSkipped                                  bool    `json:"ponytail_skipped"`
+	DeliverySkipped                                  bool    `json:"delivery_skipped"`
 	Report                                           json.RawMessage
 	Verdicts                                         []struct{ File, Finding, Verdict string }
 	Context                                          *struct {
@@ -477,7 +480,7 @@ func (m *Model) apply(f run.Frame) {
 		return
 	}
 	at, _ := time.Parse(time.RFC3339Nano, e.TS)
-	m.settings(e.Agent)
+	m.agentMetadata(e)
 	m.skipPonytail(e.PonytailSkipped)
 	m.skipDelivery(e.DeliverySkipped)
 	m.context(e)
@@ -583,15 +586,27 @@ func (m *Model) showRunFindings() bool {
 		slices.ContainsFunc(m.findings, func(f finding) bool { return f.ref == "Decision" })
 }
 
-// settings names agent a, when the event carries it, in the Agent box's title.
-func (m *Model) settings(a *run.AgentSettings) {
-	if a == nil {
-		return
+func (m *Model) agentMetadata(e event) {
+	if e.Agent != nil {
+		m.agentSettings = e.Agent
 	}
-	m.agentLabel = " · " + run.Outcome{Agent: a}.AgentLabel()
+	if r := m.current(e.Step); e.AgentModel != nil && r != nil {
+		r.agentModel = *e.AgentModel
+	}
+}
+
+// agentLabel names the harness, model and effort, using the configured model if the harness named none.
+func (m *Model) agentLabel(model string) string {
+	if m.agentSettings == nil {
+		return ""
+	}
+	a := *m.agentSettings
+	a.Model = cmp.Or(model, a.Model)
+	label := " · " + run.Outcome{Agent: &a}.AgentLabel()
 	if a.Effort != "" {
-		m.agentLabel += " · " + a.Effort
+		label += " · " + a.Effort
 	}
+	return label
 }
 
 // current is the last row of node step.
@@ -615,6 +630,7 @@ func (m *Model) started(step string, at time.Time) {
 		m.agent, m.history, m.open = nil, pane{}, nil
 	}
 	r.state, r.start, r.used, r.window = "running", at, 0, 0
+	r.agentModel = ""
 }
 
 // tools is how many tool calls the Agent box has.

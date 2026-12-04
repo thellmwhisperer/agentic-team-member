@@ -584,7 +584,7 @@ func (s *stream) read(cmd *exec.Cmd, log, stderr io.Writer, harness string) erro
 		if !json.Valid(b) {
 			b, _ = json.Marshal(line)
 		} else {
-			s.see(harness, b)
+			s.observe(harness, b)
 		}
 		if _, err := log.Write(append(b, '\n')); werr == nil {
 			werr = err
@@ -689,6 +689,15 @@ type block struct {
 	IsError                        bool            `json:"is_error"`
 	Input, Arguments               json.RawMessage // claude's and pi's
 	Content                        json.RawMessage // claude's tool_result: a string or text blocks
+}
+
+// observe reads a line and tells the screen when the harness first names its model.
+func (s *stream) observe(harness string, line []byte) {
+	model := s.model
+	s.see(harness, line)
+	if s.model != model {
+		s.live(map[string]any{"agent_model": s.model})
+	}
 }
 
 // see reads one JSON line of harness's stream.

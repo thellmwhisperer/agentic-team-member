@@ -323,7 +323,9 @@ func (m *Model) row(r *row, width int) string {
 	if word == "approved" {
 		status = bold(states[word][1], strings.TrimSpace(word+" "+r.by))
 	}
-	suffix = rowContext(r, word, width-lipgloss.Width(prefix+r.label+suffix+status)) + suffix
+	room := width - lipgloss.Width(prefix+r.label+suffix+status)
+	context := rowContext(r, word, room)
+	suffix = context + suffix + m.rowAgent(r, word, room-lipgloss.Width(context))
 	if r.step == "ponytail" && r.check {
 		indent := strings.Repeat(" ", lipgloss.Width(prefix))
 		return prefix + strings.ReplaceAll(ansi.Wrap(r.label+suffix+" "+status,
@@ -340,6 +342,19 @@ func (m *Model) row(r *row, width int) string {
 	left := prefix + ansi.Truncate(r.label, labelWidth, "…") + suffix
 	left = ansi.Truncate(left, max(0, width-lipgloss.Width(status)-1), "…")
 	return spread(left, status, width)
+}
+
+// rowAgent gives the model steps their agent's label when it fits on the row.
+func (m *Model) rowAgent(r *row, state string, room int) string {
+	if r.check || r.step != "agent" && r.step != "ponytail" ||
+		!slices.Contains([]string{"running", "passed", "failed"}, state) {
+		return ""
+	}
+	label := m.agentLabel(r.agentModel)
+	if lipgloss.Width(label) >= room {
+		return ""
+	}
+	return paint(dim, label)
 }
 
 // rowContext is the context row r shows before its duration, while it runs and once its step ended; an ended
@@ -718,7 +733,7 @@ func (m *Model) agentBox(width, lines int) string {
 	pad := max(0, lines-len(shown))
 	shown = append(make([]string, pad), shown...)
 	m.history.toggles = append(make([]string, pad), m.history.toggles...)
-	title := "Agent" + m.agentLabel
+	title := "Agent" + m.agentLabel("")
 	if m.focused() == &m.history {
 		title += "*"
 	}
