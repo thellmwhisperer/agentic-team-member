@@ -1,0 +1,18 @@
+schema: 1
+id: T-PONYTAIL-20261203-225255-1
+status: accepted
+category: alien_code
+title: "Deleted TestLoadAcceptsAntigravityWithModelAndEffort and its now-unused slices import. Each thing it checked is already checked elsewhere: the shipped args by TestLoadLayersEachOverrideTheOneBefore through FactoryPolicy, model and effort reaching --model/--effort by TestAntigravityRunsAgyInPrintMode, and the unknown-harness error by TestDoctorNamesAntigravityAmongTheHarnesses."
+created_at: 2026-12-03
+incident:
+  pattern: "Deleted TestLoadAcceptsAntigravityWithModelAndEffort and its now-unused slices import. Each thing it checked is already checked elsewhere: the shipped args by TestLoadLayersEachOverrideTheOneBefore through FactoryPolicy, model and effort reaching --model/--effort by TestAntigravityRunsAgyInPrintMode, and the unknown-harness error by TestDoctorNamesAntigravityAmongTheHarnesses."
+  what_went_wrong: "A coding agent wrote it and the ponytail pass cut it before delivery."
+  root_cause: "The coding agent wrote more than the issue needed."
+  rule_established: "Cut by the ponytail pass; it does not come back."
+  evidence:
+    - family: self_validating_test
+      example: "Deleted TestLoadAcceptsAntigravityWithModelAndEffort and its now-unused slices import. Each thing it checked is already checked elsewhere: the shipped args by TestLoadLayersEachOverrideTheOneBefore through FactoryPolicy, model and effort reaching --model/--effort by TestAntigravityRunsAgyInPrintMode, and the unknown-harness error by TestDoctorNamesAntigravityAmongTheHarnesses."
+      artifact: "internal/config/config_test.go"
+match:
+  family: self_validating_test
+  artifact: "internal/config/config_test.go"

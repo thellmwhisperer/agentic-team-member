@@ -35,6 +35,13 @@ import (
 var skillDirs = map[string]string{"claude": ".claude/skills", "codex": ".agents/skills",
 	"opencode": ".opencode/skills", "pi": ".atm/skills", "cursor": ".cursor/skills"}
 
+// briefOnly says whether harness takes no system prompt and finds its skill in its brief: the ACP agents, and
+// antigravity, whose agy has a flag for neither.
+func briefOnly(harness string) bool {
+	_, acp := config.ACP[harness]
+	return acp || harness == "antigravity"
+}
+
 // agent is the coding agent of the run: its harness, model and effort, the --harness-arg and --env of the run,
 // the repository it runs in and the run's directory, where its logs go.
 type agent struct {
@@ -58,7 +65,7 @@ type agent struct {
 
 // flags adds the agent's flags to fs.
 func (a *agent) flags(fs *flag.FlagSet) {
-	fs.StringVar(&a.Harness, "harness", "", "agent CLI: claude, codex, opencode, pi, cursor or hermes")
+	fs.StringVar(&a.Harness, "harness", "", "agent CLI: claude, codex, opencode, pi, cursor, antigravity or hermes")
 	fs.StringVar(&a.Model, "model", "", "the agent's model")
 	fs.StringVar(&a.Effort, "effort", "", "the agent's effort")
 	fs.StringVar(&a.systemPromptFile, "system-prompt", "", "a readable file appended after SYSTEM.md for this run")
@@ -119,6 +126,9 @@ func (a agent) argv(clone, skill, final, brief string) (argv []string, stdin str
 		argv = append([]string{"cursor-agent", "-p", "--output-format", "stream-json"}, args...)
 		argv = append(argv, "--workspace", clone)
 		argv = with(argv, a.Model, "--model", a.Model)
+	case "antigravity":
+		return append(with(with(append([]string{"agy", "--print=" + brief, "--output-format", "stream-json"}, args...),
+			a.Model, "--model", a.Model), a.Effort, "--effort", a.Effort), a.args...), ""
 	case "pi": // in RPC mode the brief is its stdin's prompt command, and a steer can follow it (atm steer)
 		argv = append([]string{"pi", "--mode", "rpc"}, args...)
 		argv = append(with(argv, skill, "--skill", skill), "--append-system-prompt", a.prompt())
@@ -199,7 +209,7 @@ func (a agent) run(clone, name, skill, brief string, check func(map[string]any) 
 	ev := map[string]any{"log": path}
 	dir, err := a.placeSkill(clone, skill)
 	skill = a.skillName(skill)
-	if _, acp := config.ACP[a.Harness]; acp && skill != "" && err == nil { // no skill directory: the brief has it
+	if briefOnly(a.Harness) && skill != "" && err == nil { // no skill directory: the brief has it
 		brief, err = a.withSkill(brief, skill)
 	}
 	if err != nil {
@@ -281,7 +291,7 @@ func (a agent) reported(name, path, final, exit, cause string, runErr error, s *
 			if a.Harness == "pi" {
 				err = fmt.Errorf("%s; pi: %s; log: %s", exit, s.failure, path)
 			} else {
-				err = fmt.Errorf("%w; cursor: %s", err, s.failure)
+				err = fmt.Errorf("%w; %s: %s", err, a.Harness, s.failure)
 			}
 		}
 		return err
@@ -472,7 +482,7 @@ func testFile(r map[string]any) error {
 // and returns the skill's directory, holding text. With no skill, it removes the ponytail skills a step placed
 // before, never one git tracks.
 func placeSkill(clone, harness, skill, text string) (string, error) {
-	if _, acp := config.ACP[harness]; acp { // its skill goes in its brief
+	if briefOnly(harness) { // its skill goes in its brief
 		return "", before(clone)
 	}
 	if skill == "" {
@@ -687,6 +697,10 @@ func (s *stream) see(harness string, line []byte) {
 	if _, acp := config.ACP[harness]; acp {
 		s.show(s.acp(line))
 		s.showContext(harness, line, event{})
+		return
+	}
+	if harness == "antigravity" {
+		s.antigravity(line)
 		return
 	}
 	var e event
@@ -1110,7 +1124,7 @@ func shellCommand(tool string, input json.RawMessage) string {
 
 func writesFile(tool string) bool {
 	switch strings.ToLower(tool) {
-	case "write", "edit", "write_file", "edit_file":
+	case "write", "edit", "write_file", "edit_file", "write_to_file", "replace_file_content", "multi_replace_file_content":
 		return true
 	default:
 		return false

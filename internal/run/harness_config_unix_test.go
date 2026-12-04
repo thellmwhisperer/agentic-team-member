@@ -28,6 +28,8 @@ func TestHarnessArgsComeFromConfig(t *testing.T) {
 		{"opencode", "args: [--agent, local]", []string{"run", "--format", "json", "--agent", "local"},
 			[]string{"--standalone", "--auto"}},
 		{"cursor", "args: [--force]", []string{"stream-json", "--force", "--workspace"}, []string{"--trust"}},
+		{"antigravity", "args: [--sandbox]", []string{"--output-format", "stream-json", "--sandbox"},
+			[]string{"-p", "--dangerously-skip-permissions"}},
 		{"hermes", "args: [--verbose], env: [ATM_HARNESS_ENV=policy]", []string{"--verbose", "acp"},
 			[]string{"--ignore-rules"}},
 	} {
@@ -38,11 +40,9 @@ func TestHarnessArgsComeFromConfig(t *testing.T) {
 			}
 			args, env := runHarnessConfig(t, bin, tc.harness, policy)
 			assertHarnessArgs(t, args, tc.want, tc.removed)
-			if tc.harness == "claude" || tc.harness == "hermes" {
-				if !slices.Contains(env, "ATM_HARNESS_ENV=policy") ||
-					slices.Contains(env, "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1") {
-					t.Error("the harness did not receive the replacement environment")
-				}
+			if (tc.harness == "claude" || tc.harness == "hermes") && (!slices.Contains(env, "ATM_HARNESS_ENV=policy") ||
+				slices.Contains(env, "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1")) {
+				t.Error("the harness did not receive the replacement environment")
 			}
 		})
 	}

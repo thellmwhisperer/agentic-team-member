@@ -38,7 +38,7 @@ Run `scripts/slopslint.sh --version` in the source repository before an offline
 ATM run; see [clone preparation](docs/how-a-run-flows.md#issue-clone-and-contract).
 
 To run ATM on this repository you need one coding agent CLI (`claude`,
-`codex`, `opencode`, `pi` or `cursor-agent`) and, for delivery, `no-mistakes`. See
+`codex`, `opencode`, `pi`, `cursor-agent` or `agy`) and, for delivery, `no-mistakes`. See
 [docs/self-maintenance.md](docs/self-maintenance.md).
 
 ## Making a change

@@ -114,9 +114,10 @@ policy names the flag, as `from --set sandbox.write_allowed=any`.
 the installed `SYSTEM.md` in the worker's system instructions. The file is
 read from the launching directory when relative, or from its absolute path.
 A missing or unreadable file fails the `worker files` pre-run check with
-exit 2 and no run directory, as does a system prompt meeting hermes, which
-takes none: `--system-prompt` with hermes, or `--resume` of a run that saved
-one, when either the resumed agent's harness or the launch's is hermes.
+exit 2 and no run directory, as does a system prompt meeting hermes or
+antigravity, which take none: `--system-prompt` with either, or `--resume` of
+a run that saved one, when either the resumed agent's harness or the launch's
+is one of them.
 `report.json` records the resolved path as `system_prompt_file` and the file bytes' SHA-256 as `system_prompt_sha256`.
 `--resume` keeps the saved text even if the original file changes or disappears.
 
@@ -149,8 +150,8 @@ Files are read like `--system-prompt`'s: relative to the launching directory,
 and an unreadable file fails the `worker files` pre-run check with exit 2. A
 flag naming a text the run would never send fails that check too:
 `--ponytail-skill` always; `--ponytail-brief-template` and
-`--ponytail-review-skill` under `ponytail: false`; `--system-md` with hermes,
-and with opencode or cursor unless `--system-prompt` is also given. A template
+`--ponytail-review-skill` under `ponytail: false`; `--system-md` with hermes
+or antigravity, and with opencode or cursor unless `--system-prompt` is also given. A template
 that does not parse or execute fails the step that renders it.
 `report.json` records each replaced text under `agent.text_overrides`, keyed by
 flag name, with the resolved `file` and its bytes' `sha256`. `--resume` keeps
@@ -176,7 +177,7 @@ without a new build.
 | `brief-ponytail.md.tmpl` | The ponytail brief's Go template | `--ponytail-brief-template` |
 | `skills/ponytail/SKILL.md` | The `ponytail` skill, placed by `atm doctor --agent` | `--ponytail-skill` |
 | `skills/ponytail-review/SKILL.md` | The `ponytail-review` skill of the ponytail step | `--ponytail-review-skill` |
-| `acp-skill.md.tmpl` | The Go template ending an ACP agent's brief with its skill, given `Name` and `Text` | none |
+| `acp-skill.md.tmpl` | The Go template ending a Hermes or Antigravity brief with its skill, given `Name` and `Text` | none |
 | `skills/atm/SKILL.md` | ATM's driving skill, printed and installed by [`atm skill`](#skill) | none |
 | `issue.md.tmpl` | The Go template of a GitHub issue's whole text, `ATM_ISSUE_TEXT`, given `Title` and `Body` | none |
 
@@ -190,7 +191,7 @@ Optional. It selects your agent and screen behaviour, can set a policy key for e
 
 | Key | Meaning |
 |-----|---------|
-| `harness` | The coding agent CLI: `claude`, `codex`, `opencode`, `pi`, `cursor` or `hermes` (local models go through `pi`). Any other fails the run |
+| `harness` | The coding agent CLI: `claude`, `codex`, `opencode`, `pi`, `cursor`, `antigravity` or `hermes` (local models go through `pi`). Any other fails the run |
 | `model` | Its model; empty is the CLI's default |
 | `effort` | Its effort; empty is the CLI's default |
 | `screen` | `close` (default) closes the terminal screen when the run and its gate end. `keep` leaves the boxes and keys working until `q` or Ctrl+C. Any other value fails `atm doctor`, naming `screen`, `close` and `keep` |
@@ -251,6 +252,19 @@ A configured effort fails before cloning with
 OpenCode takes effort as the model's variant, `-m <provider/model>#<effort>`,
 so `effort` needs a `model` in some layer. An effort with no model fails before
 cloning with `opencode sets effort through the model: use '<provider/model>#<effort>'`.
+
+### Antigravity
+
+`harness: antigravity` runs Google's Antigravity CLI, `agy`, in its print mode,
+not through ACP. `atm doctor` checks `agy` on PATH; signing in to Antigravity
+is the operator's. See [Agent](how-a-run-flows.md#agent) for the command ATM
+runs: `model` goes to `--model` and `effort` to `--effort`. ATM reads its
+`stream-json` events: `init` supplies the model, `step_update` supplies response
+fragments and tool calls, and `result` supplies the final response and status.
+See Google's [headless protocol](https://antigravity.google/docs/cli/headless/).
+`agy` has no flag for a system
+prompt or a skill directory, so it receives no `SYSTEM.md`, and the slop
+detector receives `ponytail-review` at the end of its brief, as Hermes does.
 
 ### Hermes
 

@@ -1,5 +1,5 @@
 // Command fakeagent plays the agent CLIs in internal/run's tests, under each one's name. The tests build it
-// once per process and link it as claude, codex, opencode, pi and cursor-agent first on PATH.
+// once per process and link it as claude, codex, opencode, pi, cursor-agent and agy first on PATH.
 package main
 
 import (
@@ -122,7 +122,12 @@ func fakeAgentCLI(name string) int {
 	wd, _ := os.Getwd()
 	stream := strings.ReplaceAll(os.Getenv("FAKE_AGENT_STREAM"), "<clone>", filepath.ToSlash(wd))
 	if mode != "empty-fail" {
-		fmt.Print(`{"type": "system", "subtype": "init"}`+"\n", stream) // the test's lines too
+		if name == "agy" {
+			emit(obj{"event": "init", "init": obj{"model": after(args, "--model"), "cwd": wd}})
+		} else {
+			fmt.Println(`{"type": "system", "subtype": "init"}`)
+		}
+		fmt.Print(stream)
 		fmt.Fprintln(os.Stderr, "fake stderr")
 	}
 	if b, err := os.ReadFile(os.Getenv("FAKE_AGENT_PARTIAL")); err == nil {
@@ -172,11 +177,16 @@ func fakeAgentCLI(name string) int {
 	if name == "codex" {
 		_ = os.WriteFile(after(args, "-o"), []byte(text), 0o600)
 	}
+	if name == "agy" && (call != "" || os.Getenv("FAKE_AGENT_FINAL_STREAM") == "") {
+		emit(obj{"event": "step_update", "step_update": obj{"step_index": 100,
+			"step_type": "agent_response", "state": "DONE", "text_delta": text}})
+	}
 	if call == "" {
 		fmt.Print(os.Getenv("FAKE_AGENT_FINAL_STREAM"))
 	}
 	for _, ev := range map[string][]obj{
 		"claude": {{"type": "result", "result": text}},
+		"agy":    {{"event": "result", "result": obj{"status": "SUCCESS", "response": text}}},
 		"codex": {{"type": "item.completed", "item": obj{"type": "agent_message", "text": text}},
 			{"type": "turn.completed"}},
 		"opencode": {{"type": "text", "part": obj{"text": text}}},
@@ -199,6 +209,17 @@ func fakeAgentTask(name string, args []string, mode *string) (string, string, st
 	switch name {
 	case "pi": // in RPC mode
 		brief, stdin = piPrompt()
+	case "agy":
+		stdin, _ = io.ReadAll(os.Stdin)
+		for _, arg := range args {
+			if value, ok := strings.CutPrefix(arg, "--print="); ok {
+				brief = value
+			}
+		}
+		if brief == "" {
+			fmt.Fprintln(os.Stderr, "agy requires --print=<prompt>")
+			os.Exit(2)
+		}
 	default:
 		stdin, _ = io.ReadAll(os.Stdin)
 		brief = string(stdin)
@@ -457,6 +478,10 @@ func bashEvent(harness, command string) string {
 		return strings.TrimSpace(b.String())
 	}
 	switch harness {
+	case "agy":
+		return `{"event":"step_update","step_update":{"step_index":99,"step_type":"tool","state":"DONE",` +
+			`"tool_name":"run_command","tool_info":{"name":"run_command","parameters":{"CommandLine":` +
+			q(command) + `},"output":""}}}` + "\n"
 	case "pi":
 		return `{"type":"tool_execution_start","toolCallId":"c1","toolName":"bash","args":{"command":` + q(command) + `}}` + "\n"
 	case "opencode":

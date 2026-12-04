@@ -192,8 +192,8 @@ func (p *PonytailRules) UnmarshalYAML(node *yaml.Node) error {
 
 // HarnessPolicy uses a field per harness so YAML layers can replace args or env independently.
 type HarnessPolicy struct {
-	Claude, Codex, Opencode, Cursor, Pi, Hermes HarnessOptions
-	ACPPermissions                              string `yaml:"acp_permissions"`
+	Claude, Codex, Opencode, Cursor, Antigravity, Pi, Hermes HarnessOptions
+	ACPPermissions                                           string `yaml:"acp_permissions"`
 }
 
 // HarnessOptions are the arguments and environment entries supplied by policy, before per-run flags.
@@ -204,7 +204,7 @@ type HarnessOptions struct {
 
 func (h HarnessPolicy) For(name string) HarnessOptions {
 	return map[string]HarnessOptions{"claude": h.Claude, "codex": h.Codex, "opencode": h.Opencode,
-		"cursor": h.Cursor, "pi": h.Pi, "hermes": h.Hermes}[name]
+		"cursor": h.Cursor, "antigravity": h.Antigravity, "pi": h.Pi, "hermes": h.Hermes}[name]
 }
 
 type writeScope bool
@@ -499,8 +499,8 @@ func harnessError(a Agent, permissions string) error {
 	}
 	acp, isACP := ACP[a.Harness]
 	switch {
-	case !slices.Contains([]string{"claude", "codex", "opencode", "pi", "cursor"}, a.Harness) && !isACP:
-		return fmt.Errorf("harness %q unknown, want claude, codex, opencode, pi, cursor or hermes", a.Harness)
+	case !slices.Contains([]string{"claude", "codex", "opencode", "pi", "cursor", "antigravity"}, a.Harness) && !isACP:
+		return fmt.Errorf("harness %q unknown, want claude, codex, opencode, pi, cursor, antigravity or hermes", a.Harness)
 	case isACP && (a.Model != "" || a.Effort != ""):
 		return errors.New(acp.Unset)
 	case a.Harness == "cursor" && a.Effort != "":

@@ -446,6 +446,7 @@ func textOverrideRefused(t *testing.T, bin string) {
 	}{
 		{"claude", "", "--ponytail-skill: atm run sends no ponytail skill", "--ponytail-skill"},
 		{"hermes", "", "--system-md: harness hermes takes no SYSTEM.md", "--system-md"},
+		{"antigravity", "", "--system-md: harness antigravity takes no SYSTEM.md", "--system-md"},
 		{"opencode", "", "--system-md: harness opencode takes SYSTEM.md only with --system-prompt",
 			"--system-md"},
 		{"cursor", "", "--system-md: harness cursor takes SYSTEM.md only with --system-prompt", "--system-md"},

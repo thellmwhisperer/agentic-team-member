@@ -22,6 +22,9 @@ harnesses:
   cursor:
     args: [--trust, --force]
     env: []
+  antigravity:
+    args: [--dangerously-skip-permissions]
+    env: []
   pi:
     args: [--no-extensions, --no-skills, --no-prompt-templates, --no-context-files]
     env: []
