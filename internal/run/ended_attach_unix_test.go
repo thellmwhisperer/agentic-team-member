@@ -174,7 +174,7 @@ agent_config:
   claude: {model: opus, effort: medium}
 review_agents:
   reviewer: {agent: claude, model: opus, effort: high}
-  fixer: {harness: codex, model: gpt-5.4, effort: xhigh}
+  fixer: {agent: codex, model: gpt-5.4, effort: xhigh}
 `
 
 // The timestamp in the no-mistakes run ID in gateAgentsStatus.

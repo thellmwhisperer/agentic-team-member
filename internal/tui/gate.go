@@ -98,18 +98,16 @@ func askGate(dir string, runArgs ...string) gate {
 }
 
 type gateAgent struct {
-	Agent   string `yaml:"agent"`
-	Harness string `yaml:"harness"`
-	Model   string `yaml:"model"`
-	Effort  string `yaml:"effort"`
+	Agent  string `yaml:"agent"`
+	Model  string `yaml:"model"`
+	Effort string `yaml:"effort"`
 }
 
 func (a gateAgent) label() string {
-	name := cmp.Or(a.Agent, a.Harness)
-	if name == "" {
+	if a.Agent == "" {
 		return ""
 	}
-	return strings.Join(strings.Fields(oneLine(name+" "+a.Model+" "+a.Effort)), " ")
+	return strings.Join(strings.Fields(oneLine(a.Agent+" "+a.Model+" "+a.Effort)), " ")
 }
 
 var gateRunID = regexp.MustCompile(`^[0-7][0-9A-HJKMNP-TV-Z]{25}$`)
