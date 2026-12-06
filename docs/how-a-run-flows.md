@@ -614,7 +614,10 @@ come from `report.json`, and, when Delivery passed or failed, the gate comes fro
 `no-mistakes axi status --run <id>` and `no-mistakes axi logs --step <step> --full --run <id>`,
 asked from the run directory with the id on the `id: "<id>"` line of `delivery-output.txt`;
 a gate that still goes on is then followed in the run's clone as above.
-When that line is missing or no-mistakes has no run for the id, every gate row reads `? unknown`.
+Once the gate's steps show, a query that gets no answer in the clone, as when the clone is removed
+while the screen is open, is asked again by that id from the run directory, and its answer shows.
+When that line is missing or no-mistakes has no run for the id, every gate row reads `? unknown`
+and no step's time counts on.
 Off a terminal, `atm attach` of an ended run prints one line per row with its state and time,
 the gate's included, then `RESULT` and `report` lines.
 The public findings table does not expose a source line number; the screen
