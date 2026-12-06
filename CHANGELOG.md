@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.37.2](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.37.1...v1.37.2) (2026-12-06)
+
+
+### Bug Fixes
+
+* **tui:** read an ended run's gate reported under other_branch_run ([#815](https://github.com/thellmwhisperer/agentic-team-member/issues/815)) ([3089900](https://github.com/thellmwhisperer/agentic-team-member/commit/3089900f2b308779c230aebbd96bc07a3c461ec2))
+
 ## [1.37.1](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.37.0...v1.37.1) (2026-12-06)
 
 
