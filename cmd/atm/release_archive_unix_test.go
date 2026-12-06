@@ -58,14 +58,10 @@ func buildReleaseArchive(t *testing.T) string {
 		t.Fatal(err)
 	}
 	const stubs = `go() {
-	while [ "$#" -gt 0 ]; do
-		if [ "$1" = -o ]; then
-			printf 'atm\n' > "$2"
-			return
-		fi
+	while [ "$#" -gt 0 ] && [ "$1" != -o ]; do
 		shift
 	done
-	return 1
+	[ "$#" -gt 1 ] && printf 'atm\n' > "$2"
 }
 git() { printf 'abc1234\n'; }
 `

@@ -1,0 +1,18 @@
+schema: 1
+id: T-PONYTAIL-20261206-043914-1
+status: accepted
+category: alien_code
+title: "Recorté cuatro líneas de la función que simula `go`. El bucle se detiene al encontrar `-o` y una sola comprobación protege la escritura del archivo."
+created_at: 2026-12-06
+incident:
+  pattern: "Recorté cuatro líneas de la función que simula `go`. El bucle se detiene al encontrar `-o` y una sola comprobación protege la escritura del archivo."
+  what_went_wrong: "A coding agent wrote it and the ponytail pass cut it before delivery."
+  root_cause: "The coding agent wrote more than the issue needed."
+  rule_established: "Cut by the ponytail pass; it does not come back."
+  evidence:
+    - family: mock_heavy_test
+      example: "Recorté cuatro líneas de la función que simula `go`. El bucle se detiene al encontrar `-o` y una sola comprobación protege la escritura del archivo."
+      artifact: "cmd/atm/release_archive_unix_test.go"
+match:
+  family: mock_heavy_test
+  artifact: "cmd/atm/release_archive_unix_test.go"
