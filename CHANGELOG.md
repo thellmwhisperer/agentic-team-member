@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.37.1](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.37.0...v1.37.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* **tui:** stop the run screen showing a gate step as running after its clone is removed ([#812](https://github.com/thellmwhisperer/agentic-team-member/issues/812)) ([e4260cf](https://github.com/thellmwhisperer/agentic-team-member/commit/e4260cf29d25418f906d6ee73abd523eb7f44766))
+
 ## [1.37.0](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.36.0...v1.37.0) (2026-12-04)
 
 
