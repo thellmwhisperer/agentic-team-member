@@ -97,6 +97,7 @@ type Model struct {
 	// clicked open or closed
 	open             map[string]bool
 	clone            string     // the run's clone, where the gate after Delivery is asked
+	report           string     // the run's report.json, where the gate is asked by id once the clone is gone
 	gateSteps        []gateStep // the gate's steps, once the gate shows a run
 	gateLive         bool       // the gate goes on after the run's end, so the screen's clock keeps ticking
 	asking           bool       // the screen asks no-mistakes for the gate, until a gate over after the run's end
@@ -338,7 +339,8 @@ func (m *Model) runEnded(e ended) tea.Cmd {
 }
 
 // gateShown shows answer g and asks again after a second, unless g, asked after the run's end, shows a gate over,
-// or no gate run when none ever showed; either applies the screen choice.
+// or no gate run when none ever showed; either applies the screen choice. A gate that cannot be read while its
+// steps already show, the clone gone, shows its steps unknown, and no clock counts.
 func (m *Model) gateShown(g gate) tea.Cmd {
 	m.gateAnswered = true
 	if g.ok {
@@ -350,6 +352,8 @@ func (m *Model) gateShown(g gate) tea.Cmd {
 	} else if g.afterEnd && m.gateSteps == nil {
 		m.asking = false
 		return m.autoQuit()
+	} else if m.gateSteps != nil {
+		m.gate(g)
 	}
 	return m.ask(time.Second)
 }
@@ -739,6 +743,9 @@ func (m *Model) end(o run.Outcome, err error) {
 	cold := !slices.ContainsFunc(m.rows, func(r *row) bool { return r.state != "pending" })
 	if cold {
 		m.restoreReport(o.Report, o)
+	}
+	if o.Report != "" {
+		m.report = o.Report
 	}
 	m.done, m.outcome, m.err = true, o, err
 	m.state = map[bool]string{true: "failed", false: o.Outcome}[err != nil || o.Outcome != "passed"]

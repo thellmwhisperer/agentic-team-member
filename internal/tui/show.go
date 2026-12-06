@@ -86,6 +86,7 @@ func runScreen(root, label string, width, height int) *Model {
 		if r.Run != label {
 			continue
 		}
+		m.report = r.Report
 		if !r.Ended.IsZero() {
 			m.end(r, nil)
 			if d := m.current("delivery"); d.state == "passed" || d.state == "failed" {

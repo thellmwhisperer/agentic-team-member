@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/charmbracelet/x/ansi"
 )
 
 const endedGateNM = `#!/bin/sh
@@ -88,8 +90,18 @@ func TestRealAttachEndedRunFitsNarrowScreen(t *testing.T) {
 
 func TestRealAttachEndedATMRunKeepsItsGateLive(t *testing.T) {
 	bin := builtATM(t)
+	nm, _, status, a := liveGateFixture(t, bin)
+	writeFixture(t, filepath.Join(nm, "status"), string(status))
+	a.exits()
+}
+
+// liveGateFixture opens the screen of a delivered run whose gate is running in its clone and waits until the
+// screen polls it there. It returns the no-mistakes and clone directories, the gate's original status, and
+// the screen, for the test to end the gate or remove the clone.
+func liveGateFixture(t *testing.T, bin string) (nm, clone string, status []byte, a *attached) {
+	t.Helper()
 	top, reportPath, nm := endedAttachFixture(t, "completed")
-	clone := t.TempDir()
+	clone = t.TempDir()
 	data, err := os.ReadFile(reportPath)
 	if err != nil {
 		t.Fatal(err)
@@ -104,14 +116,14 @@ func TestRealAttachEndedATMRunKeepsItsGateLive(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeFixture(t, reportPath, string(data))
-	status, err := os.ReadFile(filepath.Join(nm, "status"))
+	status, err = os.ReadFile(filepath.Join(nm, "status"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	live := strings.Replace(string(status), "status: completed", "status: running", 1)
 	live = strings.Replace(live, "review,completed", "review,running", 1)
 	writeFixture(t, filepath.Join(nm, "status"), live)
-	a := &attached{t: t, chunks: make(chan string, 64), rows: 55}
+	a = &attached{t: t, chunks: make(chan string, 64), rows: 55}
 	a.attach(bin, top, 120, 55, "ended-run")
 	a.drawn(func(s string) bool { return strings.Contains(s, "review summary") && strings.Contains(s, "running") })
 	until(t, "the ongoing gate is polled in its clone", func() bool {
@@ -119,8 +131,68 @@ func TestRealAttachEndedATMRunKeepsItsGateLive(t *testing.T) {
 		return strings.Contains(string(log), clone+" axi status\n") &&
 			strings.Contains(string(log), clone+" axi logs --step review --full\n")
 	})
+	return nm, clone, status, a
+}
+
+// The screen of a delivered run whose gate runs outlives its clone: once the clone directory is removed while
+// the screen is open, the screen asks no-mistakes by the gate run's id from the run directory, shows the gate's
+// real state, and quits when the gate ends, as it does with the clone in place. When the gate cannot be read by
+// id either, no-mistakes having forgotten it, its steps show unknown and no clock counts, until the operator
+// closes the screen.
+func TestRealRunScreenOutlivesItsClone(t *testing.T) {
+	bin := builtATM(t)
+	nm, status, a, logBefore := outlivesCloneSetup(t, bin)
 	writeFixture(t, filepath.Join(nm, "status"), string(status))
 	a.exits()
+	last := finalScreen(t, a)
+	if !regexp.MustCompile(`│ ✓ review  2\.4 s +passed │`).MatchString(last) {
+		t.Fatalf("the screen lost the state the gate ended in:\n%s", last)
+	}
+	if strings.Contains(last, "running") {
+		t.Fatalf("a step keeps counting after the gate ended:\n%s", last)
+	}
+	assertAskedGateByID(t, nm, logBefore)
+
+	// And when the gate cannot be read by id either, no-mistakes having forgotten it, its steps show unknown and
+	// no clock counts, until the operator closes the screen.
+	nm, _, a, logBefore = outlivesCloneSetup(t, bin)
+	writeFixture(t, filepath.Join(nm, "absent"), "")
+	a.drawn(func(s string) bool { return strings.Contains(s, "? review") && strings.Contains(s, "unknown") })
+	a.key("q")
+	a.exits()
+	last = finalScreen(t, a)
+	if strings.Contains(last, "running") {
+		t.Fatalf("a step keeps counting after the gate cannot be read:\n%s", last)
+	}
+	assertAskedGateByID(t, nm, logBefore)
+}
+
+// outlivesCloneSetup is liveGateFixture with the clone removed, and the no-mistakes log as it stood before
+// the removal, for asserting what the screen asked once the clone was gone.
+func outlivesCloneSetup(t *testing.T, bin string) (nm string, status []byte, a *attached, logBefore []byte) {
+	t.Helper()
+	nm, clone, status, a := liveGateFixture(t, bin)
+	logBefore, _ = os.ReadFile(filepath.Join(nm, "log"))
+	if err := os.RemoveAll(clone); err != nil {
+		t.Fatal(err)
+	}
+	return nm, status, a, logBefore
+}
+
+// finalScreen strips the last frame the screen drew after it left the alternate screen.
+func finalScreen(t *testing.T, a *attached) string {
+	t.Helper()
+	_, final, _ := strings.Cut(a.raw.String(), "\x1b[?1049l")
+	return ansi.Strip(final)
+}
+
+// assertAskedGateByID checks that, after the clone was removed, the screen asked no-mistakes by the gate run's id.
+func assertAskedGateByID(t *testing.T, nm string, logBefore []byte) {
+	t.Helper()
+	log, _ := os.ReadFile(filepath.Join(nm, "log"))
+	if !strings.Contains(string(log[len(logBefore):]), " axi status --run archived-gate\n") {
+		t.Fatalf("after the clone was removed the screen did not ask no-mistakes by the gate run's id:\n%s", log)
+	}
 }
 
 func TestRealAttachGateStepsNameTheirAgent(t *testing.T) {
