@@ -53,22 +53,23 @@ func buildReleaseArchive(t *testing.T) string {
 	if script == "" {
 		t.Fatal("build-and-upload has no Build archive step")
 	}
-	checkout := t.TempDir()
+	checkout, stubs := t.TempDir(), t.TempDir()
 	if err := os.CopyFS(filepath.Join(checkout, "share"), os.DirFS(filepath.Join("..", "..", "share"))); err != nil {
 		t.Fatal(err)
 	}
-	const stubs = `go() {
-	while [ "$#" -gt 0 ] && [ "$1" != -o ]; do
-		shift
-	done
-	[ "$#" -gt 1 ] && printf 'atm\n' > "$2"
-}
-git() { printf 'abc1234\n'; }
-`
+	for name, body := range map[string]string{
+		"go":  "#!/bin/sh\nwhile [ $# -gt 0 ]; do [ \"$1\" = -o ] && printf 'atm\\n' > \"$2\"; shift; done\n",
+		"git": "#!/bin/sh\necho abc1234\n",
+	} {
+		if err := os.WriteFile(filepath.Join(stubs, name), []byte(body), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
 	env := filepath.Join(t.TempDir(), "github_env")
-	cmd := exec.Command("bash", "-c", stubs+script)
+	cmd := exec.Command("bash", "-c", script)
 	cmd.Dir = checkout
-	cmd.Env = append(os.Environ(), "GOOS=linux", "GOARCH=amd64", "TAG=v9.9.9", "GITHUB_ENV="+env, "COPYFILE_DISABLE=1")
+	cmd.Env = append(os.Environ(), "PATH="+stubs+string(os.PathListSeparator)+os.Getenv("PATH"), "GOOS=linux",
+		"GOARCH=amd64", "TAG=v9.9.9", "GITHUB_ENV="+env, "COPYFILE_DISABLE=1")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("Build archive: %v\n%s", err, out)
 	}
