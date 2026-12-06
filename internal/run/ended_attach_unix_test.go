@@ -21,7 +21,12 @@ echo "$PWD $*" >>"$FAKE_NM/log"
 case "$*" in
 "axi status --run archived-gate"|"axi status")
 	if [ -f "$FAKE_NM/absent" ]; then printf 'run: null\n'; exit 0; fi
-	cat "$FAKE_NM/status" ;;
+	if [ "$*" = "axi status --run archived-gate" ]; then
+		printf 'current_branch: main\n'
+		sed '1s/^run:/other_branch_run:/' "$FAKE_NM/status"
+	else
+		cat "$FAKE_NM/status"
+	fi ;;
 "axi logs --step "*" --full --run archived-gate"|"axi logs --step "*" --full")
 	printf 'log[2]{line}:\n  %s summary\n  %s details\n' "$4" "$4" ;;
 *) exit 2 ;;
@@ -67,6 +72,21 @@ func TestRealAttachEndedRunWithoutClone(t *testing.T) {
 			t.Logf("ended screen after clone removal:\n%s\nplain attach:\n%s", s, out)
 		})
 	}
+}
+
+func TestRealAttachEndedRunReadsAGateOfAnotherBranch(t *testing.T) {
+	bin := builtATM(t)
+	top, _, _ := endedAttachFixture(t, "completed")
+	a := &attached{t: t, chunks: make(chan string, 64), rows: 55}
+	a.attach(bin, top, 95, 55, "ended-run")
+	s := a.drawn(func(s string) bool { return strings.Contains(s, "q close") })
+	assertEndedAttachRows(t, s, "passed", true)
+	if strings.Contains(s, "unknown") {
+		t.Fatalf("the gate shows an unknown step:\n%s", s)
+	}
+	a.key("q")
+	a.exits()
+	t.Logf("ended screen with a gate from another branch:\n%s", s)
 }
 
 func TestRealAttachEndedRunFitsNarrowScreen(t *testing.T) {

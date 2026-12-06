@@ -62,19 +62,24 @@ func savedGate(report string) gate {
 // ponytail: every started step's log on every ask, one no-mistakes call each; ask only the changed ones if it lags.
 func askGate(dir string, runArgs ...string) gate {
 	run, tables, err := axi(dir, append([]string{"status"}, runArgs...)...)
-	if err != nil || run["run.status"] == "" {
+	key := "run"
+	if run["run.status"] == "" {
+		key = "other_branch_run"
+	}
+	status := run[key+".status"]
+	if err != nil || status == "" {
 		return gate{}
 	}
 	g := gate{
-		id:   run["run.id"],
+		id:   run[key+".id"],
 		ok:   true,
-		over: slices.Contains([]string{"completed", "failed", "cancelled"}, run["run.status"]),
+		over: slices.Contains([]string{"completed", "failed", "cancelled"}, status),
 	}
 	active := map[string]string{} // how long each running step has run: its duration_ms is 0 until it ends
-	for _, a := range tables["run.active_steps"] {
+	for _, a := range tables[key+".active_steps"] {
 		active[a["step"]] = a["active_for"]
 	}
-	for _, s := range tables["run.steps"] {
+	for _, s := range tables[key+".steps"] {
 		step := gateStep{name: s["step"], state: cmp.Or(gateStates[s["status"]], "unknown")}
 		step.took, _ = time.ParseDuration(s["duration_ms"] + "ms")
 		if took, err := time.ParseDuration(active[step.name]); err == nil && step.state == "running" {

@@ -612,7 +612,8 @@ A run with no delivery shows no gate rows.
 Attaching to a run that has already ended needs neither its background process nor its clone: ATM's rows
 come from `report.json`, and, when Delivery passed or failed, the gate comes from
 `no-mistakes axi status --run <id>` and `no-mistakes axi logs --step <step> --full --run <id>`,
-asked from the run directory with the id on the `id: "<id>"` line of `delivery-output.txt`;
+asked from the run directory with the id on the `id: "<id>"` line of `delivery-output.txt`
+(no-mistakes answers a run of another branch than the run directory's under `other_branch_run`, which the screen reads as the gate);
 a gate that still goes on is then followed in the run's clone as above.
 Once the gate's steps show, a query that gets no answer in the clone, as when the clone is removed
 while the screen is open, is asked again by that id from the run directory, and its answer shows.
