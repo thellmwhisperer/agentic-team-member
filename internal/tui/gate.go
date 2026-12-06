@@ -330,11 +330,16 @@ func (r gateReport) readable() *report {
 	return &report{Summary: strings.Join(parts, "\n\n"), ChangedFiles: r.ReviewedPaths}
 }
 
-// ask asks no-mistakes for the gate after wait, noting whether the run had ended when it asked.
+// ask asks no-mistakes for the gate after wait, noting whether the run had ended when it asks. While the gate's
+// steps already show, a clone that stops answering is asked by the gate run's id from the run directory, as
+// savedGate does for an ended run.
 func (m *Model) ask(wait time.Duration) tea.Cmd {
-	clone, afterEnd := m.clone, m.done
+	clone, report, afterEnd := m.clone, m.report, m.done
 	return tea.Tick(wait, func(time.Time) tea.Msg {
 		g := askGate(clone)
+		if !g.ok && m.gateSteps != nil {
+			g = savedGate(report)
+		}
 		g.afterEnd = afterEnd
 		return g
 	})

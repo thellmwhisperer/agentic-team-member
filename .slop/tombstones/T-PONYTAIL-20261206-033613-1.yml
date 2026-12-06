@@ -1,0 +1,18 @@
+schema: 1
+id: T-PONYTAIL-20261206-033613-1
+status: accepted
+category: alien_code
+title: "Deleted `m.report = r.Report` in runScreen: for an ended run the following m.end(r, nil) already sets m.report, and a live run's clone is never removed, so the line covered no scenario the issue names."
+created_at: 2026-12-06
+incident:
+  pattern: "Deleted `m.report = r.Report` in runScreen: for an ended run the following m.end(r, nil) already sets m.report, and a live run's clone is never removed, so the line covered no scenario the issue names."
+  what_went_wrong: "A coding agent wrote it and the ponytail pass cut it before delivery."
+  root_cause: "The coding agent wrote more than the issue needed."
+  rule_established: "Cut by the ponytail pass; it does not come back."
+  evidence:
+    - family: speculative_hardening
+      example: "Deleted `m.report = r.Report` in runScreen: for an ended run the following m.end(r, nil) already sets m.report, and a live run's clone is never removed, so the line covered no scenario the issue names.\nissue_sentence: internal/tui/show.go:89-93 | do: leave unchanged: it shows how an ended run reads its gate from r.Report"
+      artifact: "internal/tui/show.go"
+match:
+  family: speculative_hardening
+  artifact: "internal/tui/show.go"
