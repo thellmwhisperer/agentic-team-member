@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.37.3](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.37.2...v1.37.3) (2026-12-07)
+
+
+### Bug Fixes
+
+* **run:** show the window of a pi model an extension registers ([#818](https://github.com/thellmwhisperer/agentic-team-member/issues/818)) ([b5e4381](https://github.com/thellmwhisperer/agentic-team-member/commit/b5e4381a1330edc7d6ce1a178670155c63d0c5a7))
+
 ## [1.37.2](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.37.1...v1.37.2) (2026-12-06)
 
 
