@@ -1,0 +1,18 @@
+schema: 1
+id: T-PONYTAIL-20261207-004349-1
+status: accepted
+category: alien_code
+title: "Quité el bucle que reconstruía los argumentos de extensión. ATM prepara los pares `-e <archivo>` al recogerlos y los pasa directamente a `--list-models`."
+created_at: 2026-12-07
+incident:
+  pattern: "Quité el bucle que reconstruía los argumentos de extensión. ATM prepara los pares `-e <archivo>` al recogerlos y los pasa directamente a `--list-models`."
+  what_went_wrong: "A coding agent wrote it and the ponytail pass cut it before delivery."
+  root_cause: "The coding agent wrote more than the issue needed."
+  rule_established: "Cut by the ponytail pass; it does not come back."
+  evidence:
+    - family: speculative_feature
+      example: "Quité el bucle que reconstruía los argumentos de extensión. ATM prepara los pares `-e <archivo>` al recogerlos y los pasa directamente a `--list-models`.\nissue_sentence: `--list-models` is run with every `-e`/`--extension` file the worker's command line carries, so a model an extension registers shows its window."
+      artifact: "internal/run/context.go"
+match:
+  family: speculative_feature
+  artifact: "internal/run/context.go"

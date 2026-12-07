@@ -9,7 +9,7 @@ func (a agent) newStream(clone string, env, args []string) *stream {
 	s := &stream{clone: clone, scratch: a.scratch, env: env, asked: askedOpenCodeModel(a.Model, args)}
 	for i := 0; i+1 < len(args); i++ {
 		if args[i] == "-e" || args[i] == "--extension" {
-			s.piFiles = append(s.piFiles, args[i+1])
+			s.piArgs = append(s.piArgs, "-e", args[i+1])
 			i++
 		}
 	}
