@@ -538,6 +538,7 @@ type stream struct {
 	model   string   // first model named by this invocation's stream; never the requested model
 	asked   string   // the requested model, "" for the harness's default
 	env     []string // the run's agent's environment, ATM asks pi, OpenCode and claude for its window with it; nil, none
+	piFiles []string // explicit extension files in pi's command line, in order
 	clone   string
 	scratch string // this call's directory outside the clone its calls may write in
 	reach   string
@@ -750,7 +751,7 @@ func (s *stream) showContext(harness string, line []byte, e event) {
 	if ask && e.Type == "system" && e.Subtype == "init" && e.Model != "" {
 		askClaudeWindow(e.Model, s.env)
 	}
-	for _, ev := range contextUsed(harness, line, s.env, s.clone, s.asked) {
+	for _, ev := range contextUsed(harness, line, s.env, s.clone, s.asked, s.piFiles) {
 		if ask {
 			ev["context"].(map[string]any)["window"] = claudeWindow(cmp.Or(e.Message.Model, s.model), s.env)
 		}

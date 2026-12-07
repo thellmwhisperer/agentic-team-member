@@ -32,7 +32,7 @@ type usageLine struct {
 // the tokens used and the model's window, 0 when the line and the harness's own configuration do not say it (claude's
 // stream names none: see claudeWindow). None when the line says no usage. dir and model are the worker's directory
 // and the model it was given, "" for its default.
-func contextUsed(harness string, line []byte, env []string, dir, model string) []map[string]any {
+func contextUsed(harness string, line []byte, env []string, dir, model string, piFiles []string) []map[string]any {
 	if harness == "opencode" {
 		return openCodeContext(line, env, dir, model)
 	}
@@ -48,7 +48,7 @@ func contextUsed(harness string, line []byte, env []string, dir, model string) [
 	case harness == "pi" && (e.Type == "message_start" || e.Type == "message_end"):
 		used = u.Input + u.Output + u.CacheRead + u.CacheWrite
 		if used > 0 && e.Message.Provider != "" && e.Message.Model != "" {
-			window = piWindow(e.Message.Provider, e.Message.Model, env)
+			window = piWindow(e.Message.Provider, e.Message.Model, dir, env, piFiles)
 		}
 	case harness == "claude" && e.Type == "assistant":
 		used = u.InputTokens + u.OutputTokens + u.CacheCreation + u.CacheReadTokens
@@ -151,7 +151,7 @@ func openCodeWindow(dir, model string, env []string) int {
 
 // piWindow is the context window pi gives model of provider, 0 when it gives none: the models.json entry of a
 // provider added by hand, else the figure pi lists for the model, as built-in providers have none in models.json.
-func piWindow(provider, model string, env []string) int {
+func piWindow(provider, model, dir string, env, files []string) int {
 	home := environmentValue(env, "HOME")
 	if home == "" {
 		home, _ = os.UserHomeDir()
@@ -173,23 +173,28 @@ func piWindow(provider, model string, env []string) int {
 			return m.ContextWindow
 		}
 	}
-	return piListedWindow(piDir, provider, model, env)
+	return piListedWindow(piDir, provider, model, dir, env, files)
 }
 
-// piListings is each model's window `pi --list-models` showed, by the pi directory, provider and model.
+// piListings is each model's window `pi --list-models` showed, by pi and worker directories, provider, model
+// and extension files.
 var piListings sync.Map
 
 // piListedWindow is the context window `pi --list-models` shows for model of provider, 0 when pi lists none or
 // cannot run. It is kept for the process, so each model call does not start pi.
-func piListedWindow(piDir, provider, model string, env []string) int {
-	key := piDir + "\x00" + provider + "\x00" + model
+func piListedWindow(piDir, provider, model, dir string, env, files []string) int {
+	key := piDir + "\x00" + dir + "\x00" + provider + "\x00" + model + "\x00" + strings.Join(files, "\x00")
 	if v, ok := piListings.Load(key); ok {
 		return v.(int)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "pi", "--offline", "--no-extensions", "--list-models", model)
-	cmd.Env = env
+	args := []string{"--offline", "--no-extensions"}
+	for _, file := range files {
+		args = append(args, "-e", file)
+	}
+	cmd := exec.CommandContext(ctx, "pi", append(args, "--list-models", model)...)
+	cmd.Dir, cmd.Env = dir, env
 	out, _ := cmd.Output()
 	window := 0
 	for _, line := range strings.Split(string(out), "\n") {
