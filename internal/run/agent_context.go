@@ -7,6 +7,12 @@ import "cmp"
 func (a agent) newStream(clone string, env, args []string) *stream {
 	live := relative(clone, liveIn(clone))
 	s := &stream{clone: clone, scratch: a.scratch, env: env, asked: askedOpenCodeModel(a.Model, args)}
+	for i := 0; i+1 < len(args); i++ {
+		if args[i] == "-e" || args[i] == "--extension" {
+			s.piArgs = append(s.piArgs, "-e", args[i+1])
+			i++
+		}
+	}
 	s.live = func(ev map[string]any) {
 		if c, ok := ev["context"].(map[string]any); ok {
 			used, _ := c["used"].(int)

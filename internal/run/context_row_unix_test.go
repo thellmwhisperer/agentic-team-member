@@ -30,6 +30,7 @@ func TestRealScreenAgentRowContext(t *testing.T) {
 		t.Fatal(err)
 	}
 	openCode := strings.TrimSpace(fixture(t, "opencode2-context.jsonl"))
+	extension, secondExtension := piExtensionRows(t)
 	for _, c := range []agentRowContext{
 		{"pi", "pi", `{"type":"message_start","message":{"role":"assistant","content":[],"provider":"llama-cpp",` +
 			`"model":"qwen3.6-27b","usage":{"input":21,"output":0,"cacheRead":26851,"cacheWrite":0,` +
@@ -37,6 +38,7 @@ func TestRealScreenAgentRowContext(t *testing.T) {
 		{"pi million window", "pi", `{"type":"message_end","message":{"role":"assistant","content":[],` +
 			`"provider":"llama-cpp","model":"qwen3.6-27b-1m","usage":{"input":600,"output":40,"cacheRead":0,"cacheWrite":0}}}`,
 			"Agent  640 / 1.05M  ", false, nil, ""},
+		extension, secondExtension,
 		{"pi built-in provider", "pi", `{"type":"message_start","message":{"role":"assistant","content":[],` +
 			`"provider":"openai-codex","model":"gpt-6.1-sol","usage":{"input":21,"output":0,"cacheRead":5499,` +
 			`"cacheWrite":0}}}`, "Agent  5.52K / 500K  ", false, nil, ""},
@@ -77,6 +79,22 @@ func TestRealScreenAgentRowContext(t *testing.T) {
 	}
 	t.Run("codex", codexContextRow)
 	hermesContextRows(t, models, openCodeAPI)
+}
+
+func piExtensionRows(t *testing.T) (agentRowContext, agentRowContext) {
+	dir := t.TempDir()
+	extension, other := filepath.Join(dir, "models.ts"), filepath.Join(dir, "other.ts")
+	writeFixture(t, extension, "")
+	writeFixture(t, other, "")
+	env := []string{"--env", "FAKE_PI_EXTENSION=" + extension,
+		"--env", "FAKE_PI_EXTENSION_MODELS=kapitsa  qwen3.8-9b  128K  128K  yes  yes\n"}
+	const stream = `{"type":"message_end","message":{"role":"assistant","content":[],` +
+		`"provider":"kapitsa","model":"qwen3.8-9b","usage":{"input":600,"output":40,"cacheRead":0,"cacheWrite":0}}}`
+	return agentRowContext{"pi model an extension registers", "pi", stream, "Agent  640 / 128K  ", false,
+			append(env, "--harness-arg", "-e", "--harness-arg", extension), ""},
+		agentRowContext{"pi model a second extension registers", "pi", stream, "Agent  640 / 128K  ", false,
+			append(env, "--harness-arg", "-e", "--harness-arg", other,
+				"--harness-arg", "--extension", "--harness-arg", extension), ""}
 }
 
 // A hermes worker's is the used and size of its last ACP usage_update. testdata/hermes-context.jsonl is a real

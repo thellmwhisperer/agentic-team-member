@@ -104,6 +104,13 @@ func fakeAgentCLI(name string) int {
 	mode := os.Getenv("FAKE_AGENT")
 	if args := os.Args[1:]; name == "pi" && slices.Contains(args, "--list-models") { // pi's table, $FAKE_PI_MODELS its rows
 		fmt.Printf("provider      model              context  max-out  thinking  images\n%s", os.Getenv("FAKE_PI_MODELS"))
+		extension := os.Getenv("FAKE_PI_EXTENSION")
+		for i, arg := range args[:len(args)-1] {
+			if arg == "-e" && args[i+1] == extension {
+				fmt.Print(os.Getenv("FAKE_PI_EXTENSION_MODELS"))
+				break
+			}
+		}
 		return 0
 	}
 	if args := os.Args[1:]; name == "opencode" && len(args) == 3 && args[0] == "api" && args[1] == "--standalone" {
