@@ -524,7 +524,8 @@ OpenCode 2 reports usage on `step_finish`; ATM reads its input, output,
 reasoning and cache tokens. ATM gets the window from OpenCode's API in the
 worker's directory and environment: `model.list` for its requested model, or
 `model.default` when no model was requested. Pi reports usage in its events
-and gets its window from `models.json` or the model table of `pi --list-models`;
+and gets its window from `models.json` or the model table of `pi --list-models`,
+run in the worker's directory with each `-e`/`--extension` file it was given;
 Claude's events give no window, so ATM asks claude once per model, with the
 worker's environment. Codex's usage and window come from the `token_count`
 records of its session file under `$CODEX_HOME/sessions` (`~/.codex` by
