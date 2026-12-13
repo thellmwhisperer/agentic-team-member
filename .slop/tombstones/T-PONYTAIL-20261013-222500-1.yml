@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_hardening
       example: "Deleted relativeEscape, which resolved every ../ token from the clone root and failed clone-local cd plus relative reads. Nothing replaces it."
-      artifact: "internal/run/agent.go"
+      artifact: "src/agent.rs"
 match:
   family: speculative_hardening
-  artifact: "internal/run/agent.go"
+  artifact: "src/agent.rs"

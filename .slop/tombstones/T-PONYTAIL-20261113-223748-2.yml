@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_hardening
       example: "Retirados la espera añadida y el cambio de formato ajenos al ticket; prueba restaurada a la base."
-      artifact: "internal/run/report_rows_unix_test.go"
+      artifact: "tests/screens/reports.rs"
 match:
   family: speculative_hardening
-  artifact: "internal/run/report_rows_unix_test.go"
+  artifact: "tests/screens/reports.rs"

@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_feature
       example: Removed the three hello.go changes and the new NM-only hello_test.go; worker tests preserved.
-      artifact: internal/run/hello.go
+      artifact: "src/agent.rs"
 match:
   family: speculative_feature
-  artifact: internal/run/hello.go
+  artifact: "src/agent.rs"

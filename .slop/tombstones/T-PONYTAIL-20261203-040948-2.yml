@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_hardening
       example: "Quité el aviso manual de atm stop. La llamada al agente hereda la cancelación del contexto de la run.\nissue_sentence: `limits.helper_timeout`, `limits.checks_timeout`, `limits.delivery_timeout`, `limits.agent_timeout`: a command slower than the value set in `.atm.yaml` is killed and the report names the key."
-      artifact: "internal/run/agent.go"
+      artifact: "src/agent.rs"
 match:
   family: speculative_hardening
-  artifact: "internal/run/agent.go"
+  artifact: "src/agent.rs"

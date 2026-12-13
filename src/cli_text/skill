@@ -1,0 +1,13 @@
+Print ATM's driving skill
+
+Usage:
+  atm skill [flags]
+  atm skill [command]
+
+Available Commands:
+  install     Install ATM's driving skill
+
+Flags:
+  -h, --help   help for skill
+
+Use "atm skill [command] --help" for more information about a command.

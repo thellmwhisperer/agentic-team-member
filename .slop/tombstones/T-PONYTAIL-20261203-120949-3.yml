@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: mock_heavy_test
       example: "Quité la carga de toda la configuración en la prueba de reanudación. La prueba pasa directamente el argumento de Codex que comprueba."
-      artifact: "internal/run/report_rejection_test.go"
+      artifact: "tests/workers/reports.rs"
 match:
   family: mock_heavy_test
-  artifact: "internal/run/report_rejection_test.go"
+  artifact: "tests/workers/reports.rs"

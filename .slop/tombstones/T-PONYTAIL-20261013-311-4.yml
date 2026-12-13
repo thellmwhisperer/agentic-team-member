@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: test_weakening
       example: "Remove normalizedTestContent and restore exact test-byte assertions and the worker fixtures. CRLF was a real putBack checkout bug; core.autocrlf=false on the hard reset fixes the producer instead of normalizing away changed bytes in tests."
-      artifact: "internal/run/failed_followups_test.go"
+      artifact: "tests/workers/resume.rs"
 match:
   family: test_weakening
-  artifact: "internal/run/failed_followups_test.go"
+  artifact: "tests/workers/resume.rs"

@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_hardening
       example: "Cut the write-tree and update-ref to refs/kept from keep (and the `all` variable). The kept state now lives in the .git/atm-files index that keep already fills. reset becomes `clean -fdqx` plus `checkout -- .` against that index, replacing `add -A -f` plus `read-tree -u --reset refs/kept`."
-      artifact: "internal/run/checks.go"
+      artifact: "src/checks.rs"
 match:
   family: speculative_hardening
-  artifact: "internal/run/checks.go"
+  artifact: "src/checks.rs"

@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: format_churn
       example: "Quité el argumento redundante del directorio del run. La prueba lo obtiene de la ruta de worker-scratch y conserva todas las comprobaciones.\nissue_sentence: `report.json`, `worker.jsonl`, `brief.md` and `resume/` stay, and `atm run --resume <run>` of a failed run keeps working after its scratch is removed."
-      artifact: "internal/run/e2e_resume_unix_test.go"
+      artifact: "tests/workers/resume.rs"
 match:
   family: format_churn
-  artifact: "internal/run/e2e_resume_unix_test.go"
+  artifact: "tests/workers/resume.rs"

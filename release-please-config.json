@@ -2,7 +2,7 @@
   "bootstrap-sha": "0c4d0224dc6e77e996c02bd508b0a8618f6d6072",
   "packages": {
     ".": {
-      "release-type": "go",
+      "release-type": "rust",
       "bump-minor-pre-major": true,
       "bump-patch-for-minor-pre-major": true,
       "draft": true,

@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_hardening
       example: "Eliminada la salida duplicada para una skill vacía; se une a la condición existente para ACP.\nissue_sentence: So: the worker brief carries no ponytail line, and no ponytail skill is in the clone or on the argv while the implementing agent runs."
-      artifact: "internal/run/agent.go"
+      artifact: "src/agent.rs"
 match:
   family: speculative_hardening
-  artifact: "internal/run/agent.go"
+  artifact: "src/agent.rs"

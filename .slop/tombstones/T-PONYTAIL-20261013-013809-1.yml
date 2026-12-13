@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_hardening
       example: "Cut the path-traversal guard on the label (`!filepath.IsLocal(label) || strings.ContainsAny(label, `/\\`)`) and the `strings` import it needed. The existing check that the run directory exists is what reports 'no run <label>'."
-      artifact: "internal/run/resume.go"
+      artifact: "src/engine.rs"
 match:
   family: speculative_hardening
-  artifact: "internal/run/resume.go"
+  artifact: "src/engine.rs"

@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_hardening
       example: "os.IsNotExist around removing an added rejected file. os.Remove's error; a name-status A file is in the worktree."
-      artifact: "internal/run/ponytail.go"
+      artifact: "src/ponytail.rs"
 match:
   family: speculative_hardening
-  artifact: "internal/run/ponytail.go"
+  artifact: "src/ponytail.rs"

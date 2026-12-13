@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_hardening
       example: "Quitada la asignación de SystemPrompt que Start no usa; runAt ya restaura el texto guardado.\nissue_sentence: The resumed agent (`--resume`) gets the same text."
-      artifact: "internal/run/background.go"
+      artifact: "src/server.rs"
 match:
   family: speculative_hardening
-  artifact: "internal/run/background.go"
+  artifact: "src/server.rs"

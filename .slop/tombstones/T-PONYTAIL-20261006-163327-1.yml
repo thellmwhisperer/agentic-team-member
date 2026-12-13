@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_hardening
       example: "Removed the funlen lines: 60 / statements: 40 and lll line-length: 120 settings. They only restate golangci-lint v2's own defaults, so the linters behave the same without them. Only the gocyclo min-complexity: 15 setting is left, because it differs from the default of 30."
-      artifact: .golangci.yml
+      artifact: "scripts/lint.sh"
 match:
   family: speculative_hardening
-  artifact: .golangci.yml
+  artifact: "scripts/lint.sh"

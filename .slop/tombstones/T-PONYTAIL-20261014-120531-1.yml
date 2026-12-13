@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_hardening
       example: "Shortened selected() from an if/return pair to a comma-ok type assertion. The result is the same: (cloneSelection, ok)."
-      artifact: "internal/run/clone_lock.go"
+      artifact: "src/delivery.rs"
 match:
   family: speculative_hardening
-  artifact: "internal/run/clone_lock.go"
+  artifact: "src/delivery.rs"

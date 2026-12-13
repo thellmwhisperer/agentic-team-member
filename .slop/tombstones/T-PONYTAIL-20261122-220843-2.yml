@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_hardening
       example: "Deleted `os.Unsetenv(\"GIT_CONFIG_PARAMETERS\")`. It is not global or system git configuration, and nothing replaces it.\nissue_sentence: No test of `internal/run` or `internal/cli` reads the machine's global or system git configuration"
-      artifact: "internal/cli/background_test.go"
+      artifact: "src/commands/twins.rs"
 match:
   family: speculative_hardening
-  artifact: "internal/cli/background_test.go"
+  artifact: "src/commands/twins.rs"

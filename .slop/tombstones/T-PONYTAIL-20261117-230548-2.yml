@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: mock_heavy_test
       example: "The fake pi no longer emits two `queue_update` events, a `message_start` and the `data.disposition` of the steer response. Neither ATM nor any test reads them. It now delivers a steer as a single `message_end` user message (-5 lines)."
-      artifact: "internal/run/testdata/fakeagent/pi.go"
+      artifact: "tests/support/fakeagent/pi.rs"
 match:
   family: mock_heavy_test
-  artifact: "internal/run/testdata/fakeagent/pi.go"
+  artifact: "tests/support/fakeagent/pi.rs"

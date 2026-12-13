@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_hardening
       example: "Dropped `-C root` from `git remote get-url origin`. The working directory is already inside the repository, because `rev-parse --show-toplevel` just succeeded there."
-      artifact: internal/run/run.go
+      artifact: "src/engine.rs"
 match:
   family: speculative_hardening
-  artifact: internal/run/run.go
+  artifact: "src/engine.rs"

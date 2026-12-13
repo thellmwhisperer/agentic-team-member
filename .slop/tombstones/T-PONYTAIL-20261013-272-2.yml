@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_hardening
       example: "Reuse the stream's existing successful-completion check for Cursor skill proof. Record the read call at started, then require its matching passed event; remove the second completion gate and duplicated failed-read case."
-      artifact: "internal/run/agent.go"
+      artifact: "src/agent.rs"
 match:
   family: speculative_hardening
-  artifact: "internal/run/agent.go"
+  artifact: "src/agent.rs"

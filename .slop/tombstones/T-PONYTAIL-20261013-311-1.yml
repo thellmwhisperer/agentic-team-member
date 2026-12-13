@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_feature
       example: "Remove keepPending and replaceReportedFollowUps, with resumeUnits and their extra bookkeeping. The existing resume point keeps the failed unit report and its tests, then reruns checks from the previous units' pending list, so failed-unit follow-ups are collected exactly once."
-      artifact: "internal/run/resume.go"
+      artifact: "src/engine.rs"
 match:
   family: speculative_feature
-  artifact: "internal/run/resume.go"
+  artifact: "src/engine.rs"

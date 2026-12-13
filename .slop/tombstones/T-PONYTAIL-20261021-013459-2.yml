@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_hardening
       example: "Replaced the hand-written if/fmt.Errorf/return nil in the `run` closure with `return err`. The run-side `Command` adapter now returns the existing `wrap(err, name)` helper from `internal/run/checks.go`, so the error text \"<name>: <err>\" stays the same.\nissue_sentence: Checks keeps its remaining commands, order, results, events and error messages exactly as on that base."
-      artifact: "internal/checks/checks.go"
+      artifact: "src/checks.rs"
 match:
   family: speculative_hardening
-  artifact: "internal/checks/checks.go"
+  artifact: "src/checks.rs"

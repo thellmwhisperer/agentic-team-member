@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_hardening
       example: "Removed the nil check on the harness lookup in activity. config.Load already rejects any harness other than claude, codex, opencode and pi, so the map is indexed and called directly."
-      artifact: internal/run/agent.go
+      artifact: "src/agent.rs"
 match:
   family: speculative_hardening
-  artifact: internal/run/agent.go
+  artifact: "src/agent.rs"

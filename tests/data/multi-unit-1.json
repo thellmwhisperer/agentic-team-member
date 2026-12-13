@@ -1,0 +1,9 @@
+{"nodes":[
+		{"name":"issue","result":"passed","duration_ms":5},
+		{"name":"clone","result":"passed","duration_ms":6},
+		{"name":"contract","result":"passed","duration_ms":7},
+		{"name":"agent","result":"failed","duration_ms":800},
+		{"name":"checks","result":"passed","duration_ms":100},
+		{"name":"ponytail","result":"not run","duration_ms":0},
+		{"name":"delivery","result":"not run","duration_ms":0}
+	]}

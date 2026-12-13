@@ -1,0 +1,7 @@
+Send a message to a run's working agent, which reads it before its next model call (pi only)
+
+Usage:
+  atm steer <run> <message> [flags]
+
+Flags:
+  -h, --help   help for steer

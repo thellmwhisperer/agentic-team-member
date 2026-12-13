@@ -1,0 +1,8 @@
+Check what atm run needs
+
+Usage:
+  atm doctor [flags]
+
+Flags:
+      --agent   say hello to the agent the way a run does
+  -h, --help    help for doctor

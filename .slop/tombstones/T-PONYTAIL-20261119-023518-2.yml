@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_feature
       example: "Cut the `piConfiguredWindow` / `piWindow` wrapper that joined the two lookups with `cmp.Or`. `piWindow` keeps its original body, now skips a models.json entry with no window, and falls through to `piListedWindow`.\nissue_sentence: a hand-added provider keeps working"
-      artifact: "internal/run/context.go"
+      artifact: "src/agent/context.rs"
 match:
   family: speculative_feature
-  artifact: "internal/run/context.go"
+  artifact: "src/agent/context.rs"

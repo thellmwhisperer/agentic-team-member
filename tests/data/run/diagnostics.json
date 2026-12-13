@@ -1,0 +1,82 @@
+[
+  {
+    "name": "pytest collection",
+    "output": "_________________________ ERROR collecting test_bad.py _________________________\nE     File \"test_bad.py\", line 1\nE       def test_broken(:\nE                       ^\nE   SyntaxError: invalid syntax"
+  },
+  {
+    "name": "pytest import",
+    "output": "E   ImportError: cannot import name 'missing' from 'sample'"
+  },
+  {
+    "name": "pytest runtime syntax error",
+    "output": "E   SyntaxError: raised by test body\nFAILED tests/test_bad.py::test_parse"
+  },
+  {
+    "name": "Jest setup",
+    "output": " FAIL  ./index.test.js\n      ● Test suite failed to run\n\n        SecurityError: Cannot initialize local storage without a `--localstorage-file` path\n\n      Test Suites: 1 failed, 1 total\n      Tests:       0 total\n      Snapshots:   0 total\n      Time:        0.029 s\n      Ran all test suites."
+  },
+  {
+    "name": "tsc diagnostic",
+    "output": "index.ts:4:14 - error TS2322: Type '{ name: string; type: string; }' is not assignable to type 'Schema'.\n  Types of property 'type' are incompatible."
+  },
+  {
+    "name": "Go build",
+    "output": "FAIL example.com/m/p [build failed]"
+  },
+  {
+    "name": "Go setup",
+    "output": "FAIL example.com/m/p [setup failed]"
+  },
+  {
+    "name": "Go assertion",
+    "output": "--- FAIL: TestFix (0.00s)\nchecks_test.go:1: expected [build failed]\nFAIL example.com/m/p 0.003s"
+  },
+  {
+    "name": "Go no package clause",
+    "output": "# example.com/m/p\np/p_test.go:1:1: expected 'package', found 'import'\nFAIL\texample.com/m/p [setup failed]\nFAIL"
+  },
+  {
+    "name": "pytest recorded",
+    "output": "============================= test session starts ==============================\nplatform darwin -- Python 3.14.7, pytest-9.0.2, pluggy-1.6.0\ncollected 0 items / 1 error\n\n==================================== ERRORS ====================================\n_________________________ ERROR collecting test_bad.py _________________________\n/opt/homebrew/Cellar/python@3.14/3.14.7/lib/python3.14/ast.py:46: in parse\n    return compile(source, filename, mode, flags,\nE     File \"/tmp/test_bad.py\", line 1\nE       def test_broken(:\nE                       ^\nE   SyntaxError: invalid syntax\n=========================== short test summary info ============================\nERROR test_bad.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n=============================== 1 error in 0.17s ==============================="
+  },
+  {
+    "name": "tsc",
+    "output": "src/a.test.ts(3,7): error TS2322: Type 'number' is not assignable to type 'string'."
+  },
+  {
+    "name": "Jest assertion text alone",
+    "output": "    Test suite failed to run"
+  },
+  {
+    "name": "Vitest load diagnostic with zero-test summary",
+    "output": " RUN  v3.2.4 /workspace\n\nError: Failed to load url ../steps (resolved id: ../steps) in /workspace/a.test.js.\n Test Files  1 failed (1)\n      Tests  no tests"
+  },
+  {
+    "name": "Vitest assertion contains load wording",
+    "output": " RUN  v3.2.4 /workspace\n\n FAIL  a.test.js \u003e loads\nError: Failed to load url ../steps was expected text\n Test Files  1 failed (1)\n      Tests  1 failed (1)"
+  },
+  {
+    "name": "Vitest assertion logs zero-test wording before its final summary",
+    "output": " RUN  v3.2.4 /workspace\n\n FAIL  a.test.js \u003e loads\nError: Failed to load url ../steps\nTests no tests\n Test Files  1 failed (1)\n      Tests  1 failed (1)"
+  },
+  {
+    "name": "Vitest assertion logs zero-test wording before genuine failed-test summary",
+    "output": " RUN  v3.2.4 /workspace\n\n FAIL a.test.js \u003e loads\nError: Failed to load url ../steps\nTests no tests\n\n Test Files 1 failed (1)\n Tests 1 failed (1)"
+  },
+  {
+    "name": "node --test tap",
+    "output": "TAP version 13\n# /tmp/a.test.js:3\n# SyntaxError: Unexpected end of input\n#     at wrapSafe (node:internal/modules/cjs/loader:1637:18)\n# Node.js v22.22.1\n# Subtest: a.test.js\nnot ok 1 - a.test.js\n  ---\n  failureType: 'testCodeFailure'\n  exitCode: 1\n  error: 'test failed'\n  code: 'ERR_TEST_FAILURE'\n  ...\n1..1\n# tests 1\n# pass 0\n# fail 1"
+  },
+  {
+    "name": "node --test spec",
+    "output": "/tmp/a.test.js:3\n\n\n\nSyntaxError: Unexpected end of input\n    at wrapSafe (node:internal/modules/cjs/loader:1637:18)\n\nNode.js v22.22.1\n✖ a.test.js (20.180916ms)\nℹ tests 1\nℹ pass 0\nℹ fail 1\n\n✖ failing tests:\n\ntest at a.test.js:1:1\n✖ a.test.js (20.180916ms)\n  'test failed'"
+  },
+  {
+    "name": "node --test runtime SyntaxError",
+    "output": "✖ x (0.370709ms)\nℹ tests 1\nℹ pass 0\nℹ fail 1\n\n✖ failing tests:\n\ntest at b.test.js:2:1\n✖ x (0.370709ms)\n  SyntaxError: Expected property name or '}' in JSON at position 1 (line 1 column 2)\n      at JSON.parse (\u003canonymous\u003e)"
+  },
+  {
+    "name": "node --test assertion text",
+    "output": "TAP version 13\n# Subtest: x\nnot ok 1 - x\n  ---\n  failureType: 'testCodeFailure'\n  error: |-\n    want\n    error TS2322: nope\n    SyntaxError: nope\n  code: 'ERR_ASSERTION'\n  name: 'AssertionError'\n  ...\n1..1\n# tests 1\n# pass 0\n# fail 1"
+  }
+]

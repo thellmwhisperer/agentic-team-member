@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: format_churn
       example: "Reverted the `planWith` helper extraction and deleted `TestAxiPlanCountsAWaitingRunAsWorking`. This file now matches `main`. The same plan-counts-waiting-as-working behaviour is already tested with the real binary in `internal/run/status_waiting_unix_test.go` (`TestPlanCountsRunWaitingForAnswerAsWorking`).\nissue_sentence: The plan counts the issue of such a run as free, so the same issue can be launched a second time."
-      artifact: "internal/cli/plan_unix_test.go"
+      artifact: "tests/policy/setup.rs"
 match:
   family: format_churn
-  artifact: "internal/cli/plan_unix_test.go"
+  artifact: "tests/policy/setup.rs"

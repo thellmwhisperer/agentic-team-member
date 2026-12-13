@@ -1,0 +1,129 @@
+[
+  {
+    "atm": "",
+    "base": null,
+    "delivered": "chore: Retry on timeout|atm \u003catm@example.com\u003e|atm \u003catm@example.com\u003e\ninit|atm \u003catm@example.com\u003e|atm \u003catm@example.com\u003e\n.claude/skills/ponytail-review/SKILL.md\n.atm.yaml\na.txt\na_test.sh\nfixed\n",
+    "mode": "",
+    "name": "behaves",
+    "node": "",
+    "ponytail": "",
+    "report": "",
+    "why": "",
+    "work": ""
+  },
+  {
+    "atm": "",
+    "base": null,
+    "delivered": "",
+    "mode": "",
+    "name": "commits directly",
+    "node": "checks",
+    "ponytail": "",
+    "report": "",
+    "why": "the agent made commits",
+    "work": "echo fixed \u003e a.txt; echo 'grep -q fixed a.txt \u0026\u0026 ! grep -q broken a.txt' \u003e a_test.sh; git add -A; git commit -qm fix"
+  },
+  {
+    "atm": "install: \"\"\ntest: sh a_test.sh\ntypecheck: \"\"\nlint: 'git commit --allow-empty -qm lint'\ntest_file: sh {file}\ntest_patterns: [\"**/*_test.sh\"]\ndocs_patterns: [\"**/*.md\"]\ndelivery: \"\"\n",
+    "base": null,
+    "delivered": "",
+    "mode": "",
+    "name": "a declared command commits during checks",
+    "node": "checks",
+    "ponytail": "",
+    "report": "",
+    "why": "the commands made commits",
+    "work": ""
+  },
+  {
+    "atm": "install: \"\"\ntest: 'for f in *_test.sh; do sh $f || exit 1; done'\ntypecheck: \"\"\nlint: \"\"\ntest_file: sh {file}\ntest_patterns: [\"**/*_test.sh\"]\ndocs_patterns: [\"**/*.md\"]\ndelivery: \"\"\n",
+    "base": null,
+    "delivered": "chore: Retry on timeout|atm \u003catm@example.com\u003e|atm \u003catm@example.com\u003e\ninit|atm \u003catm@example.com\u003e|atm \u003catm@example.com\u003e\n.atm/fake-report.json\n.claude/skills/ponytail-review/SKILL.md\n.atm.yaml\na.txt\nregression_test.sh\nfixed\n",
+    "mode": "",
+    "name": "deletes an existing test",
+    "node": "",
+    "ponytail": "",
+    "report": "",
+    "why": "",
+    "work": "echo fixed \u003e a.txt; rm a_test.sh; echo 'grep -q fixed a.txt \u0026\u0026 ! grep -q broken a.txt' \u003e regression_test.sh; mkdir -p .atm; printf '{\"test_file\":\"regression_test.sh\",\"follow_ups\":[]}' \u003e .atm/fake-report.json"
+  },
+  {
+    "atm": "",
+    "base": {
+      "lib.sh": "# lib\nvalue() { echo broken; }\n"
+    },
+    "delivered": "chore: Retry on timeout|atm \u003catm@example.com\u003e|atm \u003catm@example.com\u003e\nbase|atm \u003catm@example.com\u003e|atm \u003catm@example.com\u003e\ninit|atm \u003catm@example.com\u003e|atm \u003catm@example.com\u003e\n.claude/skills/ponytail-review/SKILL.md\n.atm.yaml\na.txt\na_test.sh\nlib.sh\nbroken\n",
+    "mode": "",
+    "name": "red on a new symbol in an old file",
+    "node": "",
+    "ponytail": "",
+    "report": "",
+    "why": "",
+    "work": "echo 'helper() { echo fixed; }' \u003e\u003e lib.sh; echo '. ./lib.sh; test \"$(helper)\" = fixed' \u003e a_test.sh"
+  },
+  {
+    "atm": "install: \"\"\ntest: 'for f in *_test.sh; do sh $f || exit 1; done'\ntypecheck: \"\"\nlint: \"\"\ntest_file: sh {file}\ntest_patterns: [\"**/*_test.sh\"]\ndocs_patterns: [\"**/*.md\"]\ndelivery: \"\"\n",
+    "base": {
+      ".gitignore": "state/\n"
+    },
+    "delivered": "",
+    "mode": "",
+    "name": "red faked with ignored state",
+    "node": "checks",
+    "ponytail": "",
+    "report": "",
+    "why": "test:",
+    "work": "echo 'if test -f state/seen; then exit 0; fi; mkdir -p state; touch state/seen; exit 1' \u003e regression_test.sh; mkdir -p .atm; printf '{\"test_file\":\"regression_test.sh\",\"follow_ups\":[]}' \u003e .atm/fake-report.json"
+  },
+  {
+    "atm": "",
+    "base": {
+      ".gitignore": "cache/\n"
+    },
+    "delivered": "chore: Retry on timeout|atm \u003catm@example.com\u003e|atm \u003catm@example.com\u003e\nbase|atm \u003catm@example.com\u003e|atm \u003catm@example.com\u003e\ninit|atm \u003catm@example.com\u003e|atm \u003catm@example.com\u003e\n.claude/skills/ponytail-review/SKILL.md\n.atm.yaml\n.gitignore\na.txt\na_test.sh\nfixed\nextra\nmore\n",
+    "mode": "",
+    "name": "rejected cut that creates an ignored file",
+    "node": "",
+    "ponytail": "echo extra \u003e\u003e a.txt; mkdir cache; echo injected \u003e cache/injected.txt",
+    "report": "{\"findings\": [{\"file\": \"a.txt\", \"family\": \"speculative_feature\", \"finding\": \"dropped two lines\", \"issue_sentence\": \"\"}], \"summary\": \"s\"}",
+    "why": "shorten",
+    "work": "printf 'fixed\\nextra\\nmore\\n' \u003e a.txt; echo 'grep -q fixed a.txt \u0026\u0026 ! grep -q broken a.txt' \u003e a_test.sh"
+  },
+  {
+    "atm": "install: \"\"\ntest: 'for f in *_test.sh; do sh $f || exit 1; done'\ntypecheck: \"\"\nlint: \"\"\ntest_file: sh {file}\ntest_patterns: [\"**/*_test.sh\"]\ndocs_patterns: [\"**/*.md\"]\ndelivery: \"\"\n",
+    "base": {
+      "source.txt": "broken\n"
+    },
+    "delivered": "chore: Retry on timeout|atm \u003catm@example.com\u003e|atm \u003catm@example.com\u003e\nbase|atm \u003catm@example.com\u003e|atm \u003catm@example.com\u003e\ninit|atm \u003catm@example.com\u003e|atm \u003catm@example.com\u003e\n.atm/fake-report.json\n.claude/skills/ponytail-review/SKILL.md\n.atm.yaml\na.txt\na_test.sh\nregression_test.sh\nsource.txt\nbroken\nfixed\nextra\nmore\n",
+    "mode": "",
+    "name": "cut that breaks the configured suite",
+    "node": "",
+    "ponytail": "echo broken \u003e source.txt",
+    "report": "{\"findings\": [{\"file\": \"source.txt\", \"family\": \"speculative_feature\", \"finding\": \"dropped two lines\", \"issue_sentence\": \"\"}], \"summary\": \"s\"}",
+    "why": "test:",
+    "work": "printf 'fixed\\nextra\\nmore\\n' \u003e source.txt; echo 'grep -q fixed source.txt \u0026\u0026 ! grep -q broken source.txt' \u003e regression_test.sh; mkdir -p .atm; printf '{\"test_file\":\"regression_test.sh\"}' \u003e .atm/fake-report.json"
+  },
+  {
+    "atm": "",
+    "base": {
+      ".gitignore": ".tmp/\n",
+      ".slop/ceilings.yml": "schema: 1\nscopes:\n  go_production:\n    active_clones_ceiling: 10\n",
+      ".slop/config.yml": "schema: 1\ndetector:\n  name: jscpd\n  version: \"4.2.5\"\ndefaults:\n  format: go\n  mode: mild\n  min_lines: 1\n  min_tokens: 1\nglobal_ignore:\n  - \"**/.git/**\"\n  - \"**/.tmp/**\"\nscopes:\n  go_production:\n    scan_path: .\n    pattern: \"**/*.go\"\n    ignore:\n      - \"**/*_test.go\"\n",
+      ".slop/tombstones/README.md": "atm",
+      "go.mod": "module example.com/m\n\ngo 1.21\n",
+      "internal/probe1/probe.go": "package probe\n\nfunc Probe(a, b, c, d, e int) int {\nreturn a + b + c + d + e + a*b + b*c + c*d + d*e + e*a +\na - b + c - d + e - a + b - c + d - e + a + b + c + d + e +\na*b + b*c + c*d + d*e + e*a + a-b + b-c + c-d + d-e + e-a +\na + b*c - d + e*a - b + c*d - e + a*b - c + d*e - a\n}\n",
+      "internal/probe2/probe.go": "package probe\n\nfunc Probe(a, b, c, d, e int) int {\nreturn a + b + c + d + e + a*b + b*c + c*d + d*e + e*a +\na - b + c - d + e - a + b - c + d - e + a + b + c + d + e +\na*b + b*c + c*d + d*e + e*a + a-b + b-c + c-d + d-e + e-a +\na + b*c - d + e*a - b + c*d - e + a*b - c + d*e - a\n}\n",
+      "main.go": "package main\n\nfunc main() {}\n",
+      "scripts/lint.sh": "atm",
+      "scripts/slopslint.sh": "atm"
+    },
+    "delivered": "chore: Retry on timeout|atm \u003catm@example.com\u003e|atm \u003catm@example.com\u003e\nbase|atm \u003catm@example.com\u003e|atm \u003catm@example.com\u003e\ninit|atm \u003catm@example.com\u003e|atm \u003catm@example.com\u003e\n.claude/skills/ponytail-review/SKILL.md\n.atm.yaml\n.gitignore\n.slop/ceilings.yml\n.slop/config.yml\n.slop/tombstones/README.md\na.txt\na_test.sh\ngo.mod\ninternal/probe1/probe.go\ninternal/probe2/probe.go\nmain.go\nscripts/lint.sh\nscripts/slopslint.sh\nfixed\n",
+    "mode": "",
+    "name": "runs real tools in the clone",
+    "node": "",
+    "ponytail": "",
+    "report": "",
+    "why": "",
+    "work": "sh scripts/lint.sh \u0026\u0026 go build -o .tmp/m . \u0026\u0026 .tmp/m \u0026\u0026 echo fixed \u003e a.txt \u0026\u0026 echo 'grep -q fixed a.txt \u0026\u0026 ! grep -q broken a.txt' \u003e a_test.sh"
+  }
+]

@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_hardening
       example: "Quité la condición redundante para guardar el trabajo tras un fallo del agente. Ese fallo ya llega a la primera vuelta del bucle.\nissue_sentence: `decisions.askable_steps`, `decisions.resumable_steps: [agent]` and `decisions.resume_any_unit: true`: a run failed at the agent step asks and resumes, at unit 2 too."
-      artifact: "internal/run/run.go"
+      artifact: "src/engine.rs"
 match:
   family: speculative_hardening
-  artifact: "internal/run/run.go"
+  artifact: "src/engine.rs"

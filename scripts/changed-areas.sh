@@ -4,14 +4,14 @@ cd "$(dirname "$0")/.."
 base=${1:?base commit is required}
 classify_path() {
   case "$1" in
-    *.go|go.mod|go.sum|.golangci.yml|Makefile|scripts/changed-areas.sh|scripts/test.sh|scripts/lint.sh|scripts/arm-auto-merge.sh|scripts/no-mistakes-review.sh|.github/workflows/go.yml|.github/workflows/auto-merge.yml|.github/workflows/release.yml)
-      go=true
+    *.rs|Cargo.toml|Cargo.lock|.cargo/*|.slop/*|.githooks/*|.atm.yaml|.no-mistakes.yaml|.gitattributes|tests/*|src/*|share/*|scripts/*|Makefile|install.sh|release-please-config.json|.release-please-manifest.json|.github/workflows/rust.yml|.github/workflows/auto-merge.yml|.github/workflows/release.yml)
+      rust=true
       ;;
   esac
 }
 
 git diff --name-status -M "$base" HEAD | {
-  go=false
+  rust=false
   while IFS="$(printf '\t')" read -r status first second; do
     case "$status" in
       R*|C*) classify_path "$first"; classify_path "$second" ;;
@@ -19,12 +19,12 @@ git diff --name-status -M "$base" HEAD | {
     esac
   done
 
-  if [ ! -f go.mod ]; then
-    go=false
+  if [ ! -f Cargo.toml ]; then
+    rust=false
   fi
 
-  printf 'go=%s\n' "$go"
+  printf 'rust=%s\n' "$rust"
   if [ -n "${GITHUB_OUTPUT:-}" ]; then
-    printf 'go=%s\n' "$go" >> "$GITHUB_OUTPUT"
+    printf 'rust=%s\n' "$rust" >> "$GITHUB_OUTPUT"
   fi
 }

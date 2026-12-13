@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_hardening
       example: "Replaced the Ticker, defer Stop and select in until with the original deadline loop plus `time.Sleep(10 * time.Millisecond)` as its post statement. It still waits up to 2 minutes and still sleeps between checks.\nissue_sentence: `until` waits on its condition up to 2 minutes, as `untilShown` does, sleeping between checks"
-      artifact: "internal/run/background_unix_test.go"
+      artifact: "tests/engine/background.rs"
 match:
   family: speculative_hardening
-  artifact: "internal/run/background_unix_test.go"
+  artifact: "tests/engine/background.rs"

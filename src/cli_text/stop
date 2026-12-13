@@ -1,0 +1,7 @@
+Stop a run before its delivery: kill its agent and every process it started; the run fails
+
+Usage:
+  atm stop <run> [flags]
+
+Flags:
+  -h, --help   help for stop

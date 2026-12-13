@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_hardening
       example: "slices.Clone before DeleteFunc on kept findings. DeleteFunc in place; the caller keeps only the returned slice."
-      artifact: "internal/run/ponytail.go"
+      artifact: "src/ponytail.rs"
 match:
   family: speculative_hardening
-  artifact: "internal/run/ponytail.go"
+  artifact: "src/ponytail.rs"

@@ -1,0 +1,9 @@
+Without --follow, on a terminal the screen shows until the run ends or q or Ctrl+C.
+With --follow, print each run event as JSON until the run ends. Exit with the run's code.
+
+Usage:
+  atm run [flags]
+
+Flags:
+      --follow   print the run's events as JSON until it ends
+  -h, --help     help for run

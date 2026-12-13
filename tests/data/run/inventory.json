@@ -1,0 +1,10 @@
+{
+  "accepted": "package b\nimport \"testing\"\nfunc TestB(t *testing.T) {\n\tt.Run(\"cut me\", func(t *testing.T) {})\n\tt.Run(\"survivor\", func(t *testing.T) {})\n\tt.Run(\"another\", func(t *testing.T) {})\n}\n",
+  "asset": "#!/bin/sh\ngrep -qx '# signed' \"$0\" || exit 137\ntest \"$1\" = --version || exit 1\necho 'slopslint 0.3.0'\n",
+  "codesign": "#!/bin/sh\nset -eu\ntest \"$1 $2 $3\" = '--force --sign -'\nprintf '# signed\\n' \u003e\u003e \"$4\"\n",
+  "curl": "#!/bin/sh\nset -eu\ntest \"$CASE\" = fresh\ncase \"$4\" in\n  */slopslint-darwin-arm64) cp \"$ATM_TEST_SLOPSLINT_FIXTURES/asset\" \"$3\" ;;\n  */SHA256SUMS)\n    hash=$(shasum -a 256 \"$ATM_TEST_SLOPSLINT_FIXTURES/asset\")\n    printf '%s  slopslint-darwin-arm64\\n' \"${hash%% *}\" \u003e \"$3\" ;;\n  *) exit 1 ;;\nesac\n",
+  "report": "; echo 'grep -q fixed a.txt \u0026\u0026 ! grep -q broken a.txt' \u003e regression_test.sh; mkdir -p .atm; printf '{\"test_file\":\"regression_test.sh\",\"follow_ups\":[]}' \u003e .atm/fake-report.json",
+  "suite": "for f in *_test.sh; do sh $f || exit 1; done",
+  "tests": "package b\nimport \"testing\"\ntype job struct{}\nfunc (job) Run(name string, task func()) { task() }\nfunc ordinary(name string, task func()) { task() }\nfunc TestKept(t *testing.T) {\n\tt.Run(\"kept\", func(t *testing.T) {})\n\tordinary(\"helper\", func() {}) // ordinary call\n\tt.Log(\"helper\") // ordinary call\n\tworker := job{} // ordinary call\n\tworker.Run(\"helper\", func() {}) // ordinary call\n\tjob{}.Run(\"helper\", func() {}) // ordinary call\n}\n",
+  "uname": "#!/bin/sh\ncase $1 in -s) echo Darwin;; -m) echo arm64;; esac\n"
+}

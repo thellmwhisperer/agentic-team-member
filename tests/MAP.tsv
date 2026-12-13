@@ -1,0 +1,539 @@
+Fichero Go	Línea Go	Nombre Go	Clase	Fichero Rust	Nombre Rust	Detalle	Pieza que se prueba
+cmd/atm/release_archive_unix_test.go	21	TestReleaseArchivesCarryTheInstalledTexts	Prueba	tests/policy/publication.rs	test_release_archives_carry_the_installed_texts	Se comprueba el fichero de la rama.	.github/workflows/release.yml
+cmd/atm/release_test.go	112	TestReleaseWorkflowUsesScopedConcurrencyGroup	Prueba	tests/policy/publication.rs	test_release_workflow_uses_scoped_concurrency_group	Se comprueba el fichero de la rama.	.github/workflows/release.yml
+cmd/atm/release_test.go	122	TestReleaseWorkflowRunsReleasePleaseFromItsConfig	Prueba	tests/policy/publication.rs	test_release_workflow_runs_release_please_from_its_config	Se comprueba el fichero de la rama.	.github/workflows/release.yml
+cmd/atm/release_test.go	147	TestReleaseWorkflowBuildStartsOnlyWhenReleaseIsCreated	Prueba	tests/policy/publication.rs	test_release_workflow_build_starts_only_when_release_is_created	Se comprueba el fichero de la rama.	.github/workflows/release.yml
+cmd/atm/release_test.go	189	TestReleaseArchivesAreNamedAfterAtmAndTheTag	Prueba	tests/policy/publication.rs	test_release_archives_are_named_after_atm_and_the_tag	Se comprueba el fichero de la rama.	.github/workflows/release.yml
+cmd/atm/release_test.go	207	TestReleaseWorkflowPublishesFullReleaseOnlyAfterAssetsComplete	Prueba	tests/policy/publication.rs	test_release_workflow_publishes_full_release_only_after_assets_complete	Se comprueba el fichero de la rama.	.github/workflows/release.yml
+cmd/atm/release_test.go	226	TestReleasePleaseConfigDraftsAndForcesTags	Prueba	tests/policy/publication.rs	test_release_please_config_drafts_and_forces_tags	Se comprueba el fichero de la rama.	release-please-config.json + .release-please-manifest.json
+cmd/atm/release_test.go	257	TestVersionFlagPrintsBuildVersion	Prueba	tests/policy/setup.rs	test_version_flag_prints_build_version		src/cli.rs::execute
+internal/checks/checks_test.go	18	TestChecksFailWhenATestFileLosesTests	Prueba	src/config/twins.rs	test_checks_fail_when_a_test_file_loses_tests		src/config/changes.rs::check_changes
+internal/cli/agent_metadata_test.go	20	TestAgentMetadataCLIHistory	Prueba	tests/policy/background.rs	test_agent_metadata_cli_history		src/cli.rs::listing + src/server.rs::handle
+internal/cli/agent_metadata_test.go	42	TestAgentMetadataAxiLiveAndFinished	Prueba	src/commands/twins.rs	test_agent_metadata_axi_live_and_finished	Se comparan los formatos TOON y JSON que genera la interfaz de Rust.	src/cli.rs::listing
+internal/cli/agent_metadata_unix_test.go	25	TestAgentMetadataCLILiveAndFinished	Prueba	tests/policy/background.rs	test_agent_metadata_cli_live_and_finished		src/cli.rs::listing + src/server.rs::handle
+internal/cli/background_test.go	29	TestMain	Preparación del paquete	tests/common/mod.rs	Repo::new	Cada caso recibe su propio ejecutable y las herramientas de prueba de la interfaz.	tests/common/mod.rs::dated
+internal/cli/background_test.go	102	TestAxiPrintsTheSameOutcomeAsTOONAndJSON	Prueba	src/commands/twins.rs	test_axi_prints_the_same_outcome_as_toon_and_json		src/cli.rs::toon, outcome
+internal/cli/background_test.go	149	TestAxiRunPreservesJSONHarnessArgument	Prueba	src/commands/twins.rs	test_axi_run_preserves_json_harness_argument		src/cli.rs::run_flags
+internal/cli/background_test.go	160	TestDevNullIsNotATerminal	Prueba	src/commands/twins.rs	test_dev_null_is_not_a_terminal		src/cli.rs::terminal
+internal/cli/background_test.go	304	TestTwoRunsAtOnceShareOneBackgroundProcess	Prueba	tests/policy/background.rs	test_two_runs_at_once_share_one_background_process		src/server.rs::serve, start
+internal/cli/background_test.go	386	TestRunGoesToTheBackgroundAndEveryCommandSeesIt	Prueba	tests/policy/background.rs	test_run_goes_to_the_background_and_every_command_sees_it		src/server.rs::serve, start
+internal/cli/clean_background_unix_test.go	16	TestCleanBackgroundServerWaitsForTheProcess	Prueba	tests/policy/background.rs	test_clean_background_server_waits_for_the_process		tests/policy/background.rs::cleanup
+internal/cli/doctor_agent_unix_test.go	52	TestFakeHelloClaudeHang	Prueba	tests/policy/hello.rs	test_fake_hello_claude_hang		tests/policy/hello.rs::test_fake_hello_claude_hang
+internal/cli/doctor_agent_unix_test.go	119	TestDoctorWithoutAgentMakesNoCallAndSaysHow	Prueba	tests/policy/hello.rs	test_doctor_without_agent_makes_no_call_and_says_how		src/commands.rs::doctor
+internal/cli/doctor_agent_unix_test.go	133	TestDoctorAgentReportsUnknownHarnessWithoutStartingIt	Prueba	tests/policy/hello.rs	test_doctor_agent_reports_unknown_harness_without_starting_it		src/commands.rs::doctor + src/agent.rs::hello
+internal/cli/doctor_agent_unix_test.go	152	TestDoctorAgentCodexUsesTemporaryGitRepository	Prueba	tests/policy/hello.rs	test_doctor_agent_codex_uses_temporary_git_repository		src/commands.rs::doctor + src/agent.rs::hello
+internal/cli/doctor_agent_unix_test.go	176	TestDoctorAgentOtherHarnessesUseTemporaryGitRepository	Prueba	tests/policy/hello.rs	test_doctor_agent_other_harnesses_use_temporary_git_repository		src/commands.rs::doctor + src/agent.rs::hello
+internal/cli/doctor_agent_unix_test.go	231	TestDoctorAgentSaysHelloTheWayARunDoes	Prueba	tests/policy/hello.rs	test_doctor_agent_says_hello_the_way_a_run_does		src/commands.rs::doctor + src/agent.rs::hello
+internal/cli/doctor_agent_unix_test.go	263	TestDoctorAgentGetsNoTerminal	Prueba	tests/policy/hello.rs	test_doctor_agent_gets_no_terminal		src/commands.rs::doctor + src/agent.rs::hello
+internal/cli/doctor_test.go	44	TestDoctorPassesWhenEveryCheckPasses	Prueba	tests/policy/setup.rs	test_doctor_passes_when_every_check_passes		src/commands.rs::doctor
+internal/cli/doctor_test.go	70	TestDoctorRunsEveryCheckAndFailsWhenAnyFails	Prueba	tests/policy/setup.rs	test_doctor_runs_every_check_and_fails_when_any_fails		src/commands.rs::doctor
+internal/cli/doctor_test.go	111	TestDoctorChecksCursorAgentForCursor	Prueba	tests/policy/setup.rs	test_doctor_checks_cursor_agent_for_cursor		src/commands.rs::doctor
+internal/cli/fake_agent_lifetime_unix_test.go	16	TestHeldFakeCodexExitsWhenParentDies	Prueba	tests/policy/background.rs	test_held_fake_codex_exits_when_parent_dies		tests/support/fakeagent/processes.rs::watch_owner
+internal/cli/fake_agent_lifetime_unix_test.go	69	TestHeldFakeHelloClaudeExitsWhenOwnerDies	Prueba	tests/policy/hello.rs	test_held_fake_hello_claude_exits_when_owner_dies		tests/policy/hello.rs::test_fake_hello_claude_hang
+internal/cli/fake_claude_unix_test.go	12	TestFakeHelloClaudeExitsWhenDirectoryRemoved	Prueba	tests/policy/hello.rs	test_fake_hello_claude_exits_when_directory_removed		tests/policy/hello.rs::test_fake_hello_claude_hang
+internal/cli/init_delivery_unix_test.go	12	TestInitDeliveryClosesIssue	Prueba	tests/policy/setup.rs	test_init_delivery_closes_issue		src/commands.rs::init + src/commands/deliver.sh
+internal/cli/init_test.go	50	TestInitWritesCompleteConfigAndIgnoresAtmOnce	Prueba	tests/policy/setup.rs	test_init_writes_complete_config_and_ignores_atm_once		src/commands.rs::init
+internal/cli/init_test.go	87	TestInitKeepsAnExistingConfig	Prueba	tests/policy/setup.rs	test_init_keeps_an_existing_config		src/commands.rs::init
+internal/cli/plan_unix_test.go	13	TestAxiPlanSaysWhichTicketsCanLaunch	Prueba	tests/policy/setup.rs	test_axi_plan_says_which_tickets_can_launch		src/commands/plan.rs::read
+internal/cli/resume_test.go	104	TestResumePicksUpTheAgentsWorkFromChecks	Prueba	tests/policy/background.rs	test_resume_picks_up_the_agents_work_from_checks		src/preflight.rs::resume + src/engine.rs::pipeline
+internal/cli/resume_test.go	152	TestResumeOfARunThatFailedAtContractIsNotResumable	Prueba	tests/policy/background.rs	test_resume_of_a_run_that_failed_at_contract_is_not_resumable		src/preflight.rs::resume + src/engine.rs::pipeline
+internal/cli/screen_config_unix_test.go	22	TestRealScreenConfig	Prueba	tests/policy/display.rs	test_real_screen_config		src/tui/mod.rs::show + src/tui/view.rs::view
+internal/cli/screen_unix_test.go	74	TestRunOnATerminalShowsTheScreenUnlessPlainLinesAreAsked	Prueba	tests/policy/display.rs	test_run_on_a_terminal_shows_the_screen_unless_plain_lines_are_asked		src/tui/mod.rs::show + src/tui/view.rs::view
+internal/cli/skill_installed_unix_test.go	71	TestSkillComesFromInstalledFile	Prueba	tests/policy/setup.rs	test_skill_comes_from_installed_file		src/config.rs::share + src/commands.rs::dispatch
+internal/cli/skill_installed_unix_test.go	110	TestDoctorAgentSaysHelloWithInstalledSystemPrompt	Prueba	tests/policy/hello.rs	test_doctor_agent_says_hello_with_installed_system_prompt		src/commands.rs::doctor + src/agent.rs::hello
+internal/cli/skill_test.go	13	TestSkillPrintsRepositoryFile	Prueba	tests/policy/setup.rs	test_skill_prints_repository_file		src/config.rs::share + src/commands.rs::dispatch
+internal/cli/skill_test.go	27	TestSkillInstall	Prueba	tests/policy/setup.rs	test_skill_install		src/commands.rs::install_skill
+internal/cli/skill_test.go	61	TestSkillDefaultInstallAndDoctor	Prueba	tests/policy/setup.rs	test_skill_default_install_and_doctor		src/commands.rs::install_skill
+internal/cli/skill_test.go	95	TestSkillInstallFollowsDirectorySymlinks	Prueba	tests/policy/setup.rs	test_skill_install_follows_directory_symlinks		src/commands.rs::install_skill
+internal/cli/skill_test.go	119	TestSkillCommandsMatchCLI	Prueba	src/commands/twins.rs	test_skill_commands_match_cli		src/cli.rs::run_flags, validate_args + src/text.rs::lookup
+internal/cli/update_unix_test.go	134	TestUpdateReplacesTheBinaryWithTheLatestRelease	Prueba	src/commands/release/twins.rs	test_update_replaces_the_binary_with_the_latest_release		src/commands/release.rs::update_target
+internal/cli/update_unix_test.go	183	TestUpdateToAReleaseWithoutTextsLeavesThemAlone	Prueba	src/commands/release/twins.rs	test_update_to_a_release_without_texts_leaves_them_alone		src/commands/release.rs::update_target
+internal/cli/update_unix_test.go	197	TestUpdateWithAWrongChecksumTouchesNothing	Prueba	src/commands/release/twins.rs	test_update_with_a_wrong_checksum_touches_nothing		src/commands/release.rs::update_target
+internal/cli/update_unix_test.go	207	TestUpdateRollsBackANewBinaryThatDoesNotAnswer	Prueba	src/commands/release/twins.rs	test_update_rolls_back_a_new_binary_that_does_not_answer		src/commands/release.rs::update_target
+internal/cli/update_unix_test.go	225	TestUpdateRefusesToOverwriteAPreviousBinary	Prueba	src/commands/release/twins.rs	test_update_refuses_to_overwrite_a_previous_binary		src/commands/release.rs::update_target
+internal/cli/update_unix_test.go	244	TestUpdateWhenAlreadyLatestChangesNothing	Prueba	src/commands/release/twins.rs	test_update_when_already_latest_changes_nothing		src/commands/release.rs::update_target
+internal/cli/update_unix_test.go	254	TestUpdateRefusesADevBuild	Prueba	src/commands/release/twins.rs	test_update_refuses_a_dev_build		src/commands/release.rs::update_target
+internal/cli/update_unix_test.go	268	TestUpdateRefusesWhileARunGoes	Prueba	tests/policy/update.rs	test_update_refuses_while_a_run_goes		src/commands/release.rs::update
+internal/cli/update_unix_test.go	340	TestInstallShInstallsTheLatestRelease	Prueba	tests/policy/update.rs	test_install_sh_installs_the_latest_release	Se comprueba el fichero de la rama.	install.sh
+internal/cli/update_unix_test.go	377	TestInstallShPutsTheTextsBesideASymlinkedPrefix	Prueba	tests/policy/update.rs	test_install_sh_puts_the_texts_beside_a_symlinked_prefix	Se comprueba el fichero de la rama.	install.sh
+internal/cli/update_unix_test.go	401	TestInstallShInstallsAReleaseWithoutTexts	Prueba	tests/policy/update.rs	test_install_sh_installs_a_release_without_texts	Se comprueba el fichero de la rama.	install.sh
+internal/cli/update_unix_test.go	411	TestInstallShRefusesAWrongChecksumWritingNothing	Prueba	tests/policy/update.rs	test_install_sh_refuses_a_wrong_checksum_writing_nothing	Se comprueba el fichero de la rama.	install.sh
+internal/cli/update_unix_test.go	422	TestInstallShLeavesAForeignAtmAlone	Prueba	tests/policy/update.rs	test_install_sh_leaves_a_foreign_atm_alone	Se comprueba el fichero de la rama.	install.sh
+internal/cli/update_unix_test.go	439	TestPublishedReleaseAnswersItsVersion	Prueba	tests/policy/update.rs	test_published_release_answers_its_version	Se publica el ejecutable de Rust en el servidor local de la prueba.	src/commands/release.rs::release, contents + src/cli.rs::execute
+internal/config/config_test.go	22	TestMain	Preparación del paquete	src/config/twins.rs	test_main	La prueba comprueba los dos ficheros de valores por defecto de la instalación privada.	src/config.rs::share
+internal/config/config_test.go	69	TestLoadLayersEachOverrideTheOneBefore	Prueba	src/config/twins.rs	test_load_layers_each_override_the_one_before		src/config.rs::parse
+internal/config/config_test.go	91	TestLoadDefaultsWithoutGlobalFile	Prueba	src/config/twins.rs	test_load_defaults_without_global_file		src/config.rs::parse
+internal/config/config_test.go	103	TestLoadMissingKeyIsConfigIncomplete	Prueba	src/config/twins.rs	test_load_missing_key_is_config_incomplete		src/config.rs::parse
+internal/config/config_test.go	112	TestLoadWithoutProjectFileIsConfigIncomplete	Prueba	src/config/twins.rs	test_load_without_project_file_is_config_incomplete		src/config.rs::parse
+internal/config/config_test.go	119	TestLoadRejectsUnknownKeysAndProjectKeysInGlobalFile	Prueba	src/config/twins.rs	test_load_rejects_unknown_keys_and_project_keys_in_global_file		src/config.rs::parse
+internal/config/config_test.go	132	TestConfigIgnoresAnUnknownMachineKeyNamingItOnce	Prueba	src/config/twins.rs	test_config_ignores_an_unknown_machine_key_naming_it_once		src/config.rs::parse
+internal/config/config_test.go	155	TestLoadTestFileIsRetired	Prueba	src/config/twins.rs	test_load_test_file_is_retired		src/config.rs::parse
+internal/config/config_test.go	166	TestLoadRejectsEffortForCursor	Prueba	src/config/twins.rs	test_load_rejects_effort_for_cursor		src/config.rs::parse
+internal/config/config_test.go	179	TestLoadRejectsOpenCodeEffortWithoutModel	Prueba	src/config/twins.rs	test_load_rejects_open_code_effort_without_model		src/config.rs::parse
+internal/config/config_test.go	192	TestLoadRejectsUnknownHarness	Prueba	src/config/twins.rs	test_load_rejects_unknown_harness		src/config.rs::parse
+internal/config/config_test.go	200	TestLoadWithoutShippedHarnessDefaultsNamesTheFileAndInstallSh	Prueba	src/config/twins.rs	test_load_without_shipped_harness_defaults_names_the_file_and_install_sh		src/config.rs::parse
+internal/config/machine_repo_test.go	32	TestMachineRepoConfig	Prueba	src/config/twins.rs	test_machine_repo_config		src/config.rs::parse
+internal/config/screen_test.go	9	TestScreenIsAMachineChoice	Prueba	src/config/twins.rs	test_screen_is_a_machine_choice		src/config.rs::keep_screen
+internal/plan/plan_review_test.go	13	TestDependsOnKeepsReferencesUntilNextSection	Prueba	src/commands/plan/twins.rs	test_depends_on_keeps_references_until_next_section		src/commands/plan.rs::read
+internal/plan/plan_review_test.go	25	TestFollowReturnsWhenPlanBecomesInvalid	Prueba	src/commands/plan/twins.rs	test_follow_returns_when_plan_becomes_invalid		src/commands/plan.rs::follow
+internal/plan/plan_test.go	73	TestReadSaysWhichTicketsCanLaunch	Prueba	src/commands/plan/twins.rs	test_read_says_which_tickets_can_launch		src/commands/plan.rs::read
+internal/plan/plan_test.go	129	TestLoadNamesTheFieldThatMakesThePlanInvalid	Prueba	src/commands/plan/twins.rs	test_load_names_the_field_that_makes_the_plan_invalid		src/commands/plan.rs::load
+internal/plan/plan_test.go	176	TestFollowWritesWhenThePlanChangesUntilItCloses	Prueba	src/commands/plan/twins.rs	test_follow_writes_when_the_plan_changes_until_it_closes		src/commands/plan.rs::follow
+internal/run/accepted_test_cuts_unix_test.go	11	TestRunAcceptedTestCutsSurviveRepairAndResume	Prueba	tests/engine/inventory.rs	test_run_accepted_test_cuts_survive_repair_and_resume		src/config/changes.rs::check_changes + src/checks.rs::checks
+internal/run/accepted_test_cuts_unix_test.go	45	TestB	Texto de prueba	tests/engine/inventory.rs	test_run_accepted_test_cuts_survive_repair_and_resume	Función dentro de una cadena Go. La prueba Rust usa el campo accepted de tests/data/run/inventory.json.	src/config/changes.rs::check_changes + src/checks.rs::checks
+internal/run/acp_contract_unix_test.go	203	TestHermesSpeaksACPItselfWithoutATerminal	Prueba	tests/workers/hermes.rs	test_hermes_speaks_acp_itself_without_a_terminal		src/agent/stream.rs::acp, reply
+internal/run/acp_contract_unix_test.go	270	TestHermesPermissionIsOnceAndOnlyInsideTheClone	Prueba	tests/workers/hermes.rs	test_hermes_permission_is_once_and_only_inside_the_clone		src/agent/guard.rs::permit
+internal/run/acp_contract_unix_test.go	296	TestHermesStepEndsWithItsPromptsReply	Prueba	tests/workers/hermes.rs	test_hermes_step_ends_with_its_prompts_reply		src/agent/stream.rs::acp, reply
+internal/run/acp_contract_unix_test.go	317	TestHermesGetsMethodNotFoundForWhatATMDidNotOffer	Prueba	tests/workers/hermes.rs	test_hermes_gets_method_not_found_for_what_atm_did_not_offer		src/agent/stream.rs::acp, reply
+internal/run/acp_contract_unix_test.go	331	TestHermesIgnoresInheritedModelAndEffort	Prueba	tests/workers/hermes.rs	test_hermes_ignores_inherited_model_and_effort		src/config.rs::parse
+internal/run/acp_contract_unix_test.go	364	TestHermesTakesNoModelOrEffort	Prueba	tests/workers/hermes.rs	test_hermes_takes_no_model_or_effort		src/config.rs::parse
+internal/run/acp_contract_unix_test.go	387	TestHermesWriteInRawInputReachesOutside	Prueba	tests/workers/hermes.rs	test_hermes_write_in_raw_input_reaches_outside		src/agent/guard.rs::check
+internal/run/acp_contract_unix_test.go	398	TestHermesDeathKeepsItsCauseAndTouchesNoOtherRun	Prueba	tests/workers/hermes.rs	test_hermes_death_keeps_its_cause_and_touches_no_other_run		src/agent/process.rs::execute + src/agent/stream.rs::reply
+internal/run/acp_quoted_path_test.go	8	TestACPQuotedPathPermissionAndReach	Prueba	src/agent/twins.rs	test_acp_quoted_path_permission_and_reach		src/agent/stream.rs::reply + src/agent/guard.rs::permit, reach
+internal/run/acp_test.go	12	TestHermesFixtureTellsTheBox	Prueba	src/agent/twins.rs	test_hermes_fixture_tells_the_box		src/agent/stream.rs::observe
+internal/run/acp_test.go	39	TestACPPermissionAnswers	Prueba	src/agent/twins.rs	test_acp_permission_answers		src/agent/guard.rs::permit
+internal/run/acp_test.go	71	TestACPScratchPermission	Prueba	src/agent/twins.rs	test_acp_scratch_permission		src/agent/guard.rs::permit
+internal/run/agent_background_test.go	12	TestRunDisablesClaudeBackgroundTasks	Prueba	tests/workers.rs	test_run_disables_claude_background_tasks		src/agent.rs::system_environment
+internal/run/agent_brief_unix_test.go	12	TestAgentBriefOver128KiB	Prueba	tests/workers/reports.rs	test_agent_brief_over_128_ki_b		src/agent/process.rs::execute
+internal/run/agent_context_unix_test.go	18	TestAgentRowKeepsContextAfterTheStep	Prueba	tests/workers/context.rs	test_agent_row_keeps_context_after_the_step		src/tui/view.rs::context + src/agent/context.rs::used
+internal/run/agent_decision_unix_test.go	12	TestRunAsksAtTheAgent	Prueba	tests/workers/decisions.rs	test_run_asks_at_the_agent		src/engine.rs::agent, decide
+internal/run/agent_decision_unix_test.go	67	TestRunAsksAtTheAgentAfterFix	Prueba	tests/workers/decisions.rs	test_run_asks_at_the_agent_after_fix		src/engine.rs::agent, decide
+internal/run/agent_decision_unix_test.go	107	TestRunFixesAgentFailure	Prueba	tests/workers/decisions.rs	test_run_fixes_agent_failure		src/engine.rs::agent, decide
+internal/run/agent_metadata_test.go	14	TestAgentMetadataRequestedAndObserved	Prueba	tests/workers/context.rs	test_agent_metadata_requested_and_observed		src/agent/stream.rs::model + src/engine.rs::node
+internal/run/agent_metadata_test.go	42	TestAgentMetadataConfigLayers	Prueba	tests/workers/context.rs	test_agent_metadata_config_layers		src/config.rs::parse + src/engine.rs::node
+internal/run/agent_metadata_test.go	88	TestAgentMetadataFailedInvocation	Prueba	tests/workers/context.rs	test_agent_metadata_failed_invocation		src/agent/stream.rs::model + src/engine.rs::node
+internal/run/agent_metadata_test.go	105	TestAgentMetadataHistoryLiveAndReloaded	Prueba	tests/workers/context.rs	test_agent_metadata_history_live_and_reloaded		src/server.rs::history, save
+internal/run/agent_metadata_test.go	149	TestAgentMetadataFirstModelPerInvocation	Prueba	tests/workers/context.rs	test_agent_metadata_first_model_per_invocation		src/agent/stream.rs::model + src/engine.rs::node
+internal/run/agent_metadata_test.go	190	TestAgentMetadataHistoryWithoutSocket	Prueba	tests/workers/context.rs	test_agent_metadata_history_without_socket		src/server.rs::history, save
+internal/run/agent_metadata_test.go	250	TestAgentMetadataStreamShapes	Prueba	tests/workers/context.rs	test_agent_metadata_stream_shapes		src/agent/stream.rs::model + src/engine.rs::node
+internal/run/agent_pi_error_test.go	11	TestPiModelErrorReportsProviderMessage	Prueba	src/agent/twins.rs	test_pi_model_error_reports_provider_message		src/agent/stream.rs::observe + src/agent.rs::report_call
+internal/run/agent_row_unix_test.go	15	TestRealScreenAgentRowHasNoUnit	Prueba	tests/screens/live.rs	test_real_screen_agent_row_has_no_unit		src/tui/mod.rs::show + src/tui/view.rs::view
+internal/run/agent_row_unix_test.go	35	TestRealScreenAgentFailureKeepsUnitInFindings	Prueba	tests/screens/live.rs	test_real_screen_agent_failure_keeps_unit_in_findings		src/tui/mod.rs::show + src/tui/view.rs::view
+internal/run/agent_scratch_test.go	14	TestAgentScratchHoldsWhatTheWorkerSetsAside	Prueba	tests/workers.rs	test_agent_scratch_holds_what_the_worker_sets_aside		src/agent.rs::prepare + src/agent/scratch.rs::clear
+internal/run/agent_stdout_unix_test.go	16	TestRunKillsAChildHoldingTheAgentsStdout	Prueba	tests/workers/processes.rs	test_run_kills_a_child_holding_the_agents_stdout		src/agent/process.rs::execute, kill_tree
+internal/run/agent_test.go	43	TestRunDrivesTheAgent	Prueba	tests/workers.rs	test_run_drives_the_agent		src/agent.rs::argv, run
+internal/run/agent_test.go	176	TestRunDiesWhenTheAgentReachesOutsideItsClone	Prueba	tests/workers/reach.rs	test_run_dies_when_the_agent_reaches_outside_its_clone		src/agent/guard.rs::check, reach
+internal/run/agent_test.go	284	TestNativeWritesKeepPathsWithSpaces	Prueba	src/agent/twins.rs	test_native_writes_keep_paths_with_spaces		src/agent/guard.rs::check, changes
+internal/run/agent_test.go	305	TestShellWritesKeepEscapedClonePath	Prueba	src/agent/twins.rs	test_shell_writes_keep_escaped_clone_path		src/agent/guard.rs::check, shell_writes
+internal/run/agent_test.go	318	TestShellWritesConcurrent	Prueba	src/agent/twins.rs	test_shell_writes_concurrent		src/agent/guard.rs::check, shell_writes
+internal/run/agent_test.go	368	TestRunReportsReachBeforeAgentFailure	Prueba	tests/workers/reach.rs	test_run_reports_reach_before_agent_failure		src/agent/guard.rs::check, reach
+internal/run/agent_test.go	395	TestRunDiesWhenTheAgentFails	Prueba	tests/workers.rs	test_run_dies_when_the_agent_fails		src/agent.rs::run + src/agent/process.rs::execute
+internal/run/agent_test.go	422	TestReachAcceptsRelativePathsAfterACdInsideTheClone	Prueba	tests/workers/reach.rs	test_reach_accepts_relative_paths_after_a_cd_inside_the_clone		src/agent/guard.rs::check, reach
+internal/run/agent_test.go	439	TestPlaceSkillKeepsTrackedPonytail	Prueba	src/agent/twins.rs	test_place_skill_keeps_tracked_ponytail		src/agent.rs::place_skill
+internal/run/agent_unix_test.go	19	TestRunKillsTheAgentGroup	Prueba	tests/workers/processes.rs	test_run_kills_the_agent_group		src/agent/process.rs::execute, kill_tree
+internal/run/agent_unix_test.go	77	TestRunKeepsTheCauseOfTheAgentsDeath	Prueba	tests/workers.rs	test_run_keeps_the_cause_of_the_agents_death		src/agent.rs::run + src/agent/process.rs::execute
+internal/run/agent_unix_test.go	123	TestRunKeepsTheLastTwentyLinesInCombinedOrder	Prueba	tests/workers.rs	test_run_keeps_the_last_twenty_lines_in_combined_order		src/agent.rs::run + src/agent/process.rs::execute
+internal/run/antigravity_unix_test.go	19	TestAntigravityRunsAgyInPrintMode	Prueba	tests/workers/antigravity.rs	test_antigravity_runs_agy_in_print_mode		src/agent.rs::argv + src/agent/stream.rs::antigravity
+internal/run/antigravity_unix_test.go	81	TestAntigravityReturnsRejectedReportInPrintMode	Prueba	tests/workers/antigravity.rs	test_antigravity_returns_rejected_report_in_print_mode		src/agent.rs::argv + src/agent/stream.rs::antigravity
+internal/run/antigravity_unix_test.go	103	TestAntigravityRejectsMissingPrintPrompt	Prueba	tests/workers/antigravity.rs	test_antigravity_rejects_missing_print_prompt		src/agent.rs::hello + tests/support/fakeagent/main.rs::run
+internal/run/antigravity_unix_test.go	132	TestAntigravityWriteOutsideItsCloneFailsTheAgentStep	Prueba	tests/workers/antigravity.rs	test_antigravity_write_outside_its_clone_fails_the_agent_step		src/agent/guard.rs::agy_path, check
+internal/run/antigravity_unix_test.go	173	TestAntigravityRejectsFailedResults	Prueba	tests/workers/antigravity.rs	test_antigravity_rejects_failed_results		src/agent.rs::argv + src/agent/stream.rs::antigravity
+internal/run/antigravity_unix_test.go	196	TestDoctorSaysHelloToAntigravity	Prueba	tests/workers/antigravity.rs	test_doctor_says_hello_to_antigravity		src/commands.rs::doctor + src/agent.rs::hello
+internal/run/antigravity_unix_test.go	217	TestDoctorNamesAntigravityAmongTheHarnesses	Prueba	tests/workers/antigravity.rs	test_doctor_names_antigravity_among_the_harnesses		src/commands.rs::doctor + src/config.rs::doctor_config
+internal/run/approved_check_unix_test.go	16	TestRealApprovedCheckShowsWhoApproved	Prueba	tests/screens/worker.rs	test_real_approved_check_shows_who_approved		src/tui/model.rs::apply + src/tui/view.rs::view
+internal/run/approved_check_unix_test.go	56	TestRealApprovedCheckRestoresItsOwnApprover	Prueba	tests/screens/worker.rs	test_real_approved_check_restores_its_own_approver		src/tui/model.rs::apply + src/tui/view.rs::view
+internal/run/asks_after_checks_unix_test.go	16	TestRunAsksAfterChecks	Prueba	tests/engine/decision.rs	test_run_asks_after_checks		src/engine.rs::decide, resolve
+internal/run/asks_after_checks_unix_test.go	50	TestRunDeliveryFixRechecks	Prueba	tests/engine/decision.rs	test_run_delivery_fix_rechecks		src/engine.rs::resolve, pipeline + src/delivery.rs::run
+internal/run/asks_after_checks_unix_test.go	76	TestRunDeliveryRepairResumeKeepsOriginalBase	Prueba	tests/engine/decision.rs	test_run_delivery_repair_resume_keeps_original_base		src/engine.rs::resolve, pipeline + src/delivery.rs::run
+internal/run/asks_after_checks_unix_test.go	248	TestRunDeliveryFixRequiresHead	Prueba	tests/engine/decision.rs	test_run_delivery_fix_requires_head		src/engine.rs::resolve, pipeline + src/delivery.rs::run
+internal/run/background_test.go	81	TestBackgroundRunsAndTellsHowEachEnded	Prueba	tests/engine/background.rs	test_background_runs_and_tells_how_each_ended		src/server.rs::serve, start
+internal/run/background_test.go	138	TestBackgroundRunsAtOnceEachInItsOwnDirectory	Prueba	tests/engine/background.rs	test_background_runs_at_once_each_in_its_own_directory		src/server.rs::serve, start
+internal/run/background_test.go	193	TestBackgroundRunThatNeverStartedHasNoReport	Prueba	tests/engine/background.rs	test_background_run_that_never_started_has_no_report		src/server.rs::serve, start
+internal/run/background_test.go	212	TestServeLeavesTheRepositoryToTheStartThatHoldsTheLock	Prueba	tests/engine/background.rs	test_serve_leaves_the_repository_to_the_start_that_holds_the_lock		src/server.rs::serve, start
+internal/run/background_test.go	231	TestStartRejectsABadCommandLineBeforeTheBackground	Prueba	tests/engine/background.rs	test_start_rejects_a_bad_command_line_before_the_background		src/cli.rs::run_flags
+internal/run/background_test.go	243	TestBackgroundRemembersRunsAcrossRestarts	Prueba	tests/engine/background.rs	test_background_remembers_runs_across_restarts		src/server.rs::history
+internal/run/background_test.go	284	TestBackgroundKeepsTheLastRunsAndEveryRunning	Prueba	tests/engine/background.rs	test_background_keeps_the_last_runs_and_every_running		src/server.rs::save, start
+internal/run/background_test.go	315	TestBackgroundPrunesTheHistoryWhenRunsEnd	Prueba	tests/engine/background.rs	test_background_prunes_the_history_when_runs_end		src/server.rs::save, start
+internal/run/background_test.go	345	TestBackgroundKeepsLabelMonotonicWhenNewestIsPruned	Prueba	tests/engine/background.rs	test_background_keeps_label_monotonic_when_newest_is_pruned		src/server.rs::save, start
+internal/run/background_test.go	416	TestHistoryReadsLargeRecordsAndReturnsScannerErrors	Prueba	tests/engine/background.rs	test_history_reads_large_records_and_returns_scanner_errors		src/server.rs::history
+internal/run/background_unix_test.go	55	TestARunGoesToABackgroundProcessOfTheNewFile	Prueba	tests/engine/background.rs	test_a_run_goes_to_a_background_process_of_the_new_file		src/server.rs::serve, start
+internal/run/background_unix_test.go	179	TestBuildATMInstrumentsOnlyUnderGoCoverDir	Prueba	tests/engine/background.rs	test_build_atm_instruments_only_under_go_cover_dir	Cargo genera contadores LLVM en el directorio aislado de la prueba.	tests/common/mod.rs::build_version
+internal/run/base_tests_unix_test.go	19	TestRunAllowsDeletedOrShorterBaseTests	Prueba	tests/engine/inventory.rs	test_run_allows_deleted_or_shorter_base_tests		src/config/changes.rs::check_changes + src/checks.rs::checks
+internal/run/base_tests_unix_test.go	73	TestRunPonytailAllowsDeletedOrShorterTests	Prueba	tests/engine/inventory.rs	test_run_ponytail_allows_deleted_or_shorter_tests	El comprobador Rust valida los registros YAML y se compara el contenido de la entrega.	src/config/changes.rs::check_changes + src/checks.rs::checks
+internal/run/base_tests_unix_test.go	176	TestRunPonytailBacktracksADeletedTest	Prueba	tests/engine/inventory.rs	test_run_ponytail_backtracks_a_deleted_test		src/config/changes.rs::check_changes + src/checks.rs::checks
+internal/run/box_test.go	55	TestPiActivityMatchesItsEventGolden	Prueba	src/agent/twins.rs	test_pi_activity_matches_its_event_golden		src/agent/stream.rs::observe
+internal/run/box_test.go	59	TestClaudeActivityMatchesItsEventGolden	Prueba	src/agent/twins.rs	test_claude_activity_matches_its_event_golden		src/agent/stream.rs::observe
+internal/run/box_test.go	63	TestClaudeAndPiTellTheSameStory	Prueba	src/agent/twins.rs	test_claude_and_pi_tell_the_same_story		src/agent/stream.rs::observe
+internal/run/brief_cli_unix_test.go	12	TestBriefRuleReachesWorkerCLI	Prueba	tests/engine/brief.rs	test_brief_rule_reaches_worker_cli		src/engine.rs::contract + src/brief.rs::render
+internal/run/brief_red_test.go	23	TestBriefRedRequiresExecution	Prueba	tests/engine/brief.rs	test_brief_red_requires_execution		src/engine.rs::contract + src/brief.rs::render
+internal/run/brief_test.go	49	TestRunWritesTheContractForTheTaskType	Prueba	tests/engine/brief.rs	test_run_writes_the_contract_for_the_task_type		src/engine.rs::contract + src/brief.rs::render
+internal/run/brief_test.go	103	TestBriefForbidsDeletingTests	Prueba	tests/engine/brief.rs	test_brief_forbids_deleting_tests		src/engine.rs::contract + src/brief.rs::render
+internal/run/brief_test.go	115	TestSuiteRunsOnce	Prueba	tests/engine/brief.rs	test_suite_runs_once		src/checks.rs::checks + .atm.yaml + .no-mistakes.yaml
+internal/run/check_rules_unix_test.go	29	TestCheckRulesComeFromConfig	Prueba	tests/policy/rules.rs	test_check_rules_come_from_config		src/config.rs::parse
+internal/run/checks_test.go	29	TestChecksRestoresItsStash	Prueba	tests/engine/restore.rs	test_checks_restores_its_stash		src/checks.rs::before, ignored, checks
+internal/run/checks_test.go	76	TestMissingReportKeepsAvailableProofs	Prueba	tests/engine/restore.rs	test_missing_report_keeps_available_proofs		src/checks.rs::before, ignored, checks
+internal/run/checks_test.go	501	TestRedDidNotRunMatchesRunnerOutput	Prueba	tests/engine/proof.rs	test_red_did_not_run_matches_runner_output		src/checks.rs::checks
+internal/run/checks_test.go	606	TestRedClassificationUsesOutputBeyondTheDisplayedTail	Prueba	tests/engine/proof.rs	test_red_classification_uses_output_beyond_the_displayed_tail		src/checks.rs::checks
+internal/run/checks_test.go	617	TestRunChecksTheProofOfEachTaskType	Prueba	tests/engine/proof.rs	test_run_checks_the_proof_of_each_task_type	Los 58 casos se conservan en tests/data/run/proof.json. El programa de la prueba de macOS se compila con Rust.	src/checks.rs::checks
+internal/run/checks_test.go	653	TestRunProvesATestsIssueOnlyThroughTheReportedFilesGoTests	Prueba	tests/engine/proof.rs	test_run_proves_a_tests_issue_only_through_the_reported_files_go_tests		src/checks.rs::checks
+internal/run/checks_test.go	687	TestRunRejectsATestsIssueWhenBuildTagsSelectNoTests	Prueba	tests/engine/proof.rs	test_run_rejects_a_tests_issue_when_build_tags_select_no_tests		src/checks.rs::checks
+internal/run/checks_test.go	708	TestRunChecksRunTheCommandsInOrderAndDieOnTheFirstFailure	Prueba	tests/engine/proof.rs	test_run_checks_run_the_commands_in_order_and_die_on_the_first_failure		src/checks.rs::checks
+internal/run/checks_test.go	919	TestRunGivesTheAuditsAdversarialAgentsNoPass	Prueba	tests/engine/proof.rs	test_run_gives_the_audits_adversarial_agents_no_pass	Los nueve casos usan los datos de audit.json. El compilador y los analizadores externos tienen sustitutos locales.	src/checks.rs::checks
+internal/run/clone_cleanup_unix_test.go	57	TestReleaseRemovesReadOnlyCloneContent	Prueba	tests/engine/clones.rs	test_release_removes_read_only_clone_content		src/delivery.rs::release
+internal/run/clone_cleanup_unix_test.go	89	TestReleaseKeepsSidecarsWhenContentCannotGo	Prueba	tests/engine/clones.rs	test_release_keeps_sidecars_when_content_cannot_go		src/delivery.rs::release
+internal/run/clone_cleanup_unix_test.go	112	TestReleaseOfAHalfRemovedCloneAsksNoEnclosingRepository	Prueba	tests/engine/clones.rs	test_release_of_a_half_removed_clone_asks_no_enclosing_repository		src/delivery.rs::release
+internal/run/clone_lock_unix_test.go	82	TestReleaseThroughTMPDIRAliasChangesNothing	Prueba	tests/engine/clones.rs	test_release_through_tmpdir_alias_changes_nothing		src/delivery.rs::release
+internal/run/clone_lock_unix_test.go	113	TestReleaseDoesNotFollowCloneSymlink	Prueba	tests/engine/clones.rs	test_release_does_not_follow_clone_symlink		src/delivery.rs::release
+internal/run/clone_lock_unix_test.go	138	TestRemoveKeepsADirectoryThatReplacedTheSelectedClone	Prueba	src/delivery/twins.rs	test_remove_keeps_a_directory_that_replaced_the_selected_clone		src/delivery.rs::remove_selected
+internal/run/clone_lock_unix_test.go	170	TestReleaseDecidesOnTheSelectedClone	Prueba	tests/engine/clones.rs	test_release_decides_on_the_selected_clone		src/delivery.rs::release
+internal/run/clone_lock_unix_test.go	212	TestReleaseRemovesAMergedClone	Prueba	tests/engine/clones.rs	test_release_removes_a_merged_clone		src/delivery.rs::release
+internal/run/clone_lock_unix_test.go	224	TestReleaseKeepsCloneWhenHelperCannotStart	Prueba	tests/engine/clones.rs	test_release_keeps_clone_when_helper_cannot_start		src/delivery.rs::release
+internal/run/clone_lock_unix_test.go	268	TestReleaseKeepsCloneWhenBranchQueryFails	Prueba	tests/engine/clones.rs	test_release_keeps_clone_when_branch_query_fails		src/delivery.rs::release
+internal/run/clone_slopslint_test.go	9	TestCloneCopiesOnlySlopslintCache	Prueba	tests/engine/clones.rs	test_clone_copies_only_slopslint_cache		src/delivery.rs::copy_cache
+internal/run/clone_test.go	60	TestRunClonesBaseDetachedAndInstalls	Prueba	tests/engine/clones.rs	test_run_clones_base_detached_and_installs		src/delivery.rs::clone
+internal/run/clone_test.go	103	TestRunDiesWhenCloneFails	Prueba	tests/engine/clones.rs	test_run_dies_when_clone_fails		src/delivery.rs::clone
+internal/run/clone_test.go	132	TestClaimSuffixesRunsInTheSameSecond	Prueba	src/delivery/twins.rs	test_claim_suffixes_runs_in_the_same_second		src/delivery.rs::claim
+internal/run/clone_unix_test.go	13	TestRunStartsFromTheBaseRefTheRepositoryNames	Prueba	tests/engine/preflight.rs	test_run_starts_from_the_base_ref_the_repository_names		src/preflight.rs::prepare
+internal/run/clone_unix_test.go	60	TestRunRejectsInvalidBaseRef	Prueba	tests/engine/preflight.rs	test_run_rejects_invalid_base_ref		src/preflight.rs::prepare
+internal/run/context_row_unix_test.go	22	TestRealScreenAgentRowContext	Prueba	tests/screens/worker.rs	test_real_screen_agent_row_context		src/tui/view.rs::context
+internal/run/context_test.go	14	TestContextUsedMatchesItsEventGoldens	Prueba	tests/workers/context.rs	test_context_used_matches_its_event_goldens		src/agent/context.rs::used
+internal/run/context_test.go	38	TestContextUsedWithoutAPiWindow	Prueba	tests/workers/context.rs	test_context_used_without_a_pi_window		src/agent/context.rs::used
+internal/run/context_test.go	53	TestListedTokens	Prueba	tests/workers/context.rs	test_listed_tokens		src/agent/context.rs::pi
+internal/run/cursor_skill_test.go	10	TestCursorErrorResultKeepsReachPrecedence	Prueba	tests/workers/reach.rs	test_cursor_error_result_keeps_reach_precedence		src/agent/guard.rs::check, reach
+internal/run/cursor_test.go	13	TestCursorActivityMatchesItsEventGolden	Prueba	src/agent/twins.rs	test_cursor_activity_matches_its_event_golden		src/agent/stream.rs::observe
+internal/run/cursor_test.go	28	TestRunFailsWithCursorsErrorResult	Prueba	tests/workers/reach.rs	test_run_fails_with_cursors_error_result		src/agent/stream.rs::observe + src/agent.rs::report_call
+internal/run/cursor_test.go	60	TestCursorReachNormalization	Prueba	tests/workers/reach.rs	test_cursor_reach_normalization		src/agent/guard.rs::check, reach
+internal/run/cursor_test.go	89	TestCursorEffortRejectedBeforeClone	Prueba	tests/workers/reach.rs	test_cursor_effort_rejected_before_clone		src/config.rs::parse
+internal/run/decision_config_unix_test.go	16	TestDecisionRulesComeFromConfig	Prueba	tests/policy/decisions.rs	test_decision_rules_come_from_config		src/config.rs::validate_decisions + src/engine.rs::decide
+internal/run/delivery_attach_unix_test.go	12	TestRealRunChecksDeliveryCommands	Prueba	tests/screens/live.rs	test_real_run_checks_delivery_commands		src/tui/mod.rs::show + src/tui/view.rs::view
+internal/run/delivery_decision_unix_test.go	18	TestRealRunScreenKeepsDeliveryRunningWhileItsGateGoesOn	Prueba	tests/screens/stop.rs	test_real_run_screen_keeps_delivery_running_while_its_gate_goes_on		src/tui/mod.rs::input + src/server.rs::handle
+internal/run/delivery_rows_test.go	25	TestDeliveryEmitsARowPerPart	Prueba	tests/engine/delivery.rs	test_delivery_emits_a_row_per_part		src/delivery.rs::row + src/engine.rs::node
+internal/run/delivery_rows_test.go	52	TestDeliveryRowsSurviveInReportJSON	Prueba	tests/engine/delivery.rs	test_delivery_rows_survive_in_report_json		src/delivery.rs::row + src/engine.rs::node
+internal/run/delivery_rows_test.go	89	TestDeliveryCommandOutputIsNotDuplicated	Prueba	tests/engine/delivery.rs	test_delivery_command_output_is_not_duplicated		src/delivery.rs::run
+internal/run/delivery_rows_test.go	108	TestSkippedDeliveryHasNoSavedRows	Prueba	tests/engine/delivery.rs	test_skipped_delivery_has_no_saved_rows		src/delivery.rs::row + src/engine.rs::node
+internal/run/delivery_rows_unix_test.go	20	TestDeliveryCommandRunsBelowTheScreen	Prueba	tests/engine/delivery.rs	test_delivery_command_runs_below_the_screen		src/delivery.rs::run
+internal/run/delivery_rows_unix_test.go	43	TestDeliveryRowsThroughRealBinaryAndColdAttach	Prueba	tests/engine/delivery.rs	test_delivery_rows_through_real_binary_and_cold_attach		src/delivery.rs::row + src/engine.rs::node
+internal/run/delivery_rules_unix_test.go	32	TestDeliveryRulesComeFromConfig	Prueba	tests/policy/rules.rs	test_delivery_rules_come_from_config		src/config.rs::parse
+internal/run/delivery_screen_unix_test.go	16	TestRealRunKeepsItsScreenWhileDeliveryHoldsTheGate	Prueba	tests/screens/gates.rs	test_real_run_keeps_its_screen_while_delivery_holds_the_gate		src/tui/gate.rs::show_gate, gate_lines + src/tui/mod.rs::attach
+internal/run/delivery_test.go	24	TestRunDeliversTheBranch	Prueba	tests/engine/delivery.rs	test_run_delivers_the_branch		src/delivery.rs::commit, run
+internal/run/delivery_test.go	87	TestRunDeliversAConventionalUnitCommit	Prueba	tests/engine/delivery.rs	test_run_delivers_a_conventional_unit_commit		src/delivery.rs::commit, run
+internal/run/delivery_test.go	105	TestRunDeliveryDoesNotGetIgnoredFileFromRejectedPonytail	Prueba	tests/engine/delivery.rs	test_run_delivery_does_not_get_ignored_file_from_rejected_ponytail		src/delivery.rs::run
+internal/run/delivery_test.go	131	TestForeignAllowsNoCommitsWithoutIdentity	Prueba	tests/engine/delivery.rs	test_foreign_allows_no_commits_without_identity		src/delivery.rs::foreign
+internal/run/delivery_test.go	144	TestRunFailsOnAForeignCommit	Prueba	tests/engine/delivery.rs	test_run_fails_on_a_foreign_commit		src/delivery.rs::foreign
+internal/run/delivery_test.go	249	TestRunDeliveryGetsTheIssueText	Prueba	tests/engine/delivery.rs	test_run_delivery_gets_the_issue_text		src/delivery.rs::run
+internal/run/delivery_test.go	279	TestRunDeliveryGetsTheIntent	Prueba	tests/engine/delivery.rs	test_run_delivery_gets_the_intent		src/delivery.rs::run
+internal/run/delivery_test.go	315	TestRunDeliveryNeedsAnOrigin	Prueba	tests/engine/delivery.rs	test_run_delivery_needs_an_origin		src/delivery.rs::run
+internal/run/delivery_unix_test.go	18	TestDeliveryOutlastsTheCeilingAndDiesOnInterrupt	Prueba	tests/engine/delivery.rs	test_delivery_outlasts_the_ceiling_and_dies_on_interrupt		src/delivery.rs::run
+internal/run/e2e_resume_unix_test.go	25	TestChecksE2ERow	Prueba	tests/workers/resume.rs	test_checks_e2e_row		src/checks.rs::checks
+internal/run/e2e_resume_unix_test.go	42	TestRealRunChecksRestoresATMDirectory	Prueba	tests/workers/resume.rs	test_real_run_checks_restores_atm_directory		src/checks.rs::checks
+internal/run/e2e_resume_unix_test.go	68	TestRunE2EResume	Prueba	tests/workers/resume.rs	test_run_e2e_resume	Se comprueban las líneas de attach que envía el servidor y los eventos de run --follow.	src/engine.rs::resume_worker + src/checks.rs::checks
+internal/run/e2e_resume_unix_test.go	358	TestResumeE2EAgentTurn	Prueba	tests/workers/resume.rs	test_resume_e2e_agent_turn		src/engine.rs::resume_worker + src/checks.rs::checks
+internal/run/e2e_resume_unix_test.go	398	TestAgentScratchResume	Prueba	tests/workers/resume.rs	test_agent_scratch_resume		src/engine.rs::resume_worker + src/agent.rs::prepare
+internal/run/e2e_resume_unix_test.go	471	TestE2EFixtureProofTypes	Prueba	tests/workers/resume.rs	test_e2e_fixture_proof_types		src/engine.rs::resume_worker + src/checks.rs::checks
+internal/run/e2e_resume_unix_test.go	491	TestResumeE2ESafeguards	Prueba	tests/workers/resume.rs	test_resume_e2e_safeguards		src/engine.rs::resume_worker + src/checks.rs::checks
+internal/run/empty_nested_repo_unix_test.go	16	TestRunPassesWithAnEmptyNestedRepository	Prueba	tests/engine/restore.rs	test_run_passes_with_an_empty_nested_repository		src/checks.rs::before, ignored, checks
+internal/run/ended_attach_unix_test.go	38	TestRealAttachEndedRunWithoutClone	Prueba	tests/screens/ended.rs	test_real_attach_ended_run_without_clone		src/tui/mod.rs::attach + src/tui/model.rs::restore
+internal/run/ended_attach_unix_test.go	77	TestRealAttachEndedRunReadsAGateOfAnotherBranch	Prueba	tests/screens/ended.rs	test_real_attach_ended_run_reads_a_gate_of_another_branch		src/tui/mod.rs::attach + src/tui/model.rs::restore
+internal/run/ended_attach_unix_test.go	92	TestRealAttachEndedRunFitsNarrowScreen	Prueba	tests/screens/ended.rs	test_real_attach_ended_run_fits_narrow_screen		src/tui/mod.rs::attach + src/tui/model.rs::restore
+internal/run/ended_attach_unix_test.go	111	TestRealAttachEndedATMRunKeepsItsGateLive	Prueba	tests/screens/ended.rs	test_real_attach_ended_atm_run_keeps_its_gate_live		src/tui/mod.rs::attach + src/tui/model.rs::restore
+internal/run/ended_attach_unix_test.go	162	TestRealRunScreenOutlivesItsClone	Prueba	tests/screens/ended.rs	test_real_run_screen_outlives_its_clone		src/tui/mod.rs::attach + src/tui/model.rs::restore
+internal/run/ended_attach_unix_test.go	218	TestRealAttachGateStepsNameTheirAgent	Prueba	tests/screens/ended.rs	test_real_attach_gate_steps_name_their_agent		src/tui/mod.rs::attach + src/tui/model.rs::restore
+internal/run/failed_check_continuation_unix_test.go	18	TestRunAsksOnAFailedCheckResumesLatestAttempt	Prueba	tests/engine/decision.rs	test_run_asks_on_a_failed_check_resumes_latest_attempt		src/engine.rs::decide, resumable, resume_worker
+internal/run/failed_check_continuation_unix_test.go	113	TestRunAsksOnAFailedCheckOnTerminal	Prueba	tests/engine/decision.rs	test_run_asks_on_a_failed_check_on_terminal		src/engine.rs::decide + src/tui/mod.rs::show
+internal/run/failed_check_continuation_unix_test.go	191	TestRunAsksOnAFailedCheckApprovalKeepsValidCut	Prueba	tests/engine/decision.rs	test_run_asks_on_a_failed_check_approval_keeps_valid_cut		src/engine.rs::decide, resolve
+internal/run/failed_check_continuation_unix_test.go	220	TestRunAsksOnAFailedCheckFixWithoutReport	Prueba	tests/engine/decision.rs	test_run_asks_on_a_failed_check_fix_without_report		src/engine.rs::decide, resolve
+internal/run/failed_check_continuation_unix_test.go	271	TestRunAsksOnAFailedCheckCleanupAfterAssertion	Prueba	tests/engine/decision.rs	test_run_asks_on_a_failed_check_cleanup_after_assertion		tests/engine/decision.rs::drop + src/server.rs::handle
+internal/run/failed_check_continuation_unix_test.go	306	TestRunAsksOnAFailedCheckCleanupStopsPendingRun	Prueba	tests/engine/decision.rs	test_run_asks_on_a_failed_check_cleanup_stops_pending_run		tests/engine/decision.rs::drop + src/server.rs::handle
+internal/run/failed_check_decision_unix_test.go	17	TestRunAsksOnAFailedCheck	Prueba	tests/engine/decision.rs	test_run_asks_on_a_failed_check		src/engine.rs::decide, resolve
+internal/run/failed_check_decision_unix_test.go	133	TestRunAsksOnAFailedCheckAgain	Prueba	tests/engine/decision.rs	test_run_asks_on_a_failed_check_again		src/engine.rs::decide, resolve
+internal/run/failed_check_decision_unix_test.go	167	TestRunAsksOnAFailedCheckInSingleUnit	Prueba	tests/engine/decision.rs	test_run_asks_on_a_failed_check_in_single_unit		src/engine.rs::decide, resolve
+internal/run/failed_check_decision_unix_test.go	190	TestRunAsksOnAFailedCheckKeepsQuestionInHistory	Prueba	tests/engine/decision.rs	test_run_asks_on_a_failed_check_keeps_question_in_history		src/engine.rs::decide, resolve
+internal/run/failed_check_decision_unix_test.go	230	TestRunAsksOnAFailedCheckResumesSavedWorker	Prueba	tests/engine/decision.rs	test_run_asks_on_a_failed_check_resumes_saved_worker		src/engine.rs::decide, resumable, resume_worker
+internal/run/failed_check_decision_unix_test.go	293	TestRunAsksOnAFailedCheckDuringBinaryReplacement	Prueba	tests/engine/decision.rs	test_run_asks_on_a_failed_check_during_binary_replacement		src/server.rs::serve, call + src/engine.rs::decide
+internal/run/failed_followups_test.go	25	TestResumeKeepsAFailedUnitsFollowUpsUntilItsReportReplacesThem	Prueba	tests/workers/resume.rs	test_resume_keeps_a_failed_units_follow_ups_until_its_report_replaces_them		src/engine.rs::resume_worker + src/checks.rs::checks
+internal/run/fake_claude_unix_test.go	19	TestHeldFakeClaudeExitsWhenDirectoryRemoved	Prueba	tests/workers/processes.rs	test_held_fake_claude_exits_when_directory_removed		tests/support/fakeagent/processes.rs::watch_owner
+internal/run/fake_claude_unix_test.go	39	TestHeldFakeClaudeExitsWhenOwnerDies	Prueba	tests/workers/processes.rs	test_held_fake_claude_exits_when_owner_dies		tests/support/fakeagent/processes.rs::watch_owner
+internal/run/fake_other_agent_lifetime_unix_test.go	14	TestHeldFakeAgentsExitWhenParentDies	Prueba	tests/workers/processes.rs	test_held_fake_agents_exit_when_parent_dies		tests/support/fakeagent/processes.rs::watch_owner
+internal/run/fix_brief_template_unix_test.go	12	TestFixBriefTemplateReplacesTheFixTurnsBrief	Prueba	tests/workers/texts.rs	test_fix_brief_template_replaces_the_fix_turns_brief		src/brief.rs::render + src/engine.rs::resolve
+internal/run/follow_leave_unix_test.go	11	TestFollowDisconnectsWhenItsScreenLeaves	Prueba	tests/screens/stop.rs	test_follow_disconnects_when_its_screen_leaves		src/server.rs::follow, leave + src/tui/mod.rs::show
+internal/run/follow_run_unix_test.go	88	TestRunFollowStreamsEventsUntilRunEnds	Prueba	tests/engine/follow.rs	test_run_follow_streams_events_until_run_ends		src/cli.rs::execute + src/server.rs::call, attach
+internal/run/follow_run_unix_test.go	162	TestRunFollowInterruptedLeavesRunGoing	Prueba	tests/engine/follow.rs	test_run_follow_interrupted_leaves_run_going		src/cli.rs::execute + src/server.rs::call, attach
+internal/run/follow_run_unix_test.go	178	TestRunFollowReportsLaunchFailure	Prueba	tests/engine/follow.rs	test_run_follow_reports_launch_failure		src/cli.rs::execute + src/server.rs::call, attach
+internal/run/follow_run_unix_test.go	191	TestRunFollowReportsLostServer	Prueba	tests/engine/follow.rs	test_run_follow_reports_lost_server		src/cli.rs::execute + src/server.rs::call, attach
+internal/run/follow_run_unix_test.go	207	TestRunFollowReportsUnwritableOutput	Prueba	tests/engine/follow.rs	test_run_follow_reports_unwritable_output		src/cli.rs::execute + src/server.rs::call, attach
+internal/run/followup_scope_test.go	114	TestFollowUpScopeResumeReviewsTheOriginalIssue	Prueba	tests/workers/resume.rs	test_follow_up_scope_resume_reviews_the_original_issue		src/engine.rs::resume_worker + src/checks.rs::checks
+internal/run/followup_scope_test.go	141	TestFollowUpScopeResumeRequiresSavedOriginalIssue	Prueba	tests/workers/resume.rs	test_follow_up_scope_resume_requires_saved_original_issue		src/preflight.rs::resume
+internal/run/followup_test.go	127	TestRunDiscardsACutThatUndoesAnEarlierUnit	Prueba	tests/workers/resume.rs	test_run_discards_a_cut_that_undoes_an_earlier_unit		src/ponytail.rs::apply, reprove
+internal/run/gate_attach_unix_test.go	93	TestRealAttachPaintsTheGate	Prueba	tests/screens/gates.rs	test_real_attach_paints_the_gate		src/tui/gate.rs::show_gate, gate_lines + src/tui/mod.rs::attach
+internal/run/gate_attach_unix_test.go	132	TestRealAttachMovesTheRunningGateStepInRealTime	Prueba	tests/screens/gates.rs	test_real_attach_moves_the_running_gate_step_in_real_time		src/tui/gate.rs::show_gate, gate_lines + src/tui/mod.rs::attach
+internal/run/gate_attach_unix_test.go	198	TestRealAttachShowsARunningGateStepsTimeSoFar	Prueba	tests/screens/gates.rs	test_real_attach_shows_a_running_gate_steps_time_so_far		src/tui/gate.rs::show_gate, gate_lines + src/tui/mod.rs::attach
+internal/run/gate_attach_unix_test.go	221	TestRealAttachReadsGateFixAndCheckLogs	Prueba	tests/screens/gates.rs	test_real_attach_reads_gate_fix_and_check_logs		src/tui/gate.rs::activities, gate_lines
+internal/run/gate_attach_unix_test.go	278	TestRealAttachKeepsGateFindingPaths	Prueba	tests/screens/gates.rs	test_real_attach_keeps_gate_finding_paths		src/tui/gate.rs::activities, gate_lines
+internal/run/gate_attach_unix_test.go	327	TestRealAttachFoldsGateReports	Prueba	tests/screens/gates.rs	test_real_attach_folds_gate_reports		src/tui/gate.rs::show_gate, gate_lines + src/tui/mod.rs::attach
+internal/run/gate_attach_unix_test.go	430	TestRealAttachScrollsTheFullGateLog	Prueba	tests/screens/gates.rs	test_real_attach_scrolls_the_full_gate_log		src/tui/gate.rs::show_gate, gate_lines + src/tui/mod.rs::attach
+internal/run/gate_attach_unix_test.go	483	TestRealAttachKeepsGateLogPosition	Prueba	tests/screens/gates.rs	test_real_attach_keeps_gate_log_position		src/tui/gate.rs::activities, gate_lines
+internal/run/gate_attach_unix_test.go	554	TestRealAttachShowsGateFindingsWithoutLogLines	Prueba	tests/screens/gates.rs	test_real_attach_shows_gate_findings_without_log_lines		src/tui/gate.rs::show_gate, gate_lines + src/tui/mod.rs::attach
+internal/run/gate_attach_unix_test.go	580	TestRealAttachWithoutAGateQuitsAtTheEnd	Prueba	tests/screens/gates.rs	test_real_attach_without_a_gate_quits_at_the_end		src/tui/gate.rs::show_gate, gate_lines + src/tui/mod.rs::attach
+internal/run/gate_footer_unix_test.go	19	TestRealAttachFooterAnswersTheGate	Prueba	tests/screens/gates.rs	test_real_attach_footer_answers_the_gate		src/tui/gate.rs::gate_keys, gate_key + src/tui/view.rs::footer
+internal/run/gate_footer_unix_test.go	149	TestRealAttachFooterKeepsNavigation	Prueba	tests/screens/gates.rs	test_real_attach_footer_keeps_navigation		src/tui/gate.rs::gate_keys, gate_key + src/tui/view.rs::footer
+internal/run/gate_footer_unix_test.go	198	TestRealAttachFooterAnswersStatusQuestions	Prueba	tests/screens/gates.rs	test_real_attach_footer_answers_status_questions		src/tui/gate.rs::gate_keys, gate_key + src/tui/view.rs::footer
+internal/run/harness_config_unix_test.go	16	TestHarnessArgsComeFromConfig	Prueba	tests/workers/policy.rs	test_harness_args_come_from_config		src/config.rs::parse + src/agent.rs::argv
+internal/run/hello_test.go	12	TestHelloFailsOnCursorErrorResultAfterOK	Prueba	tests/workers/reach.rs	test_hello_fails_on_cursor_error_result_after_ok		src/commands.rs::doctor + src/agent.rs::hello
+internal/run/installed_texts_unix_test.go	14	TestWorkerBriefComesFromInstalledFile	Prueba	tests/engine/brief.rs	test_worker_brief_comes_from_installed_file		src/engine.rs::contract + src/brief.rs::render
+internal/run/interrupted_decision_unix_test.go	11	TestRealAttachEndsAfterDecisionServerDies	Prueba	tests/screens/stop.rs	test_real_attach_ends_after_decision_server_dies		src/tui/mod.rs::input + src/server.rs::handle
+internal/run/interrupted_decision_unix_test.go	77	TestRealAttachClearsInterruptedDeliveryDecision	Prueba	tests/screens/stop.rs	test_real_attach_clears_interrupted_delivery_decision		src/tui/mod.rs::input + src/server.rs::handle
+internal/run/kept_clone_unix_test.go	16	TestKeptCloneIsRemovedOnceItsPRCloses	Prueba	tests/workers/kept.rs	test_kept_clone_is_removed_once_its_pr_closes		src/delivery.rs::sweep, release
+internal/run/kept_clone_unix_test.go	42	TestKeptCloneIsRecheckedAtRunEnd	Prueba	tests/workers/kept.rs	test_kept_clone_is_rechecked_at_run_end		src/delivery.rs::sweep, release
+internal/run/kept_clone_unix_test.go	55	TestSkippedDeliveryKeepsClone	Prueba	tests/workers/kept.rs	test_skipped_delivery_keeps_clone	#820	src/engine.rs::execute + src/server.rs
+internal/run/kept_clone_unix_test.go	73	TestSkippedDeliveryKeepsCloneAfterFailedChecks	Prueba	tests/workers/kept.rs	test_skipped_delivery_keeps_clone_after_failed_checks	#820	src/engine.rs::execute + src/server.rs
+internal/run/kept_clone_unix_test.go	82	TestKeptCloneSweepPreservesPendingAndResumableDelivery	Prueba	tests/workers/kept.rs	test_kept_clone_sweep_preserves_pending_and_resumable_delivery		src/delivery.rs::sweep, release
+internal/run/kept_clone_unix_test.go	129	TestKeptCloneSweepRemovesResumedCloneWithoutRemovingOriginal	Prueba	tests/workers/kept.rs	test_kept_clone_sweep_removes_resumed_clone_without_removing_original		src/delivery.rs::sweep, release
+internal/run/kept_clone_unix_test.go	169	TestKeptCloneSweepPreservesUnidentifiedLegacyRun	Prueba	tests/workers/kept.rs	test_kept_clone_sweep_preserves_unidentified_legacy_run		src/delivery.rs::sweep, release
+internal/run/kept_clone_unix_test.go	210	TestKeptCloneSweepPreservesDeliveryThatStopsDuringSweep	Prueba	tests/workers/kept.rs	test_kept_clone_sweep_preserves_delivery_that_stops_during_sweep		src/delivery.rs::sweep, release
+internal/run/kept_clone_unix_test.go	273	TestKeptCloneSweepRecordsErrorsAndKeepsWork	Prueba	tests/workers/kept.rs	test_kept_clone_sweep_records_errors_and_keeps_work		src/delivery.rs::sweep, release
+internal/run/limits_unix_test.go	17	TestLimitsComeFromConfig	Prueba	tests/policy/limits.rs	test_limits_come_from_config		src/config.rs::validate_limits
+internal/run/log_box_unix_test.go	25	TestRealATMLogHeaderAndFoldWithThirtyCheckLines	Prueba	tests/screens/logs.rs	test_real_atm_log_header_and_fold_with_thirty_check_lines		src/tui/activity.rs::log_lines + src/tui/pane.rs::scroll
+internal/run/log_box_unix_test.go	54	TestRealATMLogScrollHoldsAcrossEviction	Prueba	tests/screens/logs.rs	test_real_atm_log_scroll_holds_across_eviction		src/tui/activity.rs::log_lines + src/tui/pane.rs::scroll
+internal/run/log_box_unix_test.go	108	TestRealATMLogFenceContextSurvivesEviction	Prueba	tests/screens/logs.rs	test_real_atm_log_fence_context_survives_eviction		src/tui/activity.rs::log_lines + src/tui/pane.rs::scroll
+internal/run/log_box_unix_test.go	198	TestRealATMFoldedRowsRenderMarkdown	Prueba	tests/screens/logs.rs	test_real_atm_folded_rows_render_markdown		src/tui/activity.rs::log_lines + src/tui/pane.rs::scroll
+internal/run/lost_tests_unix_test.go	16	TestRunFailsChecksWhenATestFileLosesTests	Prueba	tests/engine/inventory.rs	test_run_fails_checks_when_a_test_file_loses_tests		src/config/changes.rs::check_changes + src/checks.rs::checks
+internal/run/lost_tests_unix_test.go	93	TestRunLostTestsAfterDeliveryCommitAndResume	Prueba	tests/engine/inventory.rs	test_run_lost_tests_after_delivery_commit_and_resume		src/config/changes.rs::check_changes + src/checks.rs::checks
+internal/run/machine_repo_unix_test.go	13	TestMachineRepoConfigRunsWithoutCommittedConfig	Prueba	tests/policy/rules.rs	test_machine_repo_config_runs_without_committed_config		src/config.rs::parse
+internal/run/machine_repo_unix_test.go	74	TestMachineRepoConfigRejectsMissingOrInvalidEntries	Prueba	tests/policy/rules.rs	test_machine_repo_config_rejects_missing_or_invalid_entries		src/config.rs::parse
+internal/run/no_time_cap_unix_test.go	25	TestHungAgentAsks	Prueba	tests/workers/processes.rs	test_hung_agent_asks		src/agent/process.rs::activity, execute
+internal/run/no_time_cap_unix_test.go	90	TestWorkingAgentIsNotCut	Prueba	tests/workers/processes.rs	test_working_agent_is_not_cut		src/agent/process.rs::activity, execute
+internal/run/no_time_cap_unix_test.go	100	TestPartialOutputIsNotSilence	Prueba	tests/workers/processes.rs	test_partial_output_is_not_silence		src/agent/process.rs::activity, execute
+internal/run/no_time_cap_unix_test.go	121	TestLowCPUChildIsNotCut	Prueba	tests/workers/processes.rs	test_low_cpu_child_is_not_cut		src/agent/process.rs::activity, execute
+internal/run/no_time_cap_unix_test.go	190	TestActivityObservationFailuresDoNotStopWork	Prueba	tests/workers/processes.rs	test_activity_observation_failures_do_not_stop_work		src/agent/process.rs::activity, execute
+internal/run/one_key_line_unix_test.go	16	TestRealAttachShowsOneKeyLine	Prueba	tests/screens/gates.rs	test_real_attach_shows_one_key_line		src/tui/gate.rs::show_gate, gate_lines + src/tui/mod.rs::attach
+internal/run/opencode2_unix_test.go	76	TestRunOpenCode2Compatibility	Prueba	tests/workers/policy.rs	test_run_open_code2_compatibility		src/config.rs::parse + src/agent.rs::argv
+internal/run/output_check_test.go	10	TestOutputEventNamesItsCommand	Prueba	tests/engine/delivery.rs	test_output_event_names_its_command		src/delivery.rs::run
+internal/run/output_check_unix_test.go	16	TestRunFollowOutputNamesItsCommand	Prueba	tests/engine/delivery.rs	test_run_follow_output_names_its_command		src/cli.rs::execute + src/server.rs::call, attach
+internal/run/own_delivery_unix_test.go	45	TestOwnDeliveryLineLaunchesTheGate	Prueba	tests/engine/delivery.rs	test_own_delivery_line_launches_the_gate		src/delivery.rs::run
+internal/run/own_proof_unix_test.go	24	TestOwnProofDoesNotReuseCachedResult	Prueba	tests/engine/proof.rs	test_own_proof_does_not_reuse_cached_result	El programa auxiliar del caso se compila con rustc.	src/checks.rs::checks
+internal/run/pi_rpc_test.go	7	TestPiCountsOnlyTheCompactionsThatCompacted	Prueba	src/agent/twins.rs	test_pi_counts_only_the_compactions_that_compacted		src/agent/stream.rs::reply, pi_reply
+internal/run/ponytail_attempts_unix_test.go	19	TestRealScreenKeepsEverySlopCheckAttempt	Prueba	tests/screens/slop.rs	test_real_screen_keeps_every_slop_check_attempt		src/tui/view.rs::finding_rows, view + src/tui/model.rs::apply
+internal/run/ponytail_config_unix_test.go	16	TestPonytailOffByConfig	Prueba	tests/policy/ponytail_real.rs	test_ponytail_off_by_config		src/ponytail.rs::run, apply
+internal/run/ponytail_cuts_unix_test.go	13	TestRealScreenShowsAFailedToolCall	Prueba	tests/policy/display.rs	test_real_screen_shows_a_failed_tool_call		src/tui/mod.rs::show + src/tui/view.rs::view
+internal/run/ponytail_cuts_unix_test.go	34	TestRealRunRestoresIgnoredFiles	Prueba	tests/policy/ponytail_real.rs	test_real_run_restores_ignored_files		src/ponytail.rs::run, apply
+internal/run/ponytail_ignored_unix_test.go	14	TestPonytailCutKeptWhenItsCommandsLeaveIgnoredFiles	Prueba	tests/policy/ponytail_real.rs	test_ponytail_cut_kept_when_its_commands_leave_ignored_files		src/ponytail.rs::run, apply
+internal/run/ponytail_phases_unix_test.go	20	TestRealScreenShowsSlopDetectorPhases	Prueba	tests/screens/slop.rs	test_real_screen_shows_slop_detector_phases		src/tui/view.rs::finding_rows, view + src/tui/model.rs::apply
+internal/run/ponytail_phases_unix_test.go	61	TestRealScreenPreservesSpecificSlopRejection	Prueba	tests/screens/slop.rs	test_real_screen_preserves_specific_slop_rejection		src/tui/view.rs::finding_rows, view + src/tui/model.rs::apply
+internal/run/ponytail_phases_unix_test.go	98	TestRealScreenShowsFullSlopRestoration	Prueba	tests/screens/slop.rs	test_real_screen_shows_full_slop_restoration		src/tui/view.rs::finding_rows, view + src/tui/model.rs::apply
+internal/run/ponytail_phases_unix_test.go	179	TestRealScreenShowsCompleteSlopReferences	Prueba	tests/screens/slop.rs	test_real_screen_shows_complete_slop_references		src/tui/view.rs::finding_rows, view + src/tui/model.rs::apply
+internal/run/ponytail_real_unix_test.go	28	TestRealPonytailKeepsACutThatQuotesTheIssue	Prueba	tests/policy/ponytail_real.rs	test_real_ponytail_keeps_a_cut_that_quotes_the_issue	La comprobación del par x.go e y.go y del registro YAML se ejecuta en Rust.	src/ponytail.rs::run, apply
+internal/run/ponytail_restore_row_unix_test.go	15	TestRealPonytailRestorationIsOneRow	Prueba	tests/screens/slop.rs	test_real_ponytail_restoration_is_one_row		src/tui/view.rs::finding_rows, view + src/tui/model.rs::apply
+internal/run/ponytail_rules_unix_test.go	30	TestPonytailRulesComeFromConfig	Prueba	tests/policy/ponytail_real.rs	test_ponytail_rules_come_from_config		src/ponytail.rs::run, apply
+internal/run/ponytail_scroll_unix_test.go	18	TestRealScreenScrollsEverySlopFinding	Prueba	tests/screens/slop.rs	test_real_screen_scrolls_every_slop_finding		src/tui/view.rs::finding_rows, view + src/tui/model.rs::apply
+internal/run/ponytail_scroll_unix_test.go	126	TestRealFindingsFocusFollowsVisibility	Prueba	tests/screens/slop.rs	test_real_findings_focus_follows_visibility		src/tui/view.rs::finding_rows, view + src/tui/model.rs::apply
+internal/run/ponytail_test.go	29	TestRunPonytailFollowsTheChecks	Prueba	tests/policy/ponytail.rs	test_run_ponytail_follows_the_checks		src/ponytail.rs::run, apply
+internal/run/ponytail_test.go	66	TestRunSkipsPonytailWhenAChecksFails	Prueba	tests/policy/ponytail.rs	test_run_skips_ponytail_when_a_checks_fails		src/ponytail.rs::run, apply
+internal/run/ponytail_test.go	83	TestRunDiesWhenThePonytailAgentFails	Prueba	tests/policy/ponytail.rs	test_run_dies_when_the_ponytail_agent_fails		src/ponytail.rs::run, apply
+internal/run/ponytail_test.go	185	TestPonytailKeepsAShorterGreenCut	Prueba	tests/policy/ponytail.rs	test_ponytail_keeps_a_shorter_green_cut		src/ponytail.rs::judge, apply
+internal/run/ponytail_test.go	229	TestTombstonesNameNoProducer	Prueba	tests/policy/ponytail.rs	test_tombstones_name_no_producer		src/ponytail.rs::tombstones
+internal/run/ponytail_test.go	254	TestReproveFailsWhenAPriorUnitTestCommits	Prueba	tests/policy/ponytail.rs	test_reprove_fails_when_a_prior_unit_test_commits		src/ponytail.rs::reprove
+internal/run/ponytail_test.go	268	TestReproveHidesATMFromAnEarlierUnit	Prueba	tests/policy/ponytail.rs	test_reprove_hides_atm_from_an_earlier_unit		src/ponytail.rs::reprove
+internal/run/ponytail_test.go	285	TestPonytailDiscardsCutWhenAChainedUnitChangesEarlierTest	Prueba	tests/policy/ponytail.rs	test_ponytail_discards_cut_when_a_chained_unit_changes_earlier_test		src/ponytail.rs::judge, apply
+internal/run/ponytail_test.go	307	TestPonytailDiscardsACutThatDoesNotHold	Prueba	tests/policy/ponytail.rs	test_ponytail_discards_a_cut_that_does_not_hold		src/ponytail.rs::judge, apply
+internal/run/ponytail_test.go	366	TestPonytailKeepsACutUnderTheDeliveryRules	Prueba	tests/policy/ponytail.rs	test_ponytail_keeps_a_cut_under_the_delivery_rules		src/ponytail.rs::judge, apply
+internal/run/ponytail_test.go	385	TestPonytailLeavesNoCommitWhenAHookRefusesTheCut	Prueba	tests/policy/ponytail.rs	test_ponytail_leaves_no_commit_when_a_hook_refuses_the_cut		src/ponytail.rs::run, apply
+internal/run/ponytail_test.go	416	TestPonytailDiesWithoutTheRepositoryIdentityBeforeCommitting	Prueba	tests/policy/ponytail.rs	test_ponytail_dies_without_the_repository_identity_before_committing		src/ponytail.rs::run, apply
+internal/run/ponytail_test.go	449	TestPonytailRestoresRejectedTestBytes	Prueba	tests/policy/ponytail.rs	test_ponytail_restores_rejected_test_bytes		src/ponytail.rs::run, apply
+internal/run/ponytail_test.go	477	TestPonytailJudgesACutPerFile	Prueba	tests/policy/ponytail.rs	test_ponytail_judges_a_cut_per_file		src/ponytail.rs::judge, apply
+internal/run/ponytail_test.go	563	TestPonytailKeepsACutThatQuotesTheIssue	Prueba	tests/policy/ponytail.rs	test_ponytail_keeps_a_cut_that_quotes_the_issue		src/ponytail.rs::judge, apply
+internal/run/ponytail_test.go	598	TestPonytailJudgesDependentCutsTogether	Prueba	tests/policy/ponytail.rs	test_ponytail_judges_dependent_cuts_together	El auxiliar Rust analiza las llamadas y los parámetros de x.go e y.go.	src/ponytail.rs::judge, apply
+internal/run/ponytail_test.go	702	TestPonytailBriefNamesTheFrozenTest	Prueba	tests/policy/ponytail.rs	test_ponytail_brief_names_the_frozen_test		src/ponytail.rs::run, apply
+internal/run/preflight_compile_unix_test.go	15	TestPreflightRefusesWhenTestsDoNotCompile	Prueba	tests/engine/preflight.rs	test_preflight_refuses_when_tests_do_not_compile		src/preflight.rs::prepare
+internal/run/preflight_unix_test.go	20	TestPreflight	Prueba	tests/engine/preflight.rs	test_preflight		src/preflight.rs::prepare
+internal/run/procsubst_unix_test.go	16	TestRealRunProcessSubstitutionDoesNotCrashBackground	Prueba	tests/workers/reach.rs	test_real_run_process_substitution_does_not_crash_background		src/agent/guard.rs::check, reach
+internal/run/procsubst_unix_test.go	54	TestRealRunsCheckShellCommandsAtOnce	Prueba	tests/workers/reach.rs	test_real_runs_check_shell_commands_at_once		src/agent/guard.rs::check, reach
+internal/run/procsubst_unix_test.go	82	TestRealRunProcessSubstitutionKeepsCloneBoundary	Prueba	tests/workers/reach.rs	test_real_run_process_substitution_keeps_clone_boundary		src/agent/guard.rs::check, reach
+internal/run/rename_test_cuts_unix_test.go	11	TestRunHelperCutAfterRenamePreservesTestRequirement	Prueba	tests/engine/inventory.rs	test_run_helper_cut_after_rename_preserves_test_requirement		src/config/changes.rs::check_changes + src/checks.rs::checks
+internal/run/repo_template_test.go	13	TestRepoTemplateCommitDoesNotStartMaintenance	Prueba	tests/engine.rs	test_repo_template_commit_does_not_start_maintenance		tests/common/mod.rs::dated
+internal/run/report_ponytail_test.go	14	TestPonytailDecisionPersistsInReport	Prueba	tests/policy/ponytail.rs	test_ponytail_decision_persists_in_report		src/ponytail.rs::run, apply
+internal/run/report_ponytail_test.go	59	TestPonytailRejectedFilesInReport	Prueba	tests/policy/ponytail.rs	test_ponytail_rejected_files_in_report		src/ponytail.rs::run, apply
+internal/run/report_rejection_test.go	15	TestReportRejectionPersistsAcrossConsumers	Prueba	tests/workers/reports.rs	test_report_rejection_persists_across_consumers	Rust entrega el valor missing a Checks si también se rechaza el segundo informe del agente.	src/agent.rs::run, report_call
+internal/run/report_rejection_test.go	150	TestReportReturnWithoutNativeSession	Prueba	tests/workers/reports.rs	test_report_return_without_native_session		src/agent.rs::run, report_call
+internal/run/report_rejection_test.go	168	TestReportReturnUsesNativeSession	Prueba	tests/workers/reports.rs	test_report_return_uses_native_session		src/agent.rs::run, report_call
+internal/run/report_return_test.go	34	TestRejectedReportIsReturnedOnce	Prueba	tests/workers/reports.rs	test_rejected_report_is_returned_once		src/agent.rs::run, report_call
+internal/run/report_return_test.go	115	TestMissingReportWithoutSessionReachesChecks	Prueba	tests/workers/reports.rs	test_missing_report_without_session_reaches_checks		src/agent.rs::run, report_call
+internal/run/report_return_test.go	125	TestResumeKeepsMissingReport	Prueba	tests/workers/reports.rs	test_resume_keeps_missing_report		src/agent.rs::run, report_call
+internal/run/report_rows_unix_test.go	23	TestRealScreenShowsTheReportAsRows	Prueba	tests/screens/reports.rs	test_real_screen_shows_the_report_as_rows		src/tui/activity.rs::report_lines + src/tui/view.rs::view
+internal/run/report_rows_unix_test.go	158	TestRealScreenReportScopeAndMarkdown	Prueba	tests/screens/reports.rs	test_real_screen_report_scope_and_markdown		src/tui/activity.rs::report_lines + src/tui/view.rs::view
+internal/run/report_rows_unix_test.go	283	TestRealScreenFinalReportKeyboardScrollDuringChecks	Prueba	tests/screens/reports.rs	test_real_screen_final_report_keyboard_scroll_during_checks		src/tui/activity.rs::report_lines + src/tui/view.rs::view
+internal/run/report_test.go	18	TestHuman	Prueba	src/main.rs	test_human		src/app.rs::human
+internal/run/report_test.go	45	TestRunStopsAndReports	Prueba	tests/engine/reports.rs	test_run_stops_and_reports		src/engine.rs::node, write
+internal/run/report_test.go	137	TestRunningNodeIsPersistedWithStartedAt	Prueba	tests/engine/reports.rs	test_running_node_is_persisted_with_started_at		src/engine.rs::node, write
+internal/run/report_test.go	254	TestTimeoutsUseTheFormatter	Prueba	tests/engine/reports.rs	test_timeouts_use_the_formatter		src/checks.rs::helper + src/app.rs::human
+internal/run/report_units_test.go	98	TestReportKeepsWhenEveryNodeTrialAndCommandStartedAndTook	Prueba	tests/engine/reports.rs	test_report_keeps_when_every_node_trial_and_command_started_and_took		src/engine.rs::node, write
+internal/run/report_units_test.go	262	TestReportKeepsEveryUnitTheReproofsAndTheInstall	Prueba	tests/engine/reports.rs	test_report_keeps_every_unit_the_reproofs_and_the_install		src/engine.rs::node, write
+internal/run/resolves_red_unix_test.go	13	TestChecksResolvesRedBeforeAsking	Prueba	tests/engine/decision.rs	test_checks_resolves_red_before_asking		src/engine.rs::decide, resolve
+internal/run/resume_config_unix_test.go	10	TestResumeReadsConfigAtSavedBase	Prueba	tests/engine/decision.rs	test_resume_reads_config_at_saved_base		src/preflight.rs::resume, prepare + src/config.rs::parse
+internal/run/run_process_ends_unix_test.go	14	TestRunProcessEndsWhenTheRunEnds	Prueba	tests/screens/gates.rs	test_run_process_ends_when_the_run_ends		src/tui/gate.rs::show_gate, gate_lines + src/tui/mod.rs::attach
+internal/run/run_skip_unix_test.go	21	TestRunSkipFlag	Prueba	tests/engine/follow.rs	test_run_skip_flag		src/cli.rs::run_flags + src/engine.rs::pipeline
+internal/run/run_skip_unix_test.go	125	TestRunSkipFlagUnknownStep	Prueba	tests/engine/follow.rs	test_run_skip_flag_unknown_step		src/cli.rs::run_flags + src/engine.rs::pipeline
+internal/run/run_skip_unix_test.go	145	TestRunSkipFlagDeliveryNeedsItsCommand	Prueba	tests/engine/follow.rs	test_run_skip_flag_delivery_needs_its_command		src/cli.rs::run_flags + src/engine.rs::pipeline
+internal/run/run_test.go	30	TestMain	Preparación del paquete	tests/common/mod.rs	Repo::new	Cada repositorio usa el mismo agente falso compilado por Cargo bajo cada nombre.	tests/support/fakeagent/main.rs::main
+internal/run/run_test.go	280	TestRunReadsIssueFile	Prueba	tests/engine.rs	test_run_reads_issue_file		src/engine.rs::issue
+internal/run/run_test.go	305	TestRunReadsGitHubIssueFromOrigin	Prueba	tests/engine.rs	test_run_reads_git_hub_issue_from_origin		src/engine.rs::issue
+internal/run/run_test.go	322	TestRunReadsFlagsAfterTheIssue	Prueba	tests/engine.rs	test_run_reads_flags_after_the_issue		src/cli.rs::run_flags
+internal/run/run_test.go	337	TestRunDiesWhenIssueIsUnusable	Prueba	tests/engine.rs	test_run_dies_when_issue_is_unusable		src/engine.rs::issue
+internal/run/run_test.go	382	TestRunNumberNeedsGitHubOrigin	Prueba	tests/engine.rs	test_run_number_needs_git_hub_origin		src/engine.rs::issue
+internal/run/run_test.go	390	TestRunDiesOnIncompleteConfigBeforeReadingIssue	Prueba	tests/engine.rs	test_run_dies_on_incomplete_config_before_reading_issue		src/config.rs::parse
+internal/run/run_test.go	403	TestFakeAgentBuiltOnce	Prueba	tests/engine.rs	test_fake_agent_built_once		tests/common/mod.rs::dated
+internal/run/run_test.go	430	TestRepoTemplate	Prueba	tests/engine.rs	test_repo_template		tests/common/mod.rs::dated
+internal/run/run_waiting_answer_unix_test.go	13	TestRunRefusesIssueWithRunWaitingForAnswer	Prueba	tests/engine/decision.rs	test_run_refuses_issue_with_run_waiting_for_answer		src/server.rs::start
+internal/run/sandbox_unix_test.go	20	TestWorkerWritesOutsideTheCloneAsConfigured	Prueba	tests/workers/policy.rs	test_worker_writes_outside_the_clone_as_configured		src/agent/guard.rs::check + src/config.rs::parse
+internal/run/sandbox_unix_test.go	55	TestInstalledWorkerWritePolicy	Prueba	tests/workers/policy.rs	test_installed_worker_write_policy		src/agent/guard.rs::check + src/config.rs::parse
+internal/run/sandbox_unix_test.go	87	TestMachineConfigSetsThePolicy	Prueba	tests/workers/policy.rs	test_machine_config_sets_the_policy		src/agent/guard.rs::check + src/config.rs::parse
+internal/run/scratch_fix_unix_test.go	12	TestFixTurnStartsWithReadOnlyFilesInScratch	Prueba	tests/workers/resume.rs	test_fix_turn_starts_with_read_only_files_in_scratch		src/agent/scratch.rs::clear + src/engine.rs::resolve
+internal/run/screen_live_unix_test.go	24	TestRealAttachShowsEveryRunningStep	Prueba	tests/screens/live.rs	test_real_attach_shows_every_running_step		src/tui/mod.rs::show + src/tui/view.rs::view
+internal/run/screen_live_unix_test.go	54	TestRealAttachNamesAgentSettings	Prueba	tests/screens/live.rs	test_real_attach_names_agent_settings		src/tui/mod.rs::show + src/tui/view.rs::view
+internal/run/screen_live_unix_test.go	74	TestRealAttachRowsNameTheirAgent	Prueba	tests/screens/live.rs	test_real_attach_rows_name_their_agent		src/tui/mod.rs::show + src/tui/view.rs::view
+internal/run/screen_live_unix_test.go	169	TestRealScreenFoldsTheTitle	Prueba	tests/screens/live.rs	test_real_screen_folds_the_title		src/tui/mod.rs::show + src/tui/view.rs::view
+internal/run/screen_live_unix_test.go	245	TestRealAttachWrapsAndFoldsIssueTitle	Prueba	tests/screens/live.rs	test_real_attach_wraps_and_folds_issue_title		src/tui/mod.rs::show + src/tui/view.rs::view
+internal/run/screen_quit_unix_test.go	19	TestRealRunScreenQuitsWhenTheRunEnds	Prueba	tests/screens/live.rs	test_real_run_screen_quits_when_the_run_ends		src/tui/mod.rs::show + src/tui/view.rs::view
+internal/run/screen_quit_unix_test.go	91	TestRealAttachWithoutARun	Prueba	tests/screens/live.rs	test_real_attach_without_a_run		src/tui/mod.rs::attach
+internal/run/screen_quit_unix_test.go	113	TestRealDoctorReadsTheMachineConfig	Prueba	tests/screens/live.rs	test_real_doctor_reads_the_machine_config		src/commands.rs::doctor
+internal/run/screen_quit_unix_test.go	142	TestRealAttachIgnoresUnknownSteps	Prueba	tests/screens/live.rs	test_real_attach_ignores_unknown_steps		src/tui/mod.rs::show + src/tui/view.rs::view
+internal/run/screen_test.go	61	TestRunTellsAWatchingScreenWhatItsAgentAndChecksDo	Prueba	tests/screens/worker.rs	test_run_tells_a_watching_screen_what_its_agent_and_checks_do		src/tui/model.rs::apply + src/tui/view.rs::view
+internal/run/screen_test.go	119	TestOnlyTheAgentMessageIsShownInACombinedStream	Prueba	src/agent/stream/screen.rs	test_only_the_agent_message_is_shown_in_a_combined_stream		src/agent/stream.rs::observe
+internal/run/screen_test.go	181	TestIntermediateJSONMessagesRemainWholeForEveryHarness	Prueba	src/agent/stream/screen.rs	test_intermediate_json_messages_remain_whole_for_every_harness		src/agent/stream.rs::observe
+internal/run/screen_test.go	218	TestClaudeFinalReportSplitAcrossTextBlocks	Prueba	src/agent/stream/screen.rs	test_claude_final_report_split_across_text_blocks		src/agent/stream.rs::observe
+internal/run/screen_test.go	245	TestRunTellsAWatchingScreenPathsRelativeToTheClone	Prueba	tests/screens/worker.rs	test_run_tells_a_watching_screen_paths_relative_to_the_clone		src/tui/model.rs::apply + src/tui/view.rs::view
+internal/run/screen_test.go	275	TestRunRelativizesNativeAndSlashClonePaths	Prueba	src/agent/stream/screen.rs	test_run_relativizes_native_and_slash_clone_paths		src/agent/stream.rs::relative
+internal/run/serve_column_unix_test.go	16	TestServeNamesItsVersionOnTheRunAndInRuns	Prueba	tests/engine/background.rs	test_serve_names_its_version_on_the_run_and_in_runs		src/server.rs::serve, start
+internal/run/serve_version_unix_test.go	20	TestLauncherRejectsAnUnpatchedServeOfAnotherVersion	Prueba	tests/engine/background.rs	test_launcher_rejects_an_unpatched_serve_of_another_version	La versión A se compila en un árbol privado sin la comprobación de versión del cliente.	src/server.rs::serve, start
+internal/run/set_flag_unix_test.go	12	TestSetFlagOverridesThePolicyForOneRun	Prueba	tests/policy/rules.rs	test_set_flag_overrides_the_policy_for_one_run		src/config.rs::parse
+internal/run/slopslint_unix_test.go	11	TestRunSignsSlopslintOnDarwin	Prueba	tests/engine/inventory.rs	test_run_signs_slopslint_on_darwin		src/checks.rs::checks + scripts/slopslint.sh
+internal/run/status_waiting_unix_test.go	16	TestStatusListsRunWaitingForAnswer	Prueba	tests/engine/decision.rs	test_status_lists_run_waiting_for_answer		src/cli.rs::listing + src/server.rs::handle
+internal/run/status_waiting_unix_test.go	39	TestPlanCountsRunWaitingForAnswerAsWorking	Prueba	tests/engine/decision.rs	test_plan_counts_run_waiting_for_answer_as_working		src/commands/plan.rs::read
+internal/run/steer_screen_unix_test.go	19	TestSteerShownOnTheRunScreen	Prueba	tests/screens/worker.rs	test_steer_shown_on_the_run_screen		src/tui/model.rs::apply + src/tui/view.rs::view
+internal/run/steer_unix_test.go	74	TestSteerDeliversToAPiWorker	Prueba	tests/workers/steer.rs	test_steer_delivers_to_a_pi_worker		src/server.rs::handle + src/agent/process.rs::steer
+internal/run/steer_unix_test.go	141	TestSteerRefusedOnOtherHarnesses	Prueba	tests/workers/steer.rs	test_steer_refused_on_other_harnesses		src/server.rs::handle + src/agent/process.rs::steer
+internal/run/steer_unix_test.go	178	TestSteerPiSettles	Prueba	tests/workers/steer.rs	test_steer_pi_settles		src/server.rs::handle + src/agent/process.rs::steer
+internal/run/steer_unix_test.go	248	TestSteerNeverDropsAMessage	Prueba	tests/workers/steer.rs	test_steer_never_drops_a_message		src/server.rs::handle + src/agent/process.rs::steer
+internal/run/stop_unix_test.go	169	TestStopRunOnTheScreen	Prueba	tests/screens/stop.rs	test_stop_run_on_the_screen		src/tui/mod.rs::input + src/server.rs::handle
+internal/run/stop_unix_test.go	250	TestStopRunFromAScript	Prueba	tests/screens/stop.rs	test_stop_run_from_a_script		src/tui/mod.rs::input + src/server.rs::handle
+internal/run/stop_unix_test.go	281	TestStopRunRefusedWhileItWaits	Prueba	tests/screens/stop.rs	test_stop_run_refused_while_it_waits		src/tui/mod.rs::input + src/server.rs::handle
+internal/run/summary_review_test.go	9	TestToolSummaryPreservesAnEmptyFirstLine	Prueba	src/agent/twins.rs	test_tool_summary_preserves_an_empty_first_line		src/agent/stream.rs::observe
+internal/run/summary_test.go	6	TestToolCallsEndWithTheFirstLineOfTheirOutput	Prueba	src/agent/twins.rs	test_tool_calls_end_with_the_first_line_of_their_output		src/agent/stream.rs::observe
+internal/run/system_prompt_unix_test.go	18	TestWorkerGetsTheRunSystemPrompt	Prueba	tests/workers/texts.rs	test_worker_gets_the_run_system_prompt		src/brief.rs::texts + src/agent.rs::prepare
+internal/run/test_inventory_unix_test.go	12	TestRunTestInventoryIgnoresNonSubtestCalls	Prueba	tests/engine/inventory.rs	test_run_test_inventory_ignores_non_subtest_calls		src/config/changes.rs::check_changes + src/checks.rs::checks
+internal/run/test_inventory_unix_test.go	18	TestKept	Texto de prueba	tests/engine/inventory.rs	test_run_test_inventory_ignores_non_subtest_calls	Función dentro de una cadena Go. La prueba Rust usa el campo tests de tests/data/run/inventory.json.	src/config/changes.rs::check_changes + src/checks.rs::checks
+internal/run/text_overrides_unix_test.go	49	TestRunTextOverrides	Prueba	tests/workers/texts.rs	test_run_text_overrides		src/brief.rs::texts + src/agent.rs::prepare
+internal/run/unmade_install_test.go	7	TestInstallSeesIgnoredFilesAsBeforeRecordedThem	Prueba	tests/engine/restore.rs	test_install_sees_ignored_files_as_before_recorded_them		src/checks.rs::before, ignored, checks
+internal/run/unmade_live_test.go	11	TestChecksRestoresIgnoredBytesBeforeInstall	Prueba	tests/engine/restore.rs	test_checks_restores_ignored_bytes_before_install		src/checks.rs::before, ignored, checks
+internal/run/unmade_nested_live_test.go	11	TestChecksNestedInstallPreservesBytesAndGitData	Prueba	tests/engine/restore.rs	test_checks_nested_install_preserves_bytes_and_git_data		src/checks.rs::before, ignored, checks
+internal/run/unmade_nested_test.go	7	TestInstallSeesIgnoredNestedRepositoryAsBeforeRecordedIt	Prueba	tests/engine/restore.rs	test_install_sees_ignored_nested_repository_as_before_recorded_it		src/checks.rs::before, ignored, checks
+internal/run/unmade_nested_test.go	17	TestUnmadeWithNoRemainingNestedRepositories	Prueba	tests/engine/restore.rs	test_unmade_with_no_remaining_nested_repositories		src/checks.rs::before, ignored, checks
+internal/run/unmade_test.go	55	TestUnmadeKeepsWhatWasAndRemovesWhatIsNew	Prueba	tests/engine/restore.rs	test_unmade_keeps_what_was_and_removes_what_is_new		src/checks.rs::before, ignored, checks
+internal/run/unmade_test.go	73	TestUnmadeFailureBlocksInstallAndProof	Prueba	tests/engine/restore.rs	test_unmade_failure_blocks_install_and_proof		src/checks.rs::before, ignored, checks
+internal/run/whole_pipeline_unix_test.go	14	TestRealScreenShowsTheWholePipelineFromTheStart	Prueba	tests/screens/gates.rs	test_real_screen_shows_the_whole_pipeline_from_the_start		src/tui/gate.rs::show_gate, gate_lines + src/tui/mod.rs::attach
+internal/run/whole_pipeline_unix_test.go	95	TestRealScreenUsesRunDeliveryConfig	Prueba	tests/screens/gates.rs	test_real_screen_uses_run_delivery_config		src/tui/gate.rs::show_gate, gate_lines + src/tui/mod.rs::attach
+internal/run/without_followups_unix_test.go	40	TestResumeHistoricalUnit	Prueba	tests/workers/resume.rs	test_resume_historical_unit		src/preflight.rs::resume + src/engine.rs::pipeline
+internal/run/without_types_unix_test.go	17	TestRunWithoutTypesOrRedGreen	Prueba	tests/workers/untyped.rs	test_run_without_types_or_red_green		src/engine.rs::pipeline + src/checks.rs::checks
+internal/run/without_types_unix_test.go	235	TestRunWithNoChangeEndsAfterTheAgent	Prueba	tests/workers/untyped.rs	test_run_with_no_change_ends_after_the_agent		src/engine.rs::pipeline + src/checks.rs::checks
+internal/run/worker_scratch_unix_test.go	15	TestRunRemovesWorkerScratch	Prueba	tests/workers/scratch.rs	test_run_removes_worker_scratch		src/agent/scratch.rs::remove_scratch, sweep
+internal/tui/agent_events_test.go	58	TestAgentBoxRendersRunParserEventGoldens	Prueba	src/tui/twins/agent.rs	test_agent_box_renders_run_parser_event_goldens		src/tui/activity.rs::agent_lines + src/tui/markdown.rs::text
+internal/tui/agent_events_test.go	71	TestAgentBoxRendersCursorToolStartOrder	Prueba	src/tui/twins/agent.rs	test_agent_box_renders_cursor_tool_start_order		src/tui/activity.rs::agent_lines + src/tui/markdown.rs::text
+internal/tui/agent_events_test.go	82	TestAgentBoxRendersTheSameStoryForBothHarnesses	Prueba	src/tui/twins/agent.rs	test_agent_box_renders_the_same_story_for_both_harnesses		src/tui/activity.rs::agent_lines + src/tui/markdown.rs::text
+internal/tui/agent_events_test.go	142	TestAgentBoxRendersMarkdownBold	Prueba	src/tui/twins/agent.rs	test_agent_box_renders_markdown_bold		src/tui/activity.rs::agent_lines + src/tui/markdown.rs::text
+internal/tui/agent_events_test.go	152	TestAgentBoxRendersUnderscoreAndVariableBacktickMarkdown	Prueba	src/tui/twins/agent.rs	test_agent_box_renders_underscore_and_variable_backtick_markdown		src/tui/activity.rs::agent_lines + src/tui/markdown.rs::text
+internal/tui/agent_events_test.go	162	TestAgentBoxRendersNestedAndTripleEmphasis	Prueba	src/tui/twins/agent.rs	test_agent_box_renders_nested_and_triple_emphasis		src/tui/activity.rs::agent_lines + src/tui/markdown.rs::text
+internal/tui/agent_events_test.go	185	TestAgentBoxKeepsFencedMarkdownLiteralAndWrapsAtPanelWidth	Prueba	src/tui/twins/agent.rs	test_agent_box_keeps_fenced_markdown_literal_and_wraps_at_panel_width		src/tui/activity.rs::agent_lines + src/tui/markdown.rs::text
+internal/tui/agent_events_test.go	202	TestAgentBoxRendersAutoLinksAndHTMLSourceInListsAndText	Prueba	src/tui/twins/agent.rs	test_agent_box_renders_auto_links_and_html_source_in_lists_and_text		src/tui/activity.rs::agent_lines + src/tui/markdown.rs::text
+internal/tui/agent_events_test.go	222	TestAgentBoxClassifiesIndentedCodeBeforeListMarkers	Prueba	src/tui/twins/agent.rs	test_agent_box_classifies_indented_code_before_list_markers		src/tui/activity.rs::agent_lines + src/tui/markdown.rs::text
+internal/tui/agent_events_test.go	241	TestAgentBoxPreservesInlineCodeWhitespaceWhenWrapping	Prueba	src/tui/twins/agent.rs	test_agent_box_preserves_inline_code_whitespace_when_wrapping		src/tui/activity.rs::agent_lines + src/tui/markdown.rs::text
+internal/tui/agent_events_test.go	274	TestAgentBoxPreservesCodeSourceWhitespaceAndExpandsTabs	Prueba	src/tui/twins/agent.rs	test_agent_box_preserves_code_source_whitespace_and_expands_tabs		src/tui/activity.rs::agent_lines + src/tui/markdown.rs::text
+internal/tui/agent_events_test.go	290	TestAgentBoxOnlyClosesFenceWithMatchingMarkerAndLength	Prueba	src/tui/twins/agent.rs	test_agent_box_only_closes_fence_with_matching_marker_and_length		src/tui/activity.rs::agent_lines + src/tui/markdown.rs::text
+internal/tui/agent_events_test.go	300	TestAgentBoxRendersMarkdownWithinANarrowPanel	Prueba	src/tui/twins/agent.rs	test_agent_box_renders_markdown_within_a_narrow_panel		src/tui/activity.rs::agent_lines + src/tui/markdown.rs::text
+internal/tui/agent_events_test.go	330	TestAgentBoxDoesNotPassTerminalControlsThrough	Prueba	src/tui/twins/agent.rs	test_agent_box_does_not_pass_terminal_controls_through		src/tui/activity.rs::agent_lines + src/tui/markdown.rs::text
+internal/tui/agent_events_test.go	342	TestAgentBoxDoesNotDecodeMarkdownEntitiesIntoTerminalControls	Prueba	src/tui/twins/agent.rs	test_agent_box_does_not_decode_markdown_entities_into_terminal_controls		src/tui/activity.rs::agent_lines + src/tui/markdown.rs::text
+internal/tui/context_test.go	32	TestAgentRowContext	Prueba	src/tui/twins/model_tests.rs	test_agent_row_context		src/tui/view.rs::context
+internal/tui/context_test.go	70	TestAgentRowContextFigures	Prueba	src/tui/twins/model_tests.rs	test_agent_row_context_figures		src/tui/view.rs::context
+internal/tui/context_test.go	87	TestAgentRowContextGivesWayToTheLabel	Prueba	src/tui/twins/model_tests.rs	test_agent_row_context_gives_way_to_the_label		src/tui/view.rs::context
+internal/tui/decision_test.go	11	TestApprovedCheckClearsItsFinding	Prueba	src/tui/twins/model_tests.rs	test_approved_check_clears_its_finding		src/tui/model.rs::apply + src/tui/view.rs::view
+internal/tui/delivery_rows_test.go	13	TestScreenShowsDeliveryRows	Prueba	src/tui/twins/report.rs	test_screen_shows_delivery_rows		src/tui/model.rs::apply + src/tui/view.rs::pipeline
+internal/tui/delivery_rows_test.go	42	TestScreenSkippedDeliveryHasNoRows	Prueba	src/tui/twins/report.rs	test_screen_skipped_delivery_has_no_rows		src/tui/model.rs::apply + src/tui/view.rs::pipeline
+internal/tui/fold_test.go	26	TestClickableRowsStartWithAnUnderlinedArrow	Prueba	src/tui/twins/tools.rs	test_clickable_rows_start_with_an_underlined_arrow		src/tui/activity.rs::group + src/tui/pane.rs::toggle
+internal/tui/fold_test.go	48	TestThinkingFoldsLikeToolCalls	Prueba	src/tui/twins/tools.rs	test_thinking_folds_like_tool_calls		src/tui/activity.rs::group + src/tui/pane.rs::toggle
+internal/tui/fold_test.go	69	TestUnfoldedThinkingHasNoTrailingBlankRows	Prueba	src/tui/twins/tools.rs	test_unfolded_thinking_has_no_trailing_blank_rows		src/tui/activity.rs::group + src/tui/pane.rs::toggle
+internal/tui/fold_test.go	83	TestFooterHintsFollowShowAndHide	Prueba	src/tui/twins/tools.rs	test_footer_hints_follow_show_and_hide		src/tui/view.rs::footer
+internal/tui/model_test.go	60	TestScreenHasARowForEachNodeOfTheGraph	Prueba	src/tui/twins/model_tests.rs	test_screen_has_a_row_for_each_node_of_the_graph		src/tui/model.rs::apply + src/tui/view.rs::view
+internal/tui/model_test.go	70	TestScreenLaysOutAsNoMistakes	Prueba	src/tui/twins/model_tests.rs	test_screen_lays_out_as_no_mistakes		src/tui/model.rs::apply + src/tui/view.rs::view
+internal/tui/model_test.go	98	TestScreenShowsTheAgentThenTheLogOfTheRunningNode	Prueba	src/tui/twins/model_tests.rs	test_screen_shows_the_agent_then_the_log_of_the_running_node		src/tui/model.rs::apply + src/tui/view.rs::view
+internal/tui/model_test.go	114	TestScreenGivesAFailedNodeAndTheSlopCutsAFindingsBox	Prueba	src/tui/twins/model_tests.rs	test_screen_gives_a_failed_node_and_the_slop_cuts_a_findings_box		src/tui/model.rs::apply + src/tui/view.rs::view
+internal/tui/model_test.go	138	TestScreenCutsARowsNoteBeforeItsName	Prueba	src/tui/twins/model_tests.rs	test_screen_cuts_a_rows_note_before_its_name		src/tui/model.rs::apply + src/tui/view.rs::view
+internal/tui/model_test.go	168	TestScreenStatesHaveAnIconAWordAndANSIColours	Prueba	src/tui/twins/model_tests.rs	test_screen_states_have_an_icon_a_word_and_ansi_colours		src/tui/model.rs::apply + src/tui/view.rs::view
+internal/tui/model_test.go	185	TestScreenShowsWhatTheAgentSaysBetweenItsDimmerToolCalls	Prueba	src/tui/twins/model_tests.rs	test_screen_shows_what_the_agent_says_between_its_dimmer_tool_calls		src/tui/model.rs::apply + src/tui/view.rs::view
+internal/tui/model_test.go	202	TestAResumedUnitsAgentRowNamesTheRunItResumes	Prueba	src/tui/twins/model_tests.rs	test_a_resumed_units_agent_row_names_the_run_it_resumes		src/tui/model.rs::apply + src/tui/view.rs::view
+internal/tui/model_test.go	210	TestAgentBoxFoldsToolCallsBetweenWhatTheAgentSaysIntoOneDimLine	Prueba	src/tui/twins/model_tests.rs	test_agent_box_folds_tool_calls_between_what_the_agent_says_into_one_dim_line		src/tui/model.rs::apply + src/tui/view.rs::view
+internal/tui/model_test.go	237	TestAgentBoxFillsTheColumnAndWrapsWhatTheAgentSaysToItsLatestLine	Prueba	src/tui/twins/model_tests.rs	test_agent_box_fills_the_column_and_wraps_what_the_agent_says_to_its_latest_line		src/tui/model.rs::apply + src/tui/view.rs::view
+internal/tui/model_test.go	259	TestAgentAndLogBoxesShareTheColumnHeight	Prueba	src/tui/twins/model_tests.rs	test_agent_and_log_boxes_share_the_column_height		src/tui/model.rs::apply + src/tui/view.rs::view
+internal/tui/model_test.go	268	TestStackedAgentBoxFitsAboveTheFooter	Prueba	src/tui/twins/model_tests.rs	test_stacked_agent_box_fits_above_the_footer		src/tui/model.rs::apply + src/tui/view.rs::view
+internal/tui/model_test.go	276	TestAgentBoxShowsEveryLogicalLine	Prueba	src/tui/twins/model_tests.rs	test_agent_box_shows_every_logical_line		src/tui/model.rs::apply + src/tui/view.rs::view
+internal/tui/model_test.go	284	TestScreenIgnoresUnknownSteps	Prueba	src/tui/twins/model_tests.rs	test_screen_ignores_unknown_steps		src/tui/model.rs::apply + src/tui/view.rs::view
+internal/tui/quit_test.go	13	TestCompletedScreenQuitsWhenTheRunEnds	Prueba	src/tui/twins/report.rs	test_completed_screen_quits_when_the_run_ends		src/tui/mod.rs::close_on_open, finish
+internal/tui/report_test.go	42	TestCompletedScreenRestoresSavedNodesWithoutFrames	Prueba	src/tui/twins/report.rs	test_completed_screen_restores_saved_nodes_without_frames		src/tui/model.rs::restore + src/tui/view.rs::view
+internal/tui/report_test.go	69	TestCompletedScreenKeepsReplayDetail	Prueba	src/tui/twins/report.rs	test_completed_screen_keeps_replay_detail		src/tui/model.rs::restore + src/tui/view.rs::view
+internal/tui/report_test.go	77	TestCompletedScreenDoesNotInventMissingResults	Prueba	src/tui/twins/report.rs	test_completed_screen_does_not_invent_missing_results		src/tui/model.rs::restore + src/tui/view.rs::view
+internal/tui/report_test.go	88	TestCompletedScreenWithoutReportKeepsRowsUnknown	Prueba	src/tui/twins/report.rs	test_completed_screen_without_report_keeps_rows_unknown		src/tui/model.rs::restore + src/tui/view.rs::view
+internal/tui/report_test.go	101	TestCompletedScreenKeepsMissingDurationUnknown	Prueba	src/tui/twins/report.rs	test_completed_screen_keeps_missing_duration_unknown		src/tui/model.rs::restore + src/tui/view.rs::view
+internal/tui/report_test.go	112	TestCompletedScreenKeepsOverflowingDurationUnknown	Prueba	src/tui/twins/report.rs	test_completed_screen_keeps_overflowing_duration_unknown		src/tui/model.rs::restore + src/tui/view.rs::view
+internal/tui/report_test.go	125	TestCompletedScreenKeepsContradictorySavedResultUnknown	Prueba	src/tui/twins/report.rs	test_completed_screen_keeps_contradictory_saved_result_unknown		src/tui/model.rs::restore + src/tui/view.rs::view
+internal/tui/report_test.go	138	TestCompletedScreenRestoresFailureAndUnrunNodes	Prueba	src/tui/twins/report.rs	test_completed_screen_restores_failure_and_unrun_nodes		src/tui/model.rs::restore + src/tui/view.rs::view
+internal/tui/report_test.go	158	TestCompletedScreenRejectsContradictoryFailedNodeResults	Prueba	src/tui/twins/report.rs	test_completed_screen_rejects_contradictory_failed_node_results		src/tui/model.rs::restore + src/tui/view.rs::view
+internal/tui/report_test.go	169	TestCompletedScreenRestoresPriorUnitChecksAfterLaterAgentFailure	Prueba	src/tui/twins/report.rs	test_completed_screen_restores_prior_unit_checks_after_later_agent_failure		src/tui/model.rs::restore + src/tui/view.rs::view
+internal/tui/report_test.go	185	TestCompletedScreenRestoresNodesWhenFailureIsOutsideNode	Prueba	src/tui/twins/report.rs	test_completed_screen_restores_nodes_when_failure_is_outside_node		src/tui/model.rs::restore + src/tui/view.rs::view
+internal/tui/report_test.go	203	TestCompletedScreenRejectsImpossibleAndDuplicateNodes	Prueba	src/tui/twins/report.rs	test_completed_screen_rejects_impossible_and_duplicate_nodes		src/tui/model.rs::restore + src/tui/view.rs::view
+internal/tui/report_test.go	227	TestCompletedScreenClosesWhenTheRunEndsAndOnQOrControlC	Prueba	src/tui/twins/report.rs	test_completed_screen_closes_when_the_run_ends_and_on_q_or_control_c		src/tui/mod.rs::close_on_open, finish
+internal/tui/report_test.go	255	TestCompletedScreenWarnsWhenSavedReportIsMissing	Prueba	src/tui/twins/report.rs	test_completed_screen_warns_when_saved_report_is_missing		src/tui/model.rs::restore + src/tui/view.rs::view
+internal/tui/report_test.go	263	TestAttachErrorWithoutCompletedRunStillQuits	Prueba	src/tui/twins/report.rs	test_attach_error_without_completed_run_still_quits		src/tui/mod.rs::finish
+internal/tui/screen_config_test.go	12	TestScreenChoiceAtRunAndGateEnd	Prueba	src/tui/twins/report.rs	test_screen_choice_at_run_and_gate_end		src/tui/mod.rs::close_on_open, finish
+internal/tui/screen_config_test.go	44	TestScreenChoiceWhenOpeningCompletedRun	Prueba	src/tui/twins/report.rs	test_screen_choice_when_opening_completed_run		src/tui/mod.rs::close_on_open, finish
+internal/tui/scroll_test.go	67	TestBothBoxesScrollIndependentlyAndFollowOnlyAtTheBottom	Prueba	src/tui/twins/scroll.rs	test_both_boxes_scroll_independently_and_follow_only_at_the_bottom		src/tui/pane.rs::scroll + src/tui/view.rs::view
+internal/tui/scroll_test.go	96	TestThePipelineScrollsWhenFocusedAndFollowsAtTheBottom	Prueba	src/tui/twins/scroll.rs	test_the_pipeline_scrolls_when_focused_and_follows_at_the_bottom		src/tui/pane.rs::scroll + src/tui/view.rs::view
+internal/tui/scroll_test.go	120	TestTheWheelScrollsTheBoxUnderThePointer	Prueba	src/tui/twins/scroll.rs	test_the_wheel_scrolls_the_box_under_the_pointer		src/tui/pane.rs::scroll + src/tui/view.rs::view
+internal/tui/scroll_test.go	158	TestLogBoxScrollHoldsWhileLinesArrive	Prueba	src/tui/twins/scroll.rs	test_log_box_scroll_holds_while_lines_arrive		src/tui/pane.rs::scroll + src/tui/view.rs::view
+internal/tui/scroll_test.go	182	TestResizeKeepsBothBoxesInBordersAndTheirReadingPosition	Prueba	src/tui/twins/scroll.rs	test_resize_keeps_both_boxes_in_borders_and_their_reading_position		src/tui/pane.rs::scroll + src/tui/view.rs::view
+internal/tui/scroll_test.go	208	TestViewportFitsActualHeightWhenBothBoxesOverflow	Prueba	src/tui/twins/scroll.rs	test_viewport_fits_actual_height_when_both_boxes_overflow		src/tui/pane.rs::scroll + src/tui/view.rs::view
+internal/tui/scroll_test.go	219	TestStackedAgentAndLogFitWithinTerminalHeight	Prueba	src/tui/twins/scroll.rs	test_stacked_agent_and_log_fit_within_terminal_height		src/tui/pane.rs::scroll + src/tui/view.rs::view
+internal/tui/scroll_test.go	243	TestStackedPanelsUseRenderedRowsForBoundsAndScrolling	Prueba	src/tui/twins/scroll.rs	test_stacked_panels_use_rendered_rows_for_bounds_and_scrolling		src/tui/pane.rs::scroll + src/tui/view.rs::view
+internal/tui/scroll_test.go	272	TestStackedFindingsAndLogUseDistinctRenderedRows	Prueba	src/tui/twins/scroll.rs	test_stacked_findings_and_log_use_distinct_rendered_rows		src/tui/pane.rs::scroll + src/tui/view.rs::view
+internal/tui/scroll_test.go	295	TestTwoColumnAgentAndLogFitShortTerminal	Prueba	src/tui/twins/scroll.rs	test_two_column_agent_and_log_fit_short_terminal		src/tui/pane.rs::scroll + src/tui/view.rs::view
+internal/tui/scroll_test.go	306	TestTabDoesNotLatchFocusBeforeAgentStarts	Prueba	src/tui/twins/scroll.rs	test_tab_does_not_latch_focus_before_agent_starts		src/tui/pane.rs::scroll + src/tui/view.rs::view
+internal/tui/scroll_test.go	323	TestNewAgentAndPonytailInvocationsRestoreAgentFocus	Prueba	src/tui/twins/scroll.rs	test_new_agent_and_ponytail_invocations_restore_agent_focus		src/tui/pane.rs::scroll + src/tui/view.rs::view
+internal/tui/scroll_test.go	341	TestHeldRowsStayAnchoredAcrossConnectorAndWrapReflow	Prueba	src/tui/twins/scroll.rs	test_held_rows_stay_anchored_across_connector_and_wrap_reflow		src/tui/pane.rs::scroll + src/tui/view.rs::view
+internal/tui/scroll_test.go	380	TestHeldTopTracksSecondToolGroupAfterNewOutput	Prueba	src/tui/twins/scroll.rs	test_held_top_tracks_second_tool_group_after_new_output		src/tui/pane.rs::scroll + src/tui/view.rs::view
+internal/tui/scroll_test.go	400	TestHeldWrappedPartClampsToItsMessageWhenWidened	Prueba	src/tui/twins/scroll.rs	test_held_wrapped_part_clamps_to_its_message_when_widened		src/tui/pane.rs::scroll + src/tui/view.rs::view
+internal/tui/scroll_test.go	419	TestHeldConnectorMapsToItsRowWhenConnectorsDisappear	Prueba	src/tui/twins/scroll.rs	test_held_connector_maps_to_its_row_when_connectors_disappear		src/tui/pane.rs::scroll + src/tui/view.rs::view
+internal/tui/scroll_test.go	439	TestACompletedRunScrollsItsPipelineAndQStillCloses	Prueba	src/tui/twins/scroll.rs	test_a_completed_run_scrolls_its_pipeline_and_q_still_closes		src/tui/pane.rs::scroll + src/tui/view.rs::view
+internal/tui/show_test.go	75	TestShowColdCompletedRunQuitsLeavingItsScreen	Prueba	tests/screens/live.rs	test_show_cold_completed_run_quits_leaving_its_screen		src/tui/mod.rs::show + src/tui/view.rs::view
+internal/tui/tools_review_test.go	12	TestFoldedFailureShowsErrorOnOneRow	Prueba	src/tui/twins/tools.rs	test_folded_failure_shows_error_on_one_row		src/tui/activity.rs::group + src/tui/pane.rs::toggle
+internal/tui/tools_review_test.go	31	TestFailureSeparatesIndependentAnchoredToolGroups	Prueba	src/tui/twins/tools.rs	test_failure_separates_independent_anchored_tool_groups		src/tui/activity.rs::group + src/tui/pane.rs::toggle
+internal/tui/tools_review_test.go	79	TestStandaloneFailureClickIsInert	Prueba	src/tui/twins/tools.rs	test_standalone_failure_click_is_inert		src/tui/activity.rs::group + src/tui/pane.rs::toggle
+internal/tui/tools_test.go	32	TestTUnfoldsAndFoldsEveryToolCall	Prueba	src/tui/twins/tools.rs	test_t_unfolds_and_folds_every_tool_call		src/tui/activity.rs::group + src/tui/pane.rs::toggle
+internal/tui/tools_test.go	50	TestUnfoldedFailedCallShowsItsError	Prueba	src/tui/twins/tools.rs	test_unfolded_failed_call_shows_its_error		src/tui/activity.rs::group + src/tui/pane.rs::toggle
+internal/tui/tools_test.go	59	TestUnfoldedCallShowsItsSummaryOrNone	Prueba	src/tui/twins/tools.rs	test_unfolded_call_shows_its_summary_or_none		src/tui/activity.rs::group + src/tui/pane.rs::toggle
+internal/tui/tools_test.go	71	TestUnfoldedCallIsCutToThePanel	Prueba	src/tui/twins/tools.rs	test_unfolded_call_is_cut_to_the_panel		src/tui/activity.rs::group + src/tui/pane.rs::toggle
+internal/tui/tools_test.go	82	TestClickUnfoldsOneGroupAndTFoldsOrUnfoldsAll	Prueba	src/tui/twins/tools.rs	test_click_unfolds_one_group_and_t_folds_or_unfolds_all		src/tui/activity.rs::group + src/tui/pane.rs::toggle
+internal/tui/tools_test.go	120	TestCallClickedOpenWhileRunningShowsItsErrorOnceItFails	Prueba	src/tui/twins/tools.rs	test_call_clicked_open_while_running_shows_its_error_once_it_fails		src/tui/activity.rs::group + src/tui/pane.rs::toggle
+internal/tui/tools_test.go	134	TestFooterAnnouncesTWhileTheAgentBoxShows	Prueba	src/tui/twins/tools.rs	test_footer_announces_t_while_the_agent_box_shows		src/tui/view.rs::footer
+internal/tui/tools_test.go	145	TestUnfoldingKeepsTheReadingPosition	Prueba	src/tui/twins/tools.rs	test_unfolding_keeps_the_reading_position		src/tui/activity.rs::group + src/tui/pane.rs::toggle
+internal/tui/tools_test.go	167	TestToolSummaryDoesNotPassTerminalControlsThrough	Prueba	src/tui/twins/tools.rs	test_tool_summary_does_not_pass_terminal_controls_through		src/tui/activity.rs::group + src/tui/pane.rs::toggle
+internal/tui/wrap_orphan_test.go	11	TestWrapMarkdownNoOrphanRow	Prueba	src/tui/twins/agent.rs	test_wrap_markdown_no_orphan_row		src/tui/activity.rs::agent_lines + src/tui/markdown.rs::text
+internal/tui/wrap_orphan_test.go	37	TestAgentBoxCodeLineWrapsWithoutOrphanRow	Prueba	src/tui/twins/agent.rs	test_agent_box_code_line_wraps_without_orphan_row		src/tui/activity.rs::agent_lines + src/tui/markdown.rs::text
+scripts/cover_diff_test.go	22	TestCoverDiffNamesTheUncoveredChangedLines	Prueba	tests/policy/scripts.rs	test_cover_diff_names_the_uncovered_changed_lines	Se comprueba el fichero de la rama.	scripts/cover-diff.sh
+scripts/merge_gate_test.go	31	TestMain	Preparación del paquete	tests/support/direct/scripts.rs	fixture	fake_cli prepara el ejecutable gh y fixture contesta las llamadas locales.	tests/policy.rs::fake_cli
+scripts/merge_gate_test.go	200	TestArmIgnoresNoMistakesMentionsOutsideTheSubjectPrefix	Prueba	tests/policy/scripts.rs	test_arm_ignores_no_mistakes_mentions_outside_the_subject_prefix	Se comprueba el fichero de la rama.	scripts/arm-auto-merge.sh
+scripts/merge_gate_test.go	207	TestArmLabelsEachNoMistakesCategory	Prueba	tests/policy/scripts.rs	test_arm_labels_each_no_mistakes_category	Se comprueba el fichero de la rama.	scripts/arm-auto-merge.sh
+scripts/merge_gate_test.go	218	TestArmLabelsNoMistakesCommitAfterFirstHundred	Prueba	tests/policy/scripts.rs	test_arm_labels_no_mistakes_commit_after_first_hundred	Se comprueba el fichero de la rama.	scripts/arm-auto-merge.sh
+scripts/merge_gate_test.go	230	TestArmFailsClosedBeyondGitHubCommitLimit	Prueba	tests/policy/scripts.rs	test_arm_fails_closed_beyond_git_hub_commit_limit	Se comprueba el fichero de la rama.	scripts/arm-auto-merge.sh
+scripts/merge_gate_test.go	242	TestArmWaitsForReviewCompletedWhateverTheComments	Prueba	tests/policy/scripts.rs	test_arm_waits_for_review_completed_whatever_the_comments	Se comprueba el fichero de la rama.	scripts/arm-auto-merge.sh
+scripts/merge_gate_test.go	261	TestArmArmsWhenReviewCompletedIsAdded	Prueba	tests/policy/scripts.rs	test_arm_arms_when_review_completed_is_added	Se comprueba el fichero de la rama.	scripts/arm-auto-merge.sh
+scripts/merge_gate_test.go	269	TestArmFailsWhenGitHubDoesNotAnswer	Prueba	tests/policy/scripts.rs	test_arm_fails_when_git_hub_does_not_answer	Se comprueba el fichero de la rama.	scripts/arm-auto-merge.sh
+scripts/merge_gate_test.go	276	TestArmWithoutNoMistakesCommitsIsUnchanged	Prueba	tests/policy/scripts.rs	test_arm_without_no_mistakes_commits_is_unchanged	Se comprueba el fichero de la rama.	scripts/arm-auto-merge.sh
+scripts/merge_gate_test.go	289	TestArmKeepsHighRiskClearance	Prueba	tests/policy/scripts.rs	test_arm_keeps_high_risk_clearance	Se comprueba el fichero de la rama.	scripts/arm-auto-merge.sh
+scripts/merge_gate_test.go	301	TestArmArmsAReleasePleasePR	Prueba	tests/policy/scripts.rs	test_arm_arms_a_release_please_pr	Se comprueba el fichero de la rama.	scripts/arm-auto-merge.sh
+scripts/merge_gate_test.go	325	TestArmArmsAReleasePleasePRWithRiskClearance	Prueba	tests/policy/scripts.rs	test_arm_arms_a_release_please_pr_with_risk_clearance	Se comprueba el fichero de la rama.	scripts/arm-auto-merge.sh
+scripts/merge_gate_test.go	350	TestArmNeverArmsADiscardedPR	Prueba	tests/policy/scripts.rs	test_arm_never_arms_a_discarded_pr	Se comprueba el fichero de la rama.	scripts/arm-auto-merge.sh
+scripts/merge_gate_test.go	371	TestAnyPushRemovesReviewCompleted	Prueba	tests/policy/scripts.rs	test_any_push_removes_review_completed	Se comprueba el fichero de la rama.	scripts/arm-auto-merge.sh
+scripts/merge_gate_test.go	413	TestPREndsWithOnlyOneReviewLabel	Prueba	tests/policy/scripts.rs	test_pr_ends_with_only_one_review_label	Se comprueba el fichero de la rama.	scripts/arm-auto-merge.sh
+scripts/merge_gate_test.go	433	TestArmNeverArmsAHeadDetectionDidNotRead	Prueba	tests/policy/scripts.rs	test_arm_never_arms_a_head_detection_did_not_read	Se comprueba el fichero de la rama.	scripts/arm-auto-merge.sh
+scripts/merge_gate_test.go	485	TestGoChecksRunNoNoMistakesReviewStep	Prueba	tests/policy/scripts.rs	test_rust_checks_run_no_no_mistakes_review_step	Se comprueba el fichero de la rama.	.github/workflows/rust.yml
+scripts/merge_gate_test.go	503	TestAutoMergeRunsTheGateForEachEvent	Prueba	tests/policy/scripts.rs	test_auto_merge_runs_the_gate_for_each_event	Se comprueba el fichero de la rama.	.github/workflows/auto-merge.yml
+scripts/merge_gate_test.go	525	TestGeneratedFilesAreMarked	Prueba	tests/policy/scripts.rs	test_generated_files_are_marked	Se comprueba el fichero de la rama.	.gitattributes
+scripts/review_label_test.go	8	TestReviewLabelBlocksReviewRequired	Prueba	tests/policy/scripts.rs	test_review_label_blocks_review_required	Se comprueba el fichero de la rama.	scripts/review-label.sh
+scripts/test_execution_test.go	12	TestTestScriptExecution	Prueba	tests/policy/scripts.rs	test_test_script_execution	Se comprueba el fichero de la rama.	scripts/test.sh
+scripts/test_timeout_test.go	11	TestGlobalTestTimeoutIsThirtyMinutes	Prueba	src/config/twins.rs	test_global_test_timeout_is_thirty_minutes	Se comprueba el fichero de la rama.	src/config.rs::duration + Makefile + scripts/test.sh

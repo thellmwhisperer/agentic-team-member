@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_feature
       example: "Inline the one-caller runUnits wrapper back into units. The split only carried thirteen arguments for the removed resume bookkeeping and added no issue 311 behavior."
-      artifact: "internal/run/run.go"
+      artifact: "src/engine.rs"
 match:
   family: speculative_feature
-  artifact: "internal/run/run.go"
+  artifact: "src/engine.rs"
