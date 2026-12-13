@@ -458,7 +458,7 @@ func (s *server) run(r *bgRun, args []string, baseSHA string, limits *config.Lim
 	case o.Outcome == "passed" && o.Step == "delivery":
 		o.NextStep = "review the branch the delivery command got"
 	case o.Outcome == "passed":
-		o.NextStep = "nothing kept the work: set delivery in .atm.yaml to hand it on"
+		o.NextStep = "the work stays in the run's clone. See its path in report.json. Set delivery in .atm.yaml to hand it on."
 	case o.FailedNode == "":
 		o.NextStep = "fix the reason" + again
 	case cannot == nil:

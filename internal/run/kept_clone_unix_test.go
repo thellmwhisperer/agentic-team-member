@@ -60,6 +60,12 @@ func TestSkippedDeliveryKeepsClone(t *testing.T) {
 		t.Fatalf("skipped delivery lost the agent's work: %q", got)
 	}
 	assertCloneCleanup(t, top, clone, "kept")
+	list := exec.Command(bin, "runs")
+	list.Dir = top
+	out, err := list.CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "the work stays in the run's clone. See its path in report.json. Set delivery in .atm.yaml to hand it on.") {
+		t.Fatalf("atm runs did not say where the kept work is: %v\n%s", err, out)
+	}
 }
 
 func TestSkippedDeliveryKeepsCloneAfterFailedChecks(t *testing.T) {
