@@ -339,7 +339,7 @@ exec "$real" "$@"
                 .unwrap();
             assert!(out.status.success(), "{}", stderr(&out));
             let reference = self.tmp.join("reference");
-            fs::copy(build.join("debug/atm"), &reference).unwrap();
+            copy_executable(&build.join("debug/atm"), &reference);
             reference
         });
         (dst, plain)
@@ -375,7 +375,7 @@ exec "$real" "$@"
     pub fn direct_cmd(&self, label: &str, args: &[&str]) -> Command {
         let exe = self.bin.with_file_name("atm-direct");
         if !exe.exists() {
-            fs::copy(env!("CARGO_BIN_EXE_atm-direct"), &exe).unwrap();
+            copy_executable(Path::new(env!("CARGO_BIN_EXE_atm-direct")), &exe);
         }
         let mut c = self.command(exe);
         c.arg(label).args(args);
@@ -467,9 +467,30 @@ exec "$real" "$@"
         child
     }
 }
+fn copy_executable(src: &Path, dst: &Path) {
+    // On Linux a concurrent fork can inherit a writable descriptor until exec.
+    // Keep the writer in its own process so the next launch cannot hit ETXTBSY.
+    #[cfg(target_os = "linux")]
+    {
+        let status = Command::new("cp")
+            .arg("-p")
+            .arg(src)
+            .arg(dst)
+            .status()
+            .unwrap();
+        assert!(
+            status.success(),
+            "copy {} to {}: {status}",
+            src.display(),
+            dst.display()
+        );
+    }
+    #[cfg(not(target_os = "linux"))]
+    fs::copy(src, dst).unwrap();
+}
 pub fn install_at(src: &Path, dst: &Path) {
     fs::create_dir_all(dst.parent().unwrap()).unwrap();
-    fs::copy(src, dst).unwrap();
+    copy_executable(src, dst);
     copy_tree(
         &Path::new(ROOT).join("share/atm"),
         &dst.parent().unwrap().parent().unwrap().join("share/atm"),
