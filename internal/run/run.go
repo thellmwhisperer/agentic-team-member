@@ -68,7 +68,7 @@ func runAt(label, ref string, args []string, limits *config.Limits, out, summary
 	defer func() {
 		r.resumable(a.dir, c.Decisions)
 		err = r.finish(err, summary)
-		byClone.Delete(dir)
+		byClone.CompareAndDelete(dir, r)
 	}()
 	var i Issue
 	r.step("issue", func() (map[string]any, error) {
@@ -210,7 +210,9 @@ func theIssue(from *resumePoint, arg, repo string) (Issue, error) {
 
 func leave(r *verdict, root, dir, repo string) error {
 	defer r.sweep(root, repo)
-	if r.err != nil && len(r.Decisions) > 0 {
+	if dir != "" && r.node("delivery").Result == "skipped" {
+		r.CloneCleanup = append(r.CloneCleanup, map[string]string{"path": dir, "result": "kept"})
+	} else if r.err != nil && len(r.Decisions) > 0 {
 		return nil
 	}
 	return release(dir, repo)

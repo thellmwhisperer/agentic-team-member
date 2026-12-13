@@ -220,10 +220,13 @@ func cloneKeptPaths(root string) (map[string]bool, bool, error) {
 	return keptPaths, keepAll, nil
 }
 
-// kept says whether the clone at dir delivered and its PR is still open: its branch is not merged into its
+// kept says whether the run skipped delivery or its PR is still open: its branch is not merged into its
 // base, as fetched again from the source, and GitHub, when configured, does not say its PR is closed. The
 // clone lock selected, on Unix, is the one asked: its .delivered read beside it, git run in its open directory.
 func kept(dir, repo string, lock *os.File) bool {
+	if run, ok := byClone.Load(dir); ok && run.(*verdict).node("delivery").Result == "skipped" {
+		return true
+	}
 	delivered := func() ([]byte, error) { return os.ReadFile(dir + ".delivered") }
 	gitIn, ghDir := func(args ...string) (string, error) { return git(dir, args...) }, dir
 	s, selectedClone := selected(lock)

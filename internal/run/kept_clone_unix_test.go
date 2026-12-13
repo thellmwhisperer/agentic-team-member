@@ -52,6 +52,33 @@ func TestKeptCloneIsRecheckedAtRunEnd(t *testing.T) {
 	assertCloneCleanup(t, top, first, "removed")
 }
 
+func TestSkippedDeliveryKeepsClone(t *testing.T) {
+	bin, top, path, _ := keptCloneRepo(t, "")
+	clone := keptCloneRun(t, bin, top, path, 0, "--skip", "delivery")
+	exist(t, clone, clone+".lock")
+	if got := reader(t, clone)("a.txt"); got != "fixed" {
+		t.Fatalf("skipped delivery lost the agent's work: %q", got)
+	}
+	assertCloneCleanup(t, top, clone, "kept")
+	list := exec.Command(bin, "runs")
+	list.Dir = top
+	out, err := list.CombinedOutput()
+	want := "the work stays in the run's clone. See its path in report.json. " +
+		"Set delivery in .atm.yaml to hand it on."
+	if err != nil || !strings.Contains(string(out), want) {
+		t.Fatalf("atm runs did not say where the kept work is: %v\n%s", err, out)
+	}
+}
+
+func TestSkippedDeliveryKeepsCloneAfterFailedChecks(t *testing.T) {
+	bin, top, path, _ := keptCloneRepo(t, "")
+	setLint(t, top, "echo failed-check-finding; exit 1")
+	clone, label := failedCheckQuestion(t, bin, top, "run", "--follow", "--skip", "delivery", path)
+	stopCheckRun(t, top, label)
+	exist(t, clone, filepath.Join(clone, "a.txt"))
+	assertCloneCleanup(t, top, clone, "kept")
+}
+
 func TestKeptCloneSweepPreservesPendingAndResumableDelivery(t *testing.T) {
 	bin, top, path, prState := keptCloneRepo(t,
 		`if test -f "$ATM_TEST_SOURCE/fail-delivery"; then `+
@@ -380,9 +407,9 @@ esac
 	return bin, top, issueFile(t, issue), prState
 }
 
-func keptCloneRun(t *testing.T, bin, top, path string, code int) string {
+func keptCloneRun(t *testing.T, bin, top, path string, code int, flags ...string) string {
 	t.Helper()
-	cmd := exec.Command(bin, "run", "--follow", path)
+	cmd := exec.Command(bin, append([]string{"run", "--follow", path}, flags...)...)
 	cmd.Dir = top
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr

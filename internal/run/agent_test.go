@@ -98,9 +98,7 @@ func TestRunDrivesTheAgent(t *testing.T) {
 			if want := map[string]int{"claude": 3, "codex": 4, "pi": 8, "cursor": 4}[harness]; len(lines) != cmp.Or(want, 3) {
 				t.Fatalf("want every line of the agent in the log, got %q", lines)
 			}
-			if left := clones(t, root); len(left) != 0 {
-				t.Fatalf("the run's clone outlived it: %v", left)
-			}
+			assertClonesWithoutDelivery(t, root, nil)
 		})
 	}
 }

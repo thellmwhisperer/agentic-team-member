@@ -456,6 +456,10 @@ have `run`, `issue`, `step`, `duration` and `agent` for `status`, and `run`,
 [report reference](how-a-run-flows.md#the-report) defines the `agent` label,
 how requested settings differ from the observed model, and the `serve` value.
 
+After a successful run with Delivery skipped, the next-step message in
+`atm runs` and `atm axi run` points to [the report](how-a-run-flows.md#the-report)
+for the clone path.
+
 The exit codes are in the [README](../README.md#run-it).
 
 ### Saying hello to the agent
@@ -638,21 +642,27 @@ ignores.
 |------|-------|------|
 | `.atm/runs/<label>/` | `report.json`, the briefs, the agent logs, `delivery-output.txt`, and `resume/` when the run is resumable | Always |
 | `.atm/runs/<label>/worker-scratch/` | The worker's scratch directory, its `$TMPDIR` | Removed when the run passes or is stopped; after a failure for any other reason, until the next `atm run` in the repository more than `limits.scratch_retention` after the run ended. Each removal is logged in `.atm/runs/<label>/scratch-cleanup.log` |
-| `.atm/clones/atm-run-<timestamp>/` | The run's isolated clone | Removed after the run when no longer needed and cleanup can verify its identity |
+| `.atm/clones/atm-run-<timestamp>/` | The run's isolated clone | See the clone cleanup rules below |
 | `.atm/runs.jsonl` | The last state of each retained run, so `atm runs` survives the background process | Up to `limits.history_runs` runs. Active and waiting runs are retained |
 | `.atm/atm.sock`, `.atm/atm.lock`, `.atm/serve.log` | The background process | While it runs; the log stays |
 
 A run's label is `<issue name>-<n>`, `n` counting the repository's runs; it is
-what `atm runs` shows. A run that delivered leaves `<clone>.delivered` with its
-branch and base. At its end, a run removes its own clone unless it kept
-resumable work or delivered a branch that is not merged and whose PR is
-still open or unknown. Before making its clone and again at its end, a run
-also sweeps every other delivered clone that no live run is using and
-removes it under the same rule, so a kept clone goes once its PR is merged
-or closed. The sweep keeps a clone whose run's `report.json` names it and is
-resumable, failed or awaits an answer; a resumable or waiting report that
-names no clone keeps every delivered clone. Clones that never delivered
-remain for the owner to clean up.
+what `atm runs` shows. A run keeps its clone at the end whenever Delivery is
+marked `skipped`, regardless of the run's result. `--skip delivery` marks it
+skipped at the start. An empty `delivery` command marks it skipped only when
+the run reaches Delivery.
+
+A run also keeps its clone if it kept resumable work or delivered a branch
+that is not merged and whose PR is still open or unknown. Otherwise, cleanup
+removes the run's clone when it can verify its identity.
+
+A run that delivered leaves `<clone>.delivered` with its branch and base.
+Before making its clone and again at its end, a run sweeps every other
+delivered clone that no live run is using and removes it once its branch is
+merged or its PR is merged or closed. The sweep keeps a clone whose run's
+`report.json` names it and is resumable, failed or awaits an answer. A
+resumable or waiting report that names no clone keeps every delivered clone.
+Clones left without a `.delivered` file are for the owner to clean up.
 The cleanup lock is held only during removal; agents and delivery commands
 inherit no ownership of the clone. On Unix, cleanup keeps a clone if its
 original directory name now refers to a different directory. Cleanup
