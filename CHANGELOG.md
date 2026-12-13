@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.38.0](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.37.4...v1.38.0) (2026-12-13)
+
+
+### Features
+
+* build, test and ship ATM in Rust ([#825](https://github.com/thellmwhisperer/agentic-team-member/issues/825)) ([8fb006f](https://github.com/thellmwhisperer/agentic-team-member/commit/8fb006fae0bcabe423a695285a210dfb33affc77))
+
+
+### Bug Fixes
+
+* **release:** tag releases vX.Y.Z without the crate name ([#827](https://github.com/thellmwhisperer/agentic-team-member/issues/827)) ([44f0b6f](https://github.com/thellmwhisperer/agentic-team-member/commit/44f0b6face9755c3deb4ba86039b414b14d7657e))
+
 ## [1.37.4](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.37.3...v1.37.4) (2026-12-13)
 
 
