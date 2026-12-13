@@ -34,8 +34,8 @@ painted by ATM's own screen code from the recorded agent events of run
 
 The run in the picture, from start to end. Issue
 [634](https://github.com/thellmwhisperer/agentic-team-member/issues/634) of
-this repository, run 634-230 of the binary built from main at `dfefd44`,
-9 November 2026, Codex with gpt-6-astra at high effort. 48 min 45 s in all,
+this repository, run 634-230 of the Go binary built from main at `dfefd44`,
+before the Rust port, 9 November 2026, Codex with gpt-6-astra at high effort. 48 min 45 s in all,
 with no question to the launcher.
 
 | Step | Time | What happened |
