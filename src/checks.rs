@@ -229,6 +229,7 @@ pub fn helper(dir: &Path, program: &str, args: &[&str], timeout: u64) -> Res<Str
         .stdin(Stdio::null())
         .stderr(Stdio::piped())
         .stdout(Stdio::piped());
+    let interrupts = agent::interrupt();
     let group = agent::own_group(&mut command);
     let mut child = command.spawn().map_err(|e| {
         let msg = if e.kind() == std::io::ErrorKind::NotFound {
@@ -242,20 +243,29 @@ pub fn helper(dir: &Path, program: &str, args: &[&str], timeout: u64) -> Res<Str
     let output = thread::spawn(move || std::io::read_to_string(&mut stdout).unwrap_or_default());
     let mut stderr = child.stderr.take().unwrap();
     let reader = thread::spawn(move || std::io::read_to_string(&mut stderr).unwrap_or_default());
-    let res = wait(&mut child, &group, timeout, "helper_timeout", None);
+    let res = wait(
+        &mut child,
+        &group,
+        interrupts,
+        timeout,
+        "helper_timeout",
+        None,
+    );
     let msg = reader.join().unwrap_or_default();
     res.map_err(|e| format!("{program} {}: {e}: {}", args.join(" "), msg.trim()))?;
     Ok(output.join().unwrap_or_default())
 }
+// Arm the interrupt guard before spawning. The child can announce that it is
+// ready before the thread responsible for waiting gets to run.
 fn wait(
     child: &mut std::process::Child,
     group: &str,
+    interrupts: agent::Interrupt,
     timeout: u64,
     key: &str,
     job: Option<&Run>,
 ) -> Res {
     let started = Instant::now();
-    let interrupts = agent::interrupt();
     loop {
         if let Some(exit) = child.try_wait().map_err(err)? {
             return if exit.success() {
@@ -304,6 +314,7 @@ impl Run<'_> {
             .stdin(Stdio::null())
             .stdout(writer.try_clone().map_err(err)?)
             .stderr(writer);
+        let interrupts = agent::interrupt();
         let group = agent::own_group(&mut command);
         let mut child = command.spawn().map_err(err)?;
         drop(command);
@@ -314,7 +325,8 @@ impl Run<'_> {
         };
         let mut all = String::new();
         let res = thread::scope(|scope| {
-            let handle = scope.spawn(|| wait(&mut child, &group, limit, key, Some(self)));
+            let handle =
+                scope.spawn(|| wait(&mut child, &group, interrupts, limit, key, Some(self)));
             let mut input = BufReader::new(reader);
             let mut buf = vec![];
             while let Ok(n) = input.read_until(b'\n', &mut buf) {

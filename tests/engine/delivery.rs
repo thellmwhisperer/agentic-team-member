@@ -488,7 +488,13 @@ fn test_delivery_outlasts_the_ceiling_and_dies_on_interrupt() {
         }
         let o = child.wait_with_output().unwrap();
         let ev = events(&o);
-        let end = ev.last().unwrap();
+        let end = ev.last().unwrap_or_else(|| {
+            panic!(
+                "no delivery events for signal {sig}: {:?} {}",
+                o.status,
+                stderr(&o)
+            )
+        });
         assert_eq!(end["step"], "delivery");
         if sig == 0 {
             assert_eq!(o.status.code(), Some(0));

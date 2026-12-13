@@ -375,7 +375,8 @@ fn test_real_attach_keeps_gate_log_position() {
             "Before report\n{\"summary\":\"First report.\"}\nAfter first report\nContinuation after first report\n{\"summary\":\"Second report.\"}\nAfter second report\nContinuation after second report",
         );
         let (mut a, nm) = step_attach(step, &log, 12);
-        a.frame(&["waiting"]);
+        // The initial frame also says "waiting", before the gate has focus.
+        a.frame(&["waiting", "finding-11"]);
         let top = |s: &str| {
             s.lines()
                 .nth(1)

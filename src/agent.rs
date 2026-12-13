@@ -14,7 +14,7 @@ mod guard;
 mod process;
 mod scratch;
 mod stream;
-pub use process::{Control, interrupt, kill_tree, own_group};
+pub use process::{Control, Interrupt, interrupt, kill_tree, own_group};
 pub use scratch::{remove_scratch, sweep};
 
 fn first<'a>(values: &[&'a str]) -> &'a str {
