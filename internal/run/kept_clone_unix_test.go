@@ -63,7 +63,9 @@ func TestSkippedDeliveryKeepsClone(t *testing.T) {
 	list := exec.Command(bin, "runs")
 	list.Dir = top
 	out, err := list.CombinedOutput()
-	if err != nil || !strings.Contains(string(out), "the work stays in the run's clone. See its path in report.json. Set delivery in .atm.yaml to hand it on.") {
+	want := "the work stays in the run's clone. See its path in report.json. " +
+		"Set delivery in .atm.yaml to hand it on."
+	if err != nil || !strings.Contains(string(out), want) {
 		t.Fatalf("atm runs did not say where the kept work is: %v\n%s", err, out)
 	}
 }
