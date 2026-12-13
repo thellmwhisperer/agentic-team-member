@@ -403,6 +403,8 @@ the run can continue or stop. Publishing, review decisions and PR tracking
 belong to that command or its launcher. See [The screen](#the-screen) for how
 the attached screen observes the gate.
 
+If Delivery is skipped, see [clone cleanup](configuration.md#what-a-run-leaves-on-disk).
+
 ## Time limits
 
 ATM runs on Linux and macOS, and on Windows through WSL.
@@ -438,7 +440,7 @@ it is on disk before delivery reads it.
 | `commands` | Every configured command that ran, the clone's `install` included, with its result, last [`checks.failure_tail_lines`](configuration.md#check-rules) lines, `started_at` and `duration_ms` |
 | `flaky` | The finding of each red `test` row whose second run passed; absent when none |
 | `decisions` | Each Agent exit error, forbidden write, Checks, slop detector or Delivery finding with its `node`, the launcher's `approve`, `fix` or `stop` `answer`, who answered in `by` and the answer's time in `at` (UTC); the answer is empty while the question is pending |
-| `clone_cleanup` | Each delivered clone the run's sweeps looked at, with its `path`, `result` (`kept` or `removed`) and `error` when reading or removal failed; see [What a run leaves on disk](configuration.md#what-a-run-leaves-on-disk) |
+| `clone_cleanup` | The run's own clone with its `path` and `result: "kept"` when Delivery was skipped, plus each clone considered by the run's sweeps with its `path` and `result` (`kept` or `removed`). Sweep errors include `path` and `error`. See [clone cleanup](configuration.md#what-a-run-leaves-on-disk) |
 | `head_sha` | The latest commit prepared for Delivery; a repair may update it |
 | `serve` | The version of the `atm serve` process that executed the run, from `buildinfo.String()`, for example `vA (aaa1111) 2026-10-15` |
 
