@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.37.4](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.37.3...v1.37.4) (2026-12-13)
+
+
+### Bug Fixes
+
+* **run:** keep the clone when delivery is skipped ([#823](https://github.com/thellmwhisperer/agentic-team-member/issues/823)) ([1634f3f](https://github.com/thellmwhisperer/agentic-team-member/commit/1634f3f5dd017c9738a6c1242f32c022cd7ebb7b))
+
 ## [1.37.3](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.37.2...v1.37.3) (2026-12-07)
 
 
