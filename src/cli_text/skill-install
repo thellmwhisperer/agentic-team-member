@@ -1,0 +1,9 @@
+Install ATM's driving skill
+
+Usage:
+  atm skill install [flags]
+
+Flags:
+      --dir string   skills directory (default ~/.claude/skills)
+      --force        overwrite a differing skill
+  -h, --help         help for install

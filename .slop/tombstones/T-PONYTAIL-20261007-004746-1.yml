@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_feature
       example: "Removed the hand-written quote helper, which quoted the codex model and effort with json.Marshal, and called strconv.Quote from the standard library in its place."
-      artifact: internal/run/agent.go
+      artifact: "src/agent.rs"
 match:
   family: speculative_feature
-  artifact: internal/run/agent.go
+  artifact: "src/agent.rs"

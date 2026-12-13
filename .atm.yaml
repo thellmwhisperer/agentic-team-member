@@ -1,9 +1,10 @@
-install: go mod download
+install: cargo fetch --locked
+compile: cargo test --locked --no-run
 test: scripts/test.sh
 e2e: scripts/cover-diff.sh
-typecheck: go vet ./...
+typecheck: cargo check --locked --all-targets
 lint: scripts/lint.sh
-test_file: go test -count=1 -timeout 30m -run {tests} {dir}
-test_patterns: ["**/*_test.go", "tests/**"]
+test_file: cargo test --locked {tests}
+test_patterns: ["tests/**/*.rs", "src/**/twins.rs", "src/**/twins/**/*.rs", "src/agent/stream/screen.rs"]
 docs_patterns: ["**/*.md", "docs/**"]
 delivery: sh scripts/deliver.sh

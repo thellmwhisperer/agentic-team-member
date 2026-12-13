@@ -1,0 +1,58 @@
+[
+  {
+    "kept": "test ! -e .tmp",
+    "name": "new nested repository",
+    "old": "",
+    "proof": false,
+    "work": "mkdir -p .tmp/go-tmp/T/001 \u0026\u0026 git -C .tmp/go-tmp/T/001 init -q \u0026\u0026 echo x \u003e .tmp/go-tmp/T/001/x"
+  },
+  {
+    "kept": "test ! -e .tmp",
+    "name": "new read-only module cache",
+    "old": "",
+    "proof": false,
+    "work": "d=.tmp/go-mod/m@v1/.github/workflows \u0026\u0026 mkdir -p $d \u0026\u0026 echo b \u003e $d/build.yml \u0026\u0026 chmod 555 $d .tmp/go-mod/m@v1/.github .tmp/go-mod/m@v1"
+  },
+  {
+    "kept": "test \"$(git -C cache/nested status --porcelain)\" = \"?? untracked.txt\" \u0026\u0026 is cache/nested/tracked.txt tracked \u0026\u0026 is cache/nested/untracked.txt untracked \u0026\u0026 is cache/old.txt old \u0026\u0026 ro cache/nested \u0026\u0026 test ! -e cache/debris",
+    "name": "old nested repository beside new debris",
+    "old": "mkdir -p cache/nested \u0026\u0026 cd cache/nested \u0026\u0026 git init -q \u0026\u0026 echo tracked \u003e tracked.txt \u0026\u0026 git add . \u0026\u0026 git commit -qm t \u0026\u0026 echo untracked \u003e untracked.txt \u0026\u0026 echo old \u003e ../old.txt \u0026\u0026 chmod 555 .",
+    "proof": false,
+    "work": "echo d \u003e cache/debris"
+  },
+  {
+    "kept": "test \"$(git -C cache/nested status --porcelain)\" = \"?? untracked.txt\" \u0026\u0026 is cache/nested/tracked.txt tracked \u0026\u0026 is cache/nested/untracked.txt untracked \u0026\u0026 is cache/old.txt old \u0026\u0026 ro cache/nested \u0026\u0026 test ! -e cache/debris \u0026\u0026 test ! -e cache/nested/helper \u0026\u0026 test ! -e cache/nested/sub",
+    "name": "old nested repository with new content in it",
+    "old": "mkdir -p cache/nested \u0026\u0026 cd cache/nested \u0026\u0026 git init -q \u0026\u0026 echo tracked \u003e tracked.txt \u0026\u0026 git add . \u0026\u0026 git commit -qm t \u0026\u0026 echo untracked \u003e untracked.txt \u0026\u0026 echo old \u003e ../old.txt \u0026\u0026 chmod 555 .",
+    "proof": false,
+    "work": "chmod 755 cache/nested \u0026\u0026 echo h \u003e cache/nested/helper \u0026\u0026 mkdir cache/nested/sub \u0026\u0026 echo d \u003e cache/nested/sub/d \u0026\u0026 chmod 555 cache/nested \u0026\u0026 echo d \u003e cache/debris"
+  },
+  {
+    "kept": "test \"$(git -C cache/nested status --porcelain)\" = \"?? untracked.txt\" \u0026\u0026 is cache/nested/tracked.txt tracked \u0026\u0026 is cache/nested/untracked.txt untracked \u0026\u0026 is cache/old.txt old \u0026\u0026 ro cache/nested \u0026\u0026 test ! -e cache/debris \u0026\u0026 test ! -e cache/nested/helper",
+    "name": "proof cannot use new inner helper",
+    "old": "mkdir -p cache/nested \u0026\u0026 cd cache/nested \u0026\u0026 git init -q \u0026\u0026 echo tracked \u003e tracked.txt \u0026\u0026 git add . \u0026\u0026 git commit -qm t \u0026\u0026 echo untracked \u003e untracked.txt \u0026\u0026 echo old \u003e ../old.txt \u0026\u0026 chmod 555 .",
+    "proof": true,
+    "work": "chmod 755 cache/nested \u0026\u0026 echo h \u003e cache/nested/helper \u0026\u0026 chmod 555 cache/nested \u0026\u0026 echo d \u003e cache/debris \u0026\u0026 echo fixed \u003e a.txt \u0026\u0026 echo 'test -e cache/nested/helper \u0026\u0026 grep -q fixed a.txt' \u003e a_test.sh"
+  },
+  {
+    "kept": "is cache/ro/old.txt old \u0026\u0026 ro cache/ro \u0026\u0026 test ! -e cache/ro/debris",
+    "name": "old read-only directory",
+    "old": "mkdir -p cache/ro \u0026\u0026 echo old \u003e cache/ro/old.txt \u0026\u0026 chmod 555 cache/ro",
+    "proof": false,
+    "work": "chmod 755 cache/ro \u0026\u0026 echo d \u003e cache/ro/debris \u0026\u0026 chmod 555 cache/ro"
+  },
+  {
+    "kept": "is new/keep.txt keep \u0026\u0026 ro new \u0026\u0026 test ! -e new/debris",
+    "name": "new read-only directory with a file to deliver",
+    "old": "",
+    "proof": false,
+    "work": "mkdir new \u0026\u0026 echo keep \u003e new/keep.txt \u0026\u0026 echo d \u003e new/debris \u0026\u0026 chmod 555 new"
+  },
+  {
+    "kept": "test ! -e .tmp \u0026\u0026 test ! -e cache \u0026\u0026 is \"$EXT/ro/sentinel\" sentinel \u0026\u0026 ro \"$EXT/ro\"",
+    "name": "links out of the clone",
+    "old": "mkdir \"$EXT/ro\" \u0026\u0026 echo sentinel \u003e \"$EXT/ro/sentinel\" \u0026\u0026 chmod 555 \"$EXT/ro\"",
+    "proof": false,
+    "work": "mkdir -p .tmp/fresh cache \u0026\u0026 git -C .tmp/fresh init -q \u0026\u0026 ln -s \"$EXT/ro\" .tmp/fresh/out \u0026\u0026 ln -s \"$EXT/ro\" cache/link"
+  }
+]

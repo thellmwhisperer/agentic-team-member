@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_hardening
       example: "Cut the `piListed` struct, its timestamp and the one-minute retry of misses. `piListings` now keeps the window as a plain int per model for the process, which also drops the `time.Since` branch."
-      artifact: "internal/run/context.go"
+      artifact: "src/agent/context.rs"
 match:
   family: speculative_hardening
-  artifact: "internal/run/context.go"
+  artifact: "src/agent/context.rs"

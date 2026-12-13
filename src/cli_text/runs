@@ -1,0 +1,8 @@
+List the repository's runs: running, passed and failed
+
+Usage:
+  atm runs [flags]
+
+Flags:
+  -h, --help   help for runs
+      --json   print JSON

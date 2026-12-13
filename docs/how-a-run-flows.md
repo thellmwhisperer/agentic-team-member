@@ -284,7 +284,8 @@ reported test file before running commands. Checks then run `install` again
 `test`, `e2e`, `typecheck` and `lint`, empty ones skipped. Each rule of this
 section is a [`checks`](configuration.md#check-rules) key with today's value as its default. In this repository
 `e2e` runs `scripts/cover-diff.sh` on the counters `test`
-wrote in ATM's fresh `GOCOVERDIR`. Which lines fail,
+wrote in ATM's fresh `GOCOVERDIR`. Install `llvm-tools-preview` with rustup for
+this check. LLVM records the real CLI separately from test drivers. Which lines fail,
 and the ways out, are under [`e2e`](configuration.md#atmyaml). The first
 failed command asks the launcher with its last `failure_tail_lines` lines as the finding. A
 command that commits fails the checks too, unless the delivery rules set
@@ -497,15 +498,17 @@ Before sending a run, the launcher checks the connected `atm serve` process's
 full build identity against its own. It reads the last PID/version pair for
 that process in `.atm/serve.log`, so the check also works with older serves
 and binaries installed through a symlink or under a different filename.
-Matching builds accept the run as usual. A different or unverifiable build
+Matching builds accept the run as usual. An unknown build or a different build with active work
 rejects the launch with `serve <A> is older than atm <B>`; a missing version
 is shown as `unknown`. This is an exact match check, not version ordering.
 The rejected run is not queued, and runs already executing remain untouched.
 
 When an idle serve detects that its executable file was replaced and closes
 the connection to hand off, the launcher reconnects, starting its own serve
-if needed, and checks again before sending the run. A version mismatch alone
-does not stop the old serve or start a second serve alongside it. After a
+if needed, and checks again before sending the run. When the old executable still exists at
+another path, the launcher asks that process for its runs. Only a known idle
+server can hand off its socket. The next server waits for the repository
+lock before it starts. A run awaiting an answer keeps its server. After a
 rejected launch, retry once the old serve has exited and a matching serve can
 take the run.
 

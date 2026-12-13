@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_hardening
       example: "Deleted isolateGit, its own MkdirTemp directory and the gitDir cleanup. TestMain now writes gitConfig into the fakes directory it already creates and removes, and sets GIT_CONFIG_NOSYSTEM and GIT_CONFIG_GLOBAL with `_ = os.Setenv`. It also no longer unsets GIT_CONFIG_SYSTEM, which GIT_CONFIG_NOSYSTEM already overrides, or GIT_CONFIG_COUNT and GIT_CONFIG_PARAMETERS, which are environment settings and not the machine's global or system configuration. No ATM code sets them.\nissue_sentence: No test of `internal/run` or `internal/cli` reads the machine's global or system git configuration"
-      artifact: "internal/run/run_test.go"
+      artifact: "tests/engine.rs"
 match:
   family: speculative_hardening
-  artifact: "internal/run/run_test.go"
+  artifact: "tests/engine.rs"

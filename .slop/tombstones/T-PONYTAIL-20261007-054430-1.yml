@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_hardening
       example: "Removed the MkdirAll of .atm in Serve. connect, the only thing that starts atm serve, already creates .atm before it opens serve.log."
-      artifact: internal/run/background.go
+      artifact: "src/server.rs"
 match:
   family: speculative_hardening
-  artifact: internal/run/background.go
+  artifact: "src/server.rs"

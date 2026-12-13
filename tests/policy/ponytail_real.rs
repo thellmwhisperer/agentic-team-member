@@ -1,0 +1,501 @@
+use super::*;
+use common::pty::Pty;
+use std::io::{BufRead, BufReader, Write};
+#[test]
+fn test_real_run_restores_ignored_files() {
+    let install = r#"if test -d cache; then test "$(cat cache/modified)" = before && test "$(cat cache/deleted)" = before && test ! -L cache/type && test "$(cat cache/type)" = before; else mkdir cache; for f in modified deleted type; do echo before > "cache/$f"; done; fi"#;
+    let mut r = Repo::new("local", &config(ATM_YAML, "install", install));
+    write(r.top.join(".gitignore"), "cache/\n");
+    r.git(&["add", ".gitignore"]);
+    r.git(&["commit", "-qm", "ignore install state"]);
+    r.set("FAKE_AGENT_WORK",format!("{FIX_WORK}; echo changed > cache/modified; rm cache/deleted cache/type; ln -s ../a.txt cache/type"));
+    r.follow(&[&r.issue(ISSUE)], 0);
+}
+#[test]
+fn test_ponytail_cut_kept_when_its_commands_leave_ignored_files() {
+    for (work, rejected) in [
+        (
+            "echo fixed > a.txt; mkdir -p .tmp/go-build/00; echo cache > .tmp/go-build/00/x",
+            json!([]),
+        ),
+        (
+            "echo fixed > a.txt; git init -q .tmp/llama.cpp; echo x > .tmp/llama.cpp/f; git -C .tmp/llama.cpp add f; git -C .tmp/llama.cpp -c user.name=a -c user.email=a@a commit -qm x",
+            json!([]),
+        ),
+        (
+            "echo fixed > a.txt; mkdir -p .tmp/mod/m; echo x > .tmp/mod/m/f; chmod -R a-w .tmp/mod",
+            json!([]),
+        ),
+        (
+            "echo fixed > a.txt; echo new > c.txt",
+            json!([{"path":"c.txt","reason":"the cut adds c.txt"}]),
+        ),
+    ] {
+        let cfg = config(
+            ATM_YAML,
+            "delivery",
+            r#"{ ls -A .tmp 2>/dev/null | grep . || echo none; ls c.txt 2>/dev/null; git show HEAD:a.txt; } > "$ATM_TEST_OUT""#,
+        );
+        let mut r = Repo::new(PROJECT, &cfg);
+        let out = r.tmp.join("delivered");
+        r.set("ATM_TEST_OUT", &out);
+        r.set("FAKE_AGENT_WORK", format!("{WORK}{FIX_TEST}"));
+        r.set("FAKE_PONYTAIL_WORK", work);
+        r.set("FAKE_PONYTAIL_REPORT", CUT);
+        amend(&r, &[(".gitignore", "/.tmp/\n")]);
+        let rep = passed_report(&r);
+        let n = node(&rep, "ponytail");
+        assert_eq!(n["kept"], true, "{work}: {n}");
+        assert_eq!(n["rejected_files"], rejected);
+        assert_eq!(read(out), "none\nfixed\n");
+    }
+}
+fn attach(r: &Repo, disabled: bool, live: bool) {
+    let mut cmd = r.cmd(&["attach", "issue-1"]);
+    cmd.env("TERM", "xterm-256color").env("NO_COLOR", "");
+    let mut p = Pty::spawn(cmd, 120, 50);
+    let text = if live {
+        p.sees(|s| s.contains("╭─ Agent") && s.contains("q detach"))
+    } else {
+        p.drawn(|s| s.contains("q close"))
+    };
+    p.key("q");
+    p.exit(0);
+    if !live {
+        contains(&text, "Checks");
+        contains(&text, "Delivery");
+    }
+    assert_ne!(text.contains("Slop detector"), disabled, "{text}");
+}
+fn server_end(r: &Repo, server: &mut std::process::Child) {
+    let _ = fs::remove_file(r.top.join(".atm/atm.sock"));
+    within(Duration::from_secs(10), "serve exit", || {
+        server.try_wait().unwrap().is_some()
+    });
+    assert!(server.wait().unwrap().success());
+}
+#[test]
+fn test_ponytail_off_by_config() {
+    for (harness, skills) in [
+        ("claude", ".claude/skills"),
+        ("codex", ".agents/skills"),
+        ("opencode", ".opencode/skills"),
+        ("pi", ".atm/skills"),
+        ("cursor", ".cursor/skills"),
+        ("hermes", ""),
+    ] {
+        for setting in ["false", "absent", "true"] {
+            let mut cfg = config(ATM_YAML, "delivery", "printf delivered > delivered");
+            if setting != "absent" {
+                cfg += &format!("ponytail: {setting}\n");
+            }
+            let disabled = setting == "false";
+            let mut r = Repo::new("local", &cfg);
+            let call = r.tmp.join("call");
+            r.set("FAKE_AGENT_CALL", &call);
+            r.set("FAKE_ACP_CALL", &call);
+            r.set("FAKE_AGENT_WORK",format!(r#"for dir in .claude/skills .agents/skills .opencode/skills .atm/skills .cursor/skills; do
+test ! -e "$dir/ponytail" && test ! -e "$dir/ponytail-review" || exit 1
+done; {FIX_WORK}"#));
+            if harness != "hermes" {
+                r.set("FAKE_PONYTAIL_WORK",format!("test -f {skills}/ponytail-review/SKILL.md && git check-ignore -q {skills}/ponytail-review/SKILL.md"));
+            }
+            let ready = r.tmp.join("ready");
+            let release = r.tmp.join("release");
+            if harness == "claude" {
+                fs::create_dir_all(&ready).unwrap();
+                r.set("FAKE_AGENT_BARRIER_READY", &ready);
+                r.set("FAKE_AGENT_BARRIER_RELEASE", &release);
+            }
+            let mut server = r.serve();
+            let mut follow = r
+                .cmd(&["run", "--follow", "--harness", harness, &r.issue(ISSUE)])
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap();
+            if harness == "claude" {
+                let stdout = follow.stdout.take().unwrap();
+                let (tx, rx) = std::sync::mpsc::channel();
+                std::thread::spawn(move || {
+                    for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+                        if let Ok(v) = serde_json::from_str::<V>(&line)
+                            && v["step"] == "agent"
+                            && v["state"] == "started"
+                        {
+                            let _ = tx.send(());
+                        }
+                    }
+                });
+                rx.recv_timeout(Duration::from_secs(60)).unwrap();
+                wait_for("hold claude", || fs::read_dir(&ready).unwrap().count() == 1);
+                attach(&r, disabled, true);
+                write(release, "");
+            }
+            let out = follow.wait_with_output().unwrap();
+            assert!(out.status.success(), "{harness} {setting}: {out:?}");
+            let data = serde_json::from_str::<V>(&read(call)).unwrap();
+            let args = arr(&data["args"]).iter().map(s).collect::<Vec<_>>();
+            let prompt = match harness {
+                "hermes" => s(&data["session/prompt"]["prompt"][0]["text"]).to_owned(),
+                "pi" => {
+                    s(&serde_json::from_str::<V>(s(&data["stdin"])).unwrap()["message"]).to_owned()
+                }
+                _ => s(&data["stdin"]).to_owned(),
+            };
+            assert!(!prompt.is_empty(), "{harness}: {data}");
+            assert!(
+                !prompt.contains("ponytail")
+                    && !args.join(" ").contains("ponytail")
+                    && !args.contains(&"--skill"),
+                "{harness}: {data}"
+            );
+            let rep = r.report("issue-1");
+            let n = node(&rep, "ponytail");
+            assert_eq!(rep["failed_node"], "");
+            for step in ["checks", "delivery"] {
+                assert_eq!(node(&rep, step)["result"], "passed");
+            }
+            let log = r.tmp.join("call.ponytail");
+            if disabled {
+                assert_eq!(n["result"], "skipped");
+                assert_eq!(n["reason"], "skipped by configuration: ponytail: false");
+                assert!(n["kept"].is_null());
+                assert!(s(&n["started_at"]).is_empty());
+                for p in [
+                    log,
+                    r.dir("issue-1").join("ponytail.jsonl"),
+                    r.dir("issue-1").join("brief-ponytail.md"),
+                ] {
+                    assert!(!p.exists(), "{p:?}")
+                }
+            } else {
+                assert_eq!(n["result"], "passed");
+                assert!(n["kept"].is_boolean());
+                assert!(!s(&n["started_at"]).is_empty());
+                contains(&read(log), "ponytail-review");
+            }
+            let sock = r.top.join(".atm/atm.sock");
+            let mut conn = std::os::unix::net::UnixStream::connect(
+                sock.strip_prefix(env!("CARGO_MANIFEST_DIR"))
+                    .unwrap_or(&sock),
+            )
+            .unwrap();
+            conn.set_read_timeout(Some(Duration::from_secs(60)))
+                .unwrap();
+            writeln!(conn, "{}", json!({"cmd":"attach","run":"issue-1"})).unwrap();
+            let mut done = false;
+            for line in BufReader::new(conn).lines() {
+                let frame: V = serde_json::from_str(&line.unwrap()).unwrap();
+                assert!(frame.get("error").is_none(), "{frame}");
+                if disabled {
+                    assert_ne!(frame["event"]["step"], "ponytail");
+                }
+                if frame.get("run").is_some() {
+                    done = true;
+                    break;
+                }
+            }
+            assert!(done);
+            if harness == "claude" {
+                let out = output(
+                    r.cmd(&["attach", "issue-1"])
+                        .env("NO_COLOR", "1")
+                        .env("TERM", "xterm-256color"),
+                    0,
+                );
+                assert_ne!(
+                    (stdout(&out) + &stderr(&out)).contains("slop detector"),
+                    disabled,
+                    "{out:?}"
+                );
+                attach(&r, disabled, false);
+                server_end(&r, &mut server);
+                server = r.serve();
+                attach(&r, disabled, false);
+            }
+            server_end(&r, &mut server);
+        }
+    }
+}
+fn real_cut(work: &str, report: &str, lint: &str, delivered: &str, rejected: &[&str]) {
+    let delivery = r#"{ git show HEAD:a.txt; git log -1 --format=%s; git diff --name-only HEAD~1 HEAD -- x.go y.go z.txt run.go dryrun.go run.go.bak d/run.go; } > "$ATM_TEST_OUT"; mkdir -p "$ATM_TEST_OUT.tombs"; if [ -d .slop/tombstones ]; then cp .slop/tombstones/*.yml "$ATM_TEST_OUT.tombs/" && bash "$ATM_TEST_SLOPSLINT" tombstone check --repo-root "$PWD"; fi"#;
+    let cfg = config(
+        &config(&config(ATM_YAML, "typecheck", BUILD), "lint", lint),
+        "delivery",
+        delivery,
+    );
+    let mut r = Repo::new(PROJECT, &cfg);
+    pair_tools(&mut r);
+    let out = record_delivery(&mut r, work, report);
+    r.set("FAKE_AGENT_WORK",format!("{WORK}{FIX_TEST}; {SEED}; mkdir -p d; for f in run.go dryrun.go run.go.bak d/run.go; do printf 'v1\\nextra\\n' > $f; done"));
+    amend(
+        &r,
+        &[(
+            ".slop/config.yml",
+            include_str!("../data/run/own/.slop/config.yml"),
+        )],
+    );
+    let rep = passed_report(&r);
+    let n = node(&rep, "ponytail");
+    assert_eq!(n["kept"], !delivered.is_empty(), "{n}");
+    assert_eq!(
+        arr(&n["rejected_files"])
+            .iter()
+            .map(|f| s(&f["path"]))
+            .collect::<Vec<_>>(),
+        rejected
+    );
+    let got = read(out);
+    if delivered.is_empty() {
+        assert!(!got.contains("ponytail:"));
+    } else {
+        assert_eq!(got, delivered);
+    }
+    let mut examples = Vec::new();
+    for file in fs::read_dir(r.tmp.join("delivered.tombs"))
+        .unwrap()
+        .flatten()
+    {
+        let v: V = serde_yaml::from_str(&read(file.path())).unwrap();
+        for proof in arr(&v["incident"]["evidence"]) {
+            examples.push(s(&proof["example"]).to_string());
+        }
+    }
+    for f in arr(&serde_json::from_str::<V>(report).unwrap()["findings"]) {
+        if delivered.is_empty() || rejected.contains(&s(&f["file"])) {
+            continue;
+        }
+        let mut want = s(&f["finding"]).to_owned();
+        let sentence = s(&f["issue_sentence"]);
+        if !sentence.is_empty() {
+            want += &format!("\nissue_sentence: {sentence}");
+        }
+        assert!(examples.contains(&want), "{examples:?} missing {want:?}");
+    }
+}
+#[test]
+fn test_real_ponytail_keeps_a_cut_that_quotes_the_issue() {
+    let xy = format!("{X}; {Y}");
+    let xyz = format!("{xy}; echo broken > z.txt");
+    let all = dependent(&["x.go", "y.go", "z.txt"]);
+    let one = "fixed\nponytail: 1 cuts\n";
+    let two = "fixed\nextra\nmore\nponytail: 2 cuts\nx.go\ny.go\n";
+    real_cut(FIX, &quoted(), "", one, &[]);
+    real_cut(
+        FIX,
+        &CUT.replace(
+            r#""issue_sentence": """#,
+            r#""issue_sentence": "Retry \"once\".\npath: C:\\tmp\t# quote""#,
+        ),
+        "",
+        one,
+        &[],
+    );
+    real_cut(&xy, &dependent(&["x.go", "y.go"]), "", two, &[]);
+    real_cut(&xyz, &all, NAMED, two, &["z.txt"]);
+    real_cut(&xyz, &all, ANON, two, &["z.txt"]);
+    real_cut(&xyz, &all, NONE, "", &["x.go", "y.go", "z.txt"]);
+    real_cut("echo broken > a.txt", CUT, "", "", &["a.txt"]);
+    real_cut(
+        "echo broken > z.txt",
+        &dependent(&["z.txt"]),
+        NAMED,
+        "",
+        &["z.txt"],
+    );
+    real_cut(FIX, &missing(), "", "", &["a.txt"]);
+    for diagnostic in [
+        "dryrun.go:1: broken",
+        "run.go.bak:1: broken",
+        "d/run.go:1: broken",
+        r"d\run.go:1: broken",
+        "./d/run.go:1: broken",
+    ] {
+        let path = diagnostic.split(':').next().unwrap().replace('\\', "/");
+        let bad = path.trim_start_matches("./");
+        real_cut(
+            &format!("echo v2 > run.go; echo broken > {bad}"),
+            &dependent(&["run.go", bad]),
+            &format!(
+                r#"! grep -q broken {bad} || {{ printf "%s\n" "{}"; exit 1; }}"#,
+                diagnostic.replace('\\', "\\\\")
+            ),
+            "fixed\nextra\nmore\nponytail: 1 cuts\nrun.go\n",
+            &[bad],
+        );
+    }
+}
+
+#[test]
+fn test_ponytail_rules_come_from_config() {
+    let mut base = Repo::atm();
+    let defaults = install::sandbox(&mut base);
+    let yaml = read(&defaults);
+    assert_eq!(yaml, include_str!("../../share/atm/defaults.yaml"));
+    let policy: V = serde_yaml::from_str(&yaml).unwrap();
+    let families = [
+        "agent_artifact_in_repo",
+        "documented_as_convention",
+        "environment_layout_coupling",
+        "format_churn",
+        "inline_foreign_language",
+        "mock_heavy_test",
+        "runtime_dependency",
+        "self_validating_test",
+        "speculative_feature",
+        "speculative_hardening",
+        "subprocess_foreign_interpreter",
+        "test_weakening",
+    ];
+    assert_eq!(
+        policy["ponytail"],
+        json!({"require_shorter_diff":true,"require_finding":true,"may_add_files":false,"may_delete_files":false,"families":families,"max_rechecks":2,"tombstones_dir":".slop/tombstones","commit_message":"ponytail: {n} cuts"})
+    );
+    let more = format!(
+        "ponytail:\n    families: [{}, invented_abstraction]\n",
+        families.join(", ")
+    );
+    let both = dependent(&["a.txt", "b.txt"]);
+    let lint = r#"printf x >> "$ATM_TEST_OUT.checks"; ! grep -q broken b.txt || { echo "b.txt:1: broken"; exit 1; }"#;
+    for (name, config_yaml, work, report, want) in [
+        (
+            "require_shorter_diff",
+            "ponytail:\n  require_shorter_diff: false\n",
+            "printf 'fixed\\nextra\\nmore\\nlonger\\n' > a.txt",
+            CUT,
+            vec!["ponytail: 1 cuts\n", "M\ta.txt\n"],
+        ),
+        (
+            "require_finding",
+            "ponytail:\n  require_finding: false\n",
+            FIX,
+            r#"{"findings": [], "summary": "s"}"#,
+            vec!["ponytail: 0 cuts\n", "M\ta.txt\n"],
+        ),
+        (
+            "may_add_files",
+            "ponytail:\n  may_add_files: true\n",
+            "echo fixed > a.txt; echo helper > helper.txt",
+            CUT,
+            vec!["ponytail: 1 cuts\n", "M\ta.txt\n", "A\thelper.txt\n"],
+        ),
+        (
+            "may_delete_files",
+            "ponytail:\n  may_delete_files: true\n",
+            "echo fixed > a.txt; rm b.txt",
+            &both,
+            vec!["ponytail: 2 cuts\n", "M\ta.txt\n", "D\tb.txt\n"],
+        ),
+        (
+            "families",
+            &more,
+            FIX,
+            &CUT.replace("speculative_feature", "invented_abstraction"),
+            vec![
+                "ponytail: 1 cuts\n",
+                "- a.txt: dropped two lines (invented_abstraction)\n",
+            ],
+        ),
+        (
+            "max_rechecks",
+            "",
+            "echo fixed > a.txt; echo broken > b.txt",
+            &both,
+            vec![],
+        ),
+        (
+            "tombstones_dir",
+            "ponytail:\n  tombstones_dir: docs/cuts\n  commit_message: 'slop(cut): {n} things.'\n",
+            FIX,
+            CUT,
+            vec![
+                "slop(cut): 1 things.\n",
+                "M\ta.txt\n",
+                "A\tdocs/cuts/T-PONYTAIL-",
+                "- a.txt: dropped two lines (speculative_feature)\n",
+                "## Files ATM adds\n\n`docs/cuts/T-PONYTAIL-",
+            ],
+        ),
+    ] {
+        let max = name == "max_rechecks";
+        let cfg = config(
+            &config(ATM_YAML, "lint", if max { lint } else { "" }),
+            "delivery",
+            r#"{ git log -1 --format=%s; git show --name-status --format= HEAD; printf "%s\n" "$ATM_PONYTAIL" "$ATM_INTENT"; } > "$ATM_TEST_OUT""#,
+        ) + config_yaml;
+        let mut r = Repo::new(PROJECT, &cfg);
+        r.bin = base.bin.clone();
+        let out = record_delivery(&mut r, work, report);
+        r.set(
+            "FAKE_AGENT_WORK",
+            format!("{WORK}; printf 'v1\\nextra\\n' > b.txt{FIX_TEST}"),
+        );
+        let issue = r.issue(ISSUE);
+        if max {
+            followed(&r, &["--set", "ponytail.max_rechecks=0", &issue], 0);
+        } else {
+            followed(&r, &[&issue], 0);
+        }
+        let label = last(&r, "passed");
+        let rep = r.report(&label);
+        assert_eq!(node(&rep, "agent")["result"], "passed");
+        let n = node(&rep, "ponytail");
+        let delivered = read(out);
+        assert_eq!(n["kept"], !max, "{name}: {n}");
+        for text in want {
+            contains(&delivered, text);
+        }
+        let brief = read(r.dir(&label).join("brief-ponytail.md"));
+        match name {
+            "require_shorter_diff" => assert!(!brief.contains("does not get shorter")),
+            "may_add_files" => assert!(!brief.contains("no new files")),
+            "families" => contains(&brief, "invented_abstraction"),
+            "max_rechecks" => {
+                assert_eq!(read(r.tmp.join("delivered.checks")), "xx");
+                assert_eq!(n["reason"], "lint: exit status 1\nb.txt:1: broken");
+            }
+            "tombstones_dir" => assert!(!delivered.contains(".slop/")),
+            _ => (),
+        }
+    }
+    for (yaml, set, want) in [
+        (
+            "ponytail:\n  require_findings: false\n",
+            "",
+            "ponytail has no key require_findings",
+        ),
+        (
+            "",
+            "ponytail=false",
+            &format!(
+                "--set ponytail: ponytail is an area of {}: set one of its keys",
+                defaults.display()
+            ),
+        ),
+    ] {
+        let mut r = Repo::new("local", &format!("{ATM_YAML}{yaml}"));
+        r.bin = base.bin.clone();
+        let issue = r.issue(ISSUE);
+        let mut args = vec!["run", "--follow"];
+        if !set.is_empty() {
+            args.extend(["--set", set]);
+        }
+        args.push(&issue);
+        contains(&stderr(&r.run(&args, 2)), want);
+    }
+}
+
+fn passed_report(r: &Repo) -> V {
+    r.follow(&[&r.issue(ISSUE)], 0);
+    assert_eq!(r.runs().len(), 1);
+    r.report(&last(r, "passed"))
+}
+
+fn record_delivery(r: &mut Repo, work: &str, report: &str) -> PathBuf {
+    let out = r.tmp.join("delivered");
+    r.set("ATM_TEST_OUT", &out);
+    r.set("FAKE_PONYTAIL_WORK", work);
+    r.set("FAKE_PONYTAIL_REPORT", report);
+    out
+}

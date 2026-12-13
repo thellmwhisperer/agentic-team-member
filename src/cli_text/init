@@ -1,0 +1,7 @@
+Write .atm.yaml to fill and ignore .atm/
+
+Usage:
+  atm init [flags]
+
+Flags:
+  -h, --help   help for init

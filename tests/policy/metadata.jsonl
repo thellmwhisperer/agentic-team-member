@@ -1,0 +1,3 @@
+{"run":"selected","outcome":"passed","agent":{"harness":"claude","model":"m1","effort":"high","harness_args":["--x"]}}
+{"run":"defaulted","outcome":"passed","agent":{"harness":"pi","model":"","effort":"","harness_args":[]}}
+{"run":"legacy","outcome":"passed"}

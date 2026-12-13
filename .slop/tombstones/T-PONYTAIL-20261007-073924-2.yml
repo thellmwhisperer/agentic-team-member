@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_hardening
       example: "Removed the nil-row early returns in started and ended. Every node the verdict emits (issue, contract, clone, agent, checks, ponytail, delivery) has a row from New, so current always finds one."
-      artifact: internal/tui/model.go
+      artifact: "src/tui/model.rs"
 match:
   family: speculative_hardening
-  artifact: internal/tui/model.go
+  artifact: "src/tui/model.rs"

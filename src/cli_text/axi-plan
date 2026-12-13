@@ -1,0 +1,9 @@
+Print which tickets of a plan can launch
+
+Usage:
+  atm axi plan [--json] [--follow] <plan.json> [flags]
+
+Flags:
+      --follow   print a JSON line each time the plan changes, until no ticket is open
+  -h, --help     help for plan
+      --json     print JSON

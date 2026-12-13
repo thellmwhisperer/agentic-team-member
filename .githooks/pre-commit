@@ -1,3 +1,5 @@
 #!/usr/bin/env bash
 # Enable once per checkout: git config core.hooksPath .githooks
-exec "$(git rev-parse --show-toplevel)/scripts/slopslint.sh" check --classify --enforce > /dev/null
+cd "$(git rev-parse --show-toplevel)" || exit 1
+cargo fmt --all --check || exit 1
+exec scripts/slopslint.sh check --classify --enforce > /dev/null

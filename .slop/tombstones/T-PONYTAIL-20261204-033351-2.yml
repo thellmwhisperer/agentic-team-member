@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: format_churn
       example: "Moví AgentModel al final de la estructura para evitar realinear dos campos ajenos al cambio."
-      artifact: "internal/tui/model.go"
+      artifact: "src/tui/model.rs"
 match:
   family: format_churn
-  artifact: "internal/tui/model.go"
+  artifact: "src/tui/model.rs"

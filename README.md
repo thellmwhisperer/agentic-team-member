@@ -94,6 +94,21 @@ with `sh -s -- --version vX.Y.Z`.
 You also need one of the [supported coding agent CLIs](docs/configuration.md#configatmconfigyaml),
 and `gh` for GitHub issues.
 
+To build from source, use stable Rust with Cargo, a C compiler and Git.
+From the repository root, build a private installation and run the tests:
+
+```bash
+make build
+prefix="$PWD/target/local"
+mkdir -p "$prefix/bin" "$prefix/share"
+install -m 755 target/release/atm "$prefix/bin/atm"
+cp -R share/atm "$prefix/share/"
+"$prefix/bin/atm" --version
+cargo test --locked
+```
+
+Keep `bin/atm` and `share/atm` under the same prefix. The tests use fake agents.
+
 ## Run it
 
 ```bash
@@ -159,6 +174,7 @@ Interrupting `--follow` exits 1 and leaves the run going.
 - [Configuration](docs/configuration.md): both YAML files, the commands and their flags, what a run leaves on disk.
 - [How a run flows](docs/how-a-run-flows.md): each step, the configured checks, the report.
 - [ATM maintains itself](docs/self-maintenance.md): this repo's own fixes go through ATM; the hooks that hold the loop.
+- [Comparing the Rust and Go builds](https://github.com/thellmwhisperer/atm-rust/blob/main/docs/parity.md)
 - [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md)
 
 ## License

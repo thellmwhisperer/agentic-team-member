@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: environment_layout_coupling
       example: "Quité la búsqueda duplicada de la carpeta de instalación y reutilicé share.Dir para localizar defaults.yaml.\nissue_sentence: Expected: each of these lives in the installed defaults file under one area, with today's value as its default."
-      artifact: "internal/config/limits.go"
+      artifact: "src/config.rs"
 match:
   family: environment_layout_coupling
-  artifact: "internal/config/limits.go"
+  artifact: "src/config.rs"

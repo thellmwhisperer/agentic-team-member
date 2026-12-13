@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   # AUTO_MERGE_TOKEN, not GITHUB_TOKEN: a release PR opened with GITHUB_TOKEN
-  # starts no workflow, so the required Go checks never reports and it cannot merge.
+  # starts no workflow, so the required Rust summary never reports and it cannot merge.
   release-please:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
@@ -37,44 +37,51 @@ jobs:
           token: ${{ secrets.AUTO_MERGE_TOKEN }}
 
   build-and-upload:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
     needs: release-please
     if: needs.release-please.outputs.release_created == 'true'
     strategy:
       fail-fast: false
       matrix:
         include:
-          - goos: darwin
-            goarch: amd64
-          - goos: darwin
-            goarch: arm64
-          - goos: linux
-            goarch: amd64
-          - goos: linux
-            goarch: arm64
+          - platform: darwin
+            arch: amd64
+            runner: macos-latest
+            target: x86_64-apple-darwin
+          - platform: darwin
+            arch: arm64
+            runner: macos-latest
+            target: aarch64-apple-darwin
+          - platform: linux
+            arch: amd64
+            runner: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+          - platform: linux
+            arch: arm64
+            runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
     steps:
       - uses: actions/checkout@v6
         with:
           ref: ${{ needs.release-please.outputs.tag_name }}
-
-      - uses: actions/setup-go@v6
-        with:
-          go-version-file: go.mod
-
+      - name: Install Rust target
+        run: rustup target add "${{ matrix.target }}"
       - name: Build archive
         env:
-          GOOS: ${{ matrix.goos }}
-          GOARCH: ${{ matrix.goarch }}
+          PLATFORM: ${{ matrix.platform }}
+          ARCH: ${{ matrix.arch }}
+          TARGET: ${{ matrix.target }}
           TAG: ${{ needs.release-please.outputs.tag_name }}
+          COPYFILE_DISABLE: "1"
         run: |
           set -euo pipefail
           mkdir -p dist
           DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           COMMIT="$(git rev-parse --short=7 HEAD)"
-          CGO_ENABLED=0 GOOS="$GOOS" GOARCH="$GOARCH" \
-            go build -ldflags "-X github.com/thellmwhisperer/agentic-team-member/internal/buildinfo.Version=${TAG} -X github.com/thellmwhisperer/agentic-team-member/internal/buildinfo.Commit=${COMMIT} -X github.com/thellmwhisperer/agentic-team-member/internal/buildinfo.Date=${DATE}" \
-            -o dist/atm ./cmd/atm
-          ARCHIVE="dist/atm-${TAG}-${GOOS}-${GOARCH}.tar.gz"
+          export ATM_BUILD_VERSION="${TAG} (${COMMIT}) ${DATE}"
+          cargo build --release --locked --bin atm --target "$TARGET"
+          cp "target/$TARGET/release/atm" dist/atm
+          ARCHIVE="dist/atm-${TAG}-${PLATFORM}-${ARCH}.tar.gz"
           cp -R share dist/share
           tar -C dist -czf "$ARCHIVE" atm share
           echo "ARCHIVE=$ARCHIVE" >> "$GITHUB_ENV"
@@ -87,7 +94,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: archive-${{ matrix.goos }}-${{ matrix.goarch }}
+          name: archive-${{ matrix.platform }}-${{ matrix.arch }}
           path: ${{ env.ARCHIVE }}
 
   checksums:
@@ -162,5 +169,5 @@ jobs:
           printf 'header = "Authorization: Bearer %s"\n' "$GH_TOKEN" > "$curl_config/.curlrc"
           CURL_HOME="$curl_config" sh install.sh --version "$TAG"
           version="$("$ATM_PREFIX/atm" --version)"
-          set -- $version
-          [ "$1" = atm ] && [ "$2" = "$TAG" ]
+          read -r product reported _ <<< "$version"
+          [ "$product" = atm ] && [ "$reported" = "$TAG" ]

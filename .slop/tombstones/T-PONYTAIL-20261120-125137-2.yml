@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_feature
       example: "Quité la función de registro con un solo llamador. La limpieza sigue escribiendo el mismo resultado en scratch-cleanup.log."
-      artifact: "internal/run/worker_scratch.go"
+      artifact: "src/agent/scratch.rs"
 match:
   family: speculative_feature
-  artifact: "internal/run/worker_scratch.go"
+  artifact: "src/agent/scratch.rs"

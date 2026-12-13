@@ -19,7 +19,7 @@ decision, the newer one wins and the old rule is removed.
   it is done; what is not touched. An issue never grows.
 - Acceptance runs inside the clone. Checks that only the operator can do after
   the PR go in their own section, never in Acceptance.
-- An issue with no Go change is not an ATM run.
+- An issue with no Rust change is not an ATM run.
 - The issue names the end-to-end test that reaches the code it changes, or the
   one to write.
 - Several small fixes in one area go in one batch issue, with one acceptance

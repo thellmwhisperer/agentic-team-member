@@ -1,0 +1,83 @@
+[
+  {
+    "cut": "",
+    "delivery": "",
+    "initial": "",
+    "name": "delivery fix",
+    "repair": "",
+    "resume": false,
+    "why": ""
+  },
+  {
+    "cut": "",
+    "delivery": "",
+    "initial": "touch repeat-cut",
+    "name": "repeated cuts do not double credit",
+    "repair": "if test -f repeat-cut; then echo 'func TestRestored(t *testing.T) {}' \u003e\u003e b_test.go; else sed '/survivor/d' b_test.go \u003e b; mv b b_test.go; fi",
+    "resume": false,
+    "why": "3 before, 2 after"
+  },
+  {
+    "cut": "",
+    "delivery": "",
+    "initial": "",
+    "name": "saved repair resumes",
+    "repair": "",
+    "resume": true,
+    "why": ""
+  },
+  {
+    "cut": "",
+    "delivery": "",
+    "initial": "",
+    "name": "worker deletes another subtest",
+    "repair": "sed '/survivor/d' b_test.go \u003e b; mv b b_test.go",
+    "resume": true,
+    "why": "3 before, 2 after"
+  },
+  {
+    "cut": "",
+    "delivery": "sed \"/survivor/d\" b_test.go \u003e b; mv b b_test.go; git add -A; git commit -qm delivery-deletion; ",
+    "initial": "",
+    "name": "delivery commits another deletion",
+    "repair": "",
+    "resume": true,
+    "why": "3 before, 2 after"
+  },
+  {
+    "cut": "echo fixed \u003e a.txt; sed '/cut me/d' b_test.go \u003e b; mv b b_test.go",
+    "delivery": "",
+    "initial": "echo extra \u003e\u003e a.txt",
+    "name": "repair renames the cut file",
+    "repair": "mv b_test.go moved_test.go",
+    "resume": true,
+    "why": ""
+  },
+  {
+    "cut": "sed '/cut me/d' moved_test.go \u003e b; mv b moved_test.go",
+    "delivery": "",
+    "initial": "mv b_test.go moved_test.go",
+    "name": "worker renames before the cut",
+    "repair": "",
+    "resume": true,
+    "why": ""
+  },
+  {
+    "cut": "rm b_test.go",
+    "delivery": "",
+    "initial": "",
+    "name": "accepted whole file deletion",
+    "repair": "",
+    "resume": true,
+    "why": ""
+  },
+  {
+    "cut": "sed '/TestExtra/d' b_test.go \u003e b; mv b b_test.go",
+    "delivery": "",
+    "initial": "echo 'func TestExtra(t *testing.T) {}' \u003e\u003e b_test.go",
+    "name": "cutting worker additions gives no credit",
+    "repair": "sed '/survivor/d' b_test.go \u003e b; mv b b_test.go",
+    "resume": true,
+    "why": "4 before, 3 after"
+  }
+]

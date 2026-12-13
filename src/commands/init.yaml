@@ -1,0 +1,18 @@
+# ATM's configuration for this repository.
+# Every key is required; an empty value is a deliberate "none".
+# harness, model and effort may go here too, over ~/.config/atm/config.yaml.
+
+# Installs the dependencies in a fresh clone, e.g. npm ci
+install: ""
+# Runs the whole test suite, e.g. npm test
+test: ""
+# Typechecks, e.g. npx tsc --noEmit
+typecheck: ""
+# Lints, e.g. npx eslint .
+lint: ""
+# Globs of the test files, e.g. ["**/*.test.ts"]
+test_patterns: []
+# Globs of the documentation files, e.g. ["**/*.md"]
+docs_patterns: []
+# Launches the gate; ATM's screen paints its steps and log.
+delivery: sh scripts/deliver.sh

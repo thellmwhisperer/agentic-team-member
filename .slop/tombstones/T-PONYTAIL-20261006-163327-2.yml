@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_hardening
       example: "Removed `defaults: run: shell: bash` from the test job. Every step is a single command (`go install`, `choco install`, `make test`, `make lint`) that runs the same under the runner's default shell on all three platforms."
-      artifact: .github/workflows/go.yml
+      artifact: ".github/workflows/rust.yml"
 match:
   family: speculative_hardening
-  artifact: .github/workflows/go.yml
+  artifact: ".github/workflows/rust.yml"

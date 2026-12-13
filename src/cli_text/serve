@@ -1,0 +1,7 @@
+Be the repository's background process
+
+Usage:
+  atm serve [flags]
+
+Flags:
+  -h, --help   help for serve

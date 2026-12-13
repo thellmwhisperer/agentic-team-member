@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: self_validating_test
       example: "Deleted TestLoadAcceptsAntigravityWithModelAndEffort and its now-unused slices import. Each thing it checked is already checked elsewhere: the shipped args by TestLoadLayersEachOverrideTheOneBefore through FactoryPolicy, model and effort reaching --model/--effort by TestAntigravityRunsAgyInPrintMode, and the unknown-harness error by TestDoctorNamesAntigravityAmongTheHarnesses."
-      artifact: "internal/config/config_test.go"
+      artifact: "src/config/twins.rs"
 match:
   family: self_validating_test
-  artifact: "internal/config/config_test.go"
+  artifact: "src/config/twins.rs"

@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_hardening
       example: "Cut pi's `TotalTokens` field and the fallback that summed the usage only when `totalTokens` was 0. pi's figure is now always `input + output + cacheRead + cacheWrite`, which equals `totalTokens` on every recorded pi line and keeps the event goldens unchanged (-4 lines).\nissue_sentence: While the Agent step runs, its row shows the context used and the window next to the name, e.g. `Agent  26.9K / 262K  4 min 46 s  running`, updated on every model call from the harness's own usage events."
-      artifact: "internal/run/context.go"
+      artifact: "src/agent/context.rs"
 match:
   family: speculative_hardening
-  artifact: "internal/run/context.go"
+  artifact: "src/agent/context.rs"

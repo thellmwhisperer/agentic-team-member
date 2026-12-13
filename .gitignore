@@ -9,9 +9,11 @@ dist/
 build/
 cdk.out/
 *.jsonl
-!internal/run/testdata/*.jsonl
+!tests/**/*.jsonl
 .atm/
 .tmp/
 .workspace/
 *.local.toml
 .venv/
+/target/
+/.scratch/

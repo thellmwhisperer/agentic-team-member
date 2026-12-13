@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_hardening
       example: "Replaced the Ticker, defer Stop and select in logged with a deadline for-loop that calls `time.Sleep(5 * time.Millisecond)`. It still waits up to 2 minutes and prints the same failure message.\nissue_sentence: `TestRunKeepsTheLastTwentyLinesInCombinedOrder` still checks the last twenty lines of stdout and stderr in the order the agent wrote them"
-      artifact: "internal/run/testdata/fakeagent/main.go"
+      artifact: "tests/support/fakeagent/main.rs"
 match:
   family: speculative_hardening
-  artifact: "internal/run/testdata/fakeagent/main.go"
+  artifact: "tests/support/fakeagent/main.rs"

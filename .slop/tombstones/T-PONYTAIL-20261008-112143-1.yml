@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_hardening
       example: "In units, removed the `unitResult` that was built in three places (`Unit` before the checks step, `Red`/`Green` set inside the step, the other fields after it). `ev` now lives outside the step, red and green are read from it afterwards, and one `unitResult{...}` literal is appended. The diff is 2 lines shorter."
-      artifact: "internal/run/run.go"
+      artifact: "src/engine.rs"
 match:
   family: speculative_hardening
-  artifact: "internal/run/run.go"
+  artifact: "src/engine.rs"

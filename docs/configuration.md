@@ -135,9 +135,9 @@ text for that run. An empty file turns that text off.
 | Flag | Replaces |
 |------|----------|
 | `--system-md <file>` | `SYSTEM.md`, wherever the harness receives it (still followed by any `--system-prompt` text) |
-| `--brief-template <file>` | The worker brief's Go template, `brief.md.tmpl` |
+| `--brief-template <file>` | The worker brief's template, `brief.md.tmpl` |
 | `--fix-brief-template <file>` | The entire brief for the fix turn |
-| `--ponytail-brief-template <file>` | The ponytail brief's Go template, `brief-ponytail.md.tmpl` |
+| `--ponytail-brief-template <file>` | The ponytail brief's template, `brief-ponytail.md.tmpl` |
 | `--ponytail-review-skill <file>` | The `ponytail-review` skill given to the ponytail step; empty places no skill |
 | `--rejection-message <file>` | The message sent when the agent's final message is rejected; empty fails the step without that retry |
 | `--ponytail-skill <file>` | The `ponytail` skill. `atm run` sends none, so the flag always fails |
@@ -173,13 +173,13 @@ without a new build.
 | Installed at `share/atm/` | Text | Replaced for one run by |
 |---------------------------|------|-------------------------|
 | `SYSTEM.md` | The worker's system instructions | `--system-md` |
-| `brief.md.tmpl` | The worker brief's Go template | `--brief-template` |
-| `brief-ponytail.md.tmpl` | The ponytail brief's Go template | `--ponytail-brief-template` |
+| `brief.md.tmpl` | The worker brief's template | `--brief-template` |
+| `brief-ponytail.md.tmpl` | The ponytail brief's template | `--ponytail-brief-template` |
 | `skills/ponytail/SKILL.md` | The `ponytail` skill, placed by `atm doctor --agent` | `--ponytail-skill` |
 | `skills/ponytail-review/SKILL.md` | The `ponytail-review` skill of the ponytail step | `--ponytail-review-skill` |
-| `acp-skill.md.tmpl` | The Go template ending a Hermes or Antigravity brief with its skill, given `Name` and `Text` | none |
+| `acp-skill.md.tmpl` | The template ending a Hermes or Antigravity brief with its skill, given `Name` and `Text` | none |
 | `skills/atm/SKILL.md` | ATM's driving skill, printed and installed by [`atm skill`](#skill) | none |
-| `issue.md.tmpl` | The Go template of a GitHub issue's whole text, `ATM_ISSUE_TEXT`, given `Title` and `Body` | none |
+| `issue.md.tmpl` | The template of a GitHub issue's whole text, `ATM_ISSUE_TEXT`, given `Title` and `Body` | none |
 
 `atm run` reads all but the driving skill and the issue template, and a missing
 or unreadable one fails its `worker files` pre-run check with exit 2, naming the
@@ -217,12 +217,12 @@ For a repository whose configuration must stay on your machine:
 repository_overrides:
   client/project:
     install: ''
-    test: go test ./...
+    test: cargo test --locked
     e2e: ''
-    compile: go vet ./...
-    typecheck: go vet ./...
+    compile: cargo test --locked --no-run
+    typecheck: cargo check --locked --all-targets
     lint: ''
-    test_patterns: ["**/*_test.go"]
+    test_patterns: ["tests/**/*.rs", "src/**/twins.rs", "src/**/twins/**/*.rs"]
     docs_patterns: ["**/*.md", "docs/**"]
     delivery: ''
 ```
@@ -313,8 +313,8 @@ your machine's file.
 | `base_ref` | Optional branch name, defaults to `main`. A new run reads this key from the `.atm.yaml` committed at the current head of `origin`'s default branch. `--base-ref` takes precedence. The rest of the run's configuration comes from the selected base commit. |
 | `install` | Installs dependencies in a fresh clone |
 | `test` | Runs the whole test suite. In this repository it is `scripts/test.sh`; see [contribution checks](../CONTRIBUTING.md#making-a-change) for its execution modes |
-| `e2e` | Optional command after `test` and before `typecheck`; absent or empty means no row. In this repository it is `scripts/cover-diff.sh`. A changed line inside a coverage block that no end-to-end run of the real `atm` binary executed fails; the check names those lines. Delete them, or write the end-to-end test that reaches them from a real `atm` command. Lines that no coverage block spans, `_test.go` files, files under `testdata/` and deletions do not fail it. It reads the diff and the coverage blocks, not the text of a line |
-| `compile` | Optional. A command [preflight](how-a-run-flows.md#before-the-run) runs on the base commit before any clone or agent, for example `go vet ./...` to compile the tests; non-zero stops the launch. Absent or empty means no check |
+| `e2e` | Optional command after `test` and before `typecheck`; absent or empty means no row. In this repository it is `scripts/cover-diff.sh`. A changed line inside a coverage block that no end-to-end run of the real `atm` binary executed fails; the check names those lines. Delete them, or write the end-to-end test that reaches them from a real `atm` command. Lines that no coverage block spans, test modules, files under `tests/` and deletions do not fail it. It reads the diff and the coverage blocks, not the text of a line |
+| `compile` | Optional. A command [preflight](how-a-run-flows.md#before-the-run) runs on the base commit before any clone or agent, for example `cargo test --locked --no-run` to compile the tests; non-zero stops the launch. Absent or empty means no check |
 | `ponytail` | Optional, either a boolean or the [ponytail rules](#ponytail-rules). As a boolean it defaults to `true`; set `ponytail: false` to go from Checks straight to delivery, with no ponytail agent, slop detector pass or screen row. The ponytail node in `report.json` records `result: "skipped"` and `reason: "skipped by configuration: ponytail: false"`. The implementing agent receives no ponytail skill in any run; the enabled ponytail step receives `ponytail-review`. |
 | `sandbox` | Optional. `write_allowed: any` allows the worker to write anywhere, as set by the installed defaults file. Set `sandbox: {write_allowed: [clone, scratch]}` to fail the agent step on writes outside its clone and scratch directory. The run records the value it applies and the file or [`--set`](#one-key-for-one-run) it came from as the `reason` of the `agent` node in `report.json`. |
 | `limits` | Optional [time limits and retention policy](#limits). |
@@ -353,14 +353,14 @@ ponytail:
   commit_message: "slop: {n} cuts"
 ```
 
-Executable commands run with `sh -c`. For a Go repository:
+Executable commands run with `sh -c`. For a Rust repository:
 
 ```yaml
-install: go mod download
-test: go test ./...
-typecheck: go vet ./...
-lint: golangci-lint run
-test_patterns: ["**/*_test.go"]
+install: cargo fetch --locked
+test: cargo test --locked
+typecheck: cargo check --locked --all-targets
+lint: cargo clippy --locked --all-targets -- -D warnings
+test_patterns: ["tests/**/*.rs", "src/**/twins.rs", "src/**/twins/**/*.rs"]
 docs_patterns: ["**/*.md", "docs/**"]
 delivery: ''
 ```
@@ -407,21 +407,16 @@ delivery:
 | `allowed_authors` | `[repository]` | Who may author and commit each commit from the base to the delivered head: `repository` is the repository's git identity, any other entry a `Name <email>`. Delivery fails on any other |
 | `refuse_localhost_identity` | `true` | Refuses a repository git identity whose email is at `localhost` |
 
-The `Go` workflow of this repository keeps, for every push to `main`, the
-end-to-end coverage profile of that commit as the artifact `cover-main-<sha>`
-of the run (`cover-main.profile`, `cover-main.func.txt`). To answer "which
-real-atm test reaches this function?" without running anything:
+On a push to `main`, the Rust workflow saves the coverage of the real
+ATM binary as `cover-main-<sha>`. To see which lines the tests reach, download
+the report for that commit and look up a source file.
 
     gh run download --name cover-main-<sha> -R thellmwhisperer/agentic-team-member
-    grep 'internal/checks/checks.go' cover-main.func.txt
-
-A function at 0.0 % has no end-to-end run reaching it: write the test that
-does. Replace the path to inspect another file. Any other percentage names a
-file whose tests already reach it.
+    grep 'src/checks.rs' cover-main.txt
 
 When `e2e` is non-empty, ATM supplies one fresh `GOCOVERDIR` directory per
-Checks, or as [`checks.coverage_env`](#check-rules) says, and exports it to `test` and `e2e` only. `scripts/test.sh` does
-not create it. With no counters, `scripts/cover-diff.sh` fails in the `e2e`
+Checks, or as [`checks.coverage_env`](#check-rules) says, and exports it to `test` and `e2e` only. `scripts/test.sh` builds the CLI with LLVM coverage enabled in that case.
+With no counters, `scripts/cover-diff.sh` fails in the `e2e`
 row with its no-coverage-data diagnostic. Counters remain in the run directory.
 
 The retired top-level `check_timeout` and `agent_timeout` keys still load and limit
@@ -532,7 +527,7 @@ loaded. Durations in the JSON report are in nanoseconds.
 | `plan_remind` | `30m` | How often plan follow repeats an unchanged status that needs attention |
 | `plan_depends_heading` | `Depends on` | The issue's level-two Markdown heading for dependencies |
 
-Use Go durations such as `250ms`, `30s` or `10m`. A value of `0s`
+Use durations such as `250ms`, `30s` or `10m`. A value of `0s`
 disables a command timeout, the hang detector or plan reminders. For
 `scratch_retention` and `server_idle`, `0s` ends retention or idle
 waiting immediately. Both `plan_poll` and `history_runs` require a
@@ -628,7 +623,7 @@ An upload that times out is lost. It should be retried once.
 
 Non-goals: Do not add retries for errors other than timeouts.
 Invariants: Successful uploads and other errors keep their current behavior.
-Acceptance: Run `go test ./upload -run TestUploadTimeout -count=1`.
+Acceptance: Run `cargo test --locked test_upload_timeout`.
 The test must pass, proving one retry on timeout and no second retry.
 Split triggers: Persistent retry queues require a separate contract.
 ```

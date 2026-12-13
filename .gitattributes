@@ -1,1 +1,3 @@
-go.sum linguist-generated
+Cargo.lock linguist-generated
+# Preserve the literal flag indentation emitted by the original CLI.
+src/cli_text/axi-run whitespace=-space-before-tab

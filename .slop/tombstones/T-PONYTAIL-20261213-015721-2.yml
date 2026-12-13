@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: format_churn
       example: "Conservé las dos líneas originales del comentario sobre GitHub y el bloqueo del clon. Solo cambia la frase que explica cuándo se conserva.\nissue_sentence: A run whose delivery was skipped keeps its clone when it ends, whatever its result."
-      artifact: "internal/run/clone.go"
+      artifact: "src/delivery.rs"
 match:
   family: format_churn
-  artifact: "internal/run/clone.go"
+  artifact: "src/delivery.rs"

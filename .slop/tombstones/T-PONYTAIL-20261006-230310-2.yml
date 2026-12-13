@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_hardening
       example: "Changed the typeLine capture from `\\S*` to `\\S+` and dropped the `m[1] == \"\"` check, which could no longer be true. An empty `Type:` line still fails as \"task type missing\"."
-      artifact: internal/run/issue.go
+      artifact: "src/engine.rs"
 match:
   family: speculative_hardening
-  artifact: internal/run/issue.go
+  artifact: "src/engine.rs"

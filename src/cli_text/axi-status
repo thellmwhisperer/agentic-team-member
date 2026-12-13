@@ -1,0 +1,8 @@
+Print the runs going
+
+Usage:
+  atm axi status [flags]
+
+Flags:
+  -h, --help   help for status
+      --json   print JSON

@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_hardening
       example: "Remove the duplicate Cursor effort-rejection row. TestCursorEffortRejectedBeforeClone already checks the exact error and proves cloning never starts."
-      artifact: "internal/run/agent_test.go"
+      artifact: "src/agent/twins.rs"
 match:
   family: speculative_hardening
-  artifact: "internal/run/agent_test.go"
+  artifact: "src/agent/twins.rs"

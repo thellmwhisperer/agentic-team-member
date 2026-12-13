@@ -1,0 +1,55 @@
+usage: atm run [--follow] [--base-ref r] [--harness h] [--model m] [--effort e] [--system-prompt file] [--system-md file] [--brief-template file] [--ponytail-brief-template file] [--ponytail-skill file] [--ponytail-review-skill file] [--rejection-message file] [--resume-prompt file] [--harness-arg a]... [--env KEY=VALUE]... [--set key=value]... [--skip step]... <issue.md | issue number | --resume run>
+
+Before the run, atm run checks what it stands on and exits 2 at the first check that fails,
+with no clone, no run directory and no agent. config runs first; checks.preflight lists the others in run order:
+  config        .atm.yaml as the base ref has it, which the run uses; a working tree's that differs gets a warning
+  base green    the latest completed CI run of each workflow on the base ref's head passed or was skipped,
+                as GitHub says; only checks.base_green_workflows when it names some;
+                skipped when origin is not on GitHub
+  worker files  each file a --harness-arg flag names, as --settings or --skill, exists in the base tree
+                (saved base on resume) or is an absolute readable file
+                --system-prompt is a readable file, relative to the launching directory or absolute,
+                and the harness takes a system prompt: hermes does not
+  delivery      the first word of delivery is a command sh finds: on PATH, or sh's own, as if or cd
+  compile       the compile command of .atm.yaml, if it has one, exits 0 on the base tree
+                (saved base on resume), on this machine
+
+Flags:
+  -base-ref value
+    	origin branch to start from (defaults to .atm.yaml base_ref, then main)
+  -brief-template value
+    	a file replacing brief-template for this run; an empty file turns the text off
+  -effort string
+    	the agent's effort
+  -env value
+    	KEY=VALUE in the agent's environment; repeatable
+  -fix-brief-template value
+    	a file replacing fix-brief-template for this run; an empty file turns the text off
+  -follow
+    	print the run's events as JSON until it ends
+  -harness string
+    	agent CLI: claude, codex, opencode, pi, cursor, antigravity or hermes
+  -harness-arg value
+    	an argument for the agent CLI, before the brief; repeatable
+  -model string
+    	the agent's model
+  -ponytail-brief-template value
+    	a file replacing ponytail-brief-template for this run; an empty file turns the text off
+  -ponytail-review-skill value
+    	a file replacing ponytail-review-skill for this run; an empty file turns the text off
+  -ponytail-skill value
+    	a file replacing ponytail-skill for this run; an empty file turns the text off
+  -rejection-message value
+    	a file replacing rejection-message for this run; an empty file turns the text off
+  -resume string
+    	a resumable run: its issue again, from its saved work
+  -resume-prompt value
+    	a file replacing resume-prompt for this run; an empty file turns the text off
+  -set value
+    	key=value: a key of the installed defaults for this run, over every file; repeatable
+  -skip value
+    	a step allowed by decisions.skippable_steps; repeatable
+  -system-md value
+    	a file replacing system-md for this run; an empty file turns the text off
+  -system-prompt string
+    	a readable file appended after SYSTEM.md for this run

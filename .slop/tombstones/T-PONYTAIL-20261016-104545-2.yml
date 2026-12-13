@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_hardening
       example: "git reset after checkout of rejected files. Nothing; snapshot's add -A and reset already leave the index at HEAD."
-      artifact: "internal/run/ponytail.go"
+      artifact: "src/ponytail.rs"
 match:
   family: speculative_hardening
-  artifact: "internal/run/ponytail.go"
+  artifact: "src/ponytail.rs"

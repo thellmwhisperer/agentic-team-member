@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: self_validating_test
       example: "Deleted TestRealRunLoadsNoMistakesAttachDelivery and its now-unused os and path/filepath imports. The worker had rewritten this old refusal test so it only checked that config loads and stops at the worker files. TestRealRunChecksDeliveryCommands in the same file and deliveryRulesAttach in TestDeliveryRulesComeFromConfig already check that, so nothing replaces it.\nissue_sentence: The refusal of `no-mistakes attach` belongs to one operator's setup and is removed, not configured."
-      artifact: "internal/run/delivery_attach_unix_test.go"
+      artifact: "tests/screens/live.rs"
 match:
   family: self_validating_test
-  artifact: "internal/run/delivery_attach_unix_test.go"
+  artifact: "tests/screens/live.rs"

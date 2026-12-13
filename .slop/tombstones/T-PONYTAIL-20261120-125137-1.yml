@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_feature
       example: "Quité la refactorización de la revisión de alcance. La limpieza de worker-scratch usa directamente el borrado existente, drop."
-      artifact: "internal/run/scope_review.go"
+      artifact: "src/checks.rs"
 match:
   family: speculative_feature
-  artifact: "internal/run/scope_review.go"
+  artifact: "src/checks.rs"

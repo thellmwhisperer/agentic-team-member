@@ -1,0 +1,26 @@
+ATM fixes an issue in the repository it runs in
+
+Usage:
+  atm [command]
+
+Available Commands:
+  answer      Answer a failed check: approve delivery, give the agent one fix turn, or stop
+  attach      Show a run's screen until it ends or q or Ctrl+C
+  axi         atm for agents: TOON out, JSON with --json
+  completion  Generate the autocompletion script for the specified shell
+  doctor      Check what atm run needs
+  help        Help about any command
+  init        Write .atm.yaml to fill and ignore .atm/
+  run         Fix an issue: usage: atm run [--follow] [--base-ref r] [--harness h] [--model m] [--effort e] [--system-prompt file] [--system-md file] [--brief-template file] [--ponytail-brief-template file] [--ponytail-skill file] [--ponytail-review-skill file] [--rejection-message file] [--resume-prompt file] [--harness-arg a]... [--env KEY=VALUE]... [--set key=value]... [--skip step]... <issue.md | issue number | --resume run>
+  runs        List the repository's runs: running, passed and failed
+  skill       Print ATM's driving skill
+  status      Show what runs in the repository now
+  steer       Send a message to a run's working agent, which reads it before its next model call (pi only)
+  stop        Stop a run before its delivery: kill its agent and every process it started; the run fails
+  update      Replace this atm with the latest published release
+
+Flags:
+  -h, --help      help for atm
+  -v, --version   version for atm
+
+Use "atm [command] --help" for more information about a command.

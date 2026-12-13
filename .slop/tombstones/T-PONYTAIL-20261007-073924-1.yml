@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_feature
       example: "Removed the PASS/ok green and FAIL red colouring of Log lines. DESIGN.md says the Log tail is dim content, so every line is now painted dim."
-      artifact: internal/tui/view.go
+      artifact: "src/tui/view.rs"
 match:
   family: speculative_feature
-  artifact: internal/tui/view.go
+  artifact: "src/tui/view.rs"

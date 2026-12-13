@@ -1,0 +1,7 @@
+Run an issue and print its outcome
+
+Usage:
+  atm axi run [--json] [--follow] [--base-ref r] [--harness h] [--model m] [--effort e] [--system-prompt file] [--system-md file] [--brief-template file] [--ponytail-brief-template file] [--ponytail-skill file] [--ponytail-review-skill file] [--rejection-message file] [--resume-prompt file] [--harness-arg a]... [--env KEY=VALUE]... [--set key=value]... [--skip step]... <issue.md | issue number | --resume run> [flags]
+
+Flags:
+  -h, --help   help for run

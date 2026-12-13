@@ -1,0 +1,75 @@
+name: Rust
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  # Report the required summary on every PR, including documentation-only changes.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      rust: ${{ steps.detect.outputs.rust }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: detect
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: scripts/changed-areas.sh "$BASE_SHA"
+
+  test:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare Rust
+        run: |
+          rustup component add rustfmt clippy llvm-tools-preview
+          cargo fetch --locked
+      - name: Check formatting, Clippy and duplication
+        run: make lint
+      - name: Test
+        env:
+          RUST_TEST_THREADS: "4"
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$RUNNER_OS" = Linux ]; then
+            export GOCOVERDIR="$RUNNER_TEMP/atm-cover"
+            mkdir -p "$GOCOVERDIR"
+            echo "GOCOVERDIR=$GOCOVERDIR" >> "$GITHUB_ENV"
+          fi
+          make test
+      - name: Keep end-to-end coverage
+        if: github.event_name == 'push' && runner.os == 'Linux'
+        run: scripts/cover-diff.sh --report
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && runner.os == 'Linux'
+        with:
+          name: cover-main-${{ github.sha }}
+          path: |
+            cover-main.txt
+            cover-main.lcov
+          retention-days: 90
+
+  summary:
+    # Branch protection requires this exact context until a maintainer renames it.
+    name: Go checks
+    needs: [changes, test]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/ci-summary.sh "${{ needs.changes.result }}" "${{ needs.test.result }}"

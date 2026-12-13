@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: format_churn
       example: "Quité la función auxiliar que registraba el rechazo. El bucle de reintentos escribe el registro y comprueba el error antes de volver a llamar al agente.\nissue_sentence: `decisions.report_retries: 2` and a worker whose first two reports are invalid: the third is accepted."
-      artifact: "internal/run/agent.go"
+      artifact: "src/agent.rs"
 match:
   family: format_churn
-  artifact: "internal/run/agent.go"
+  artifact: "src/agent.rs"

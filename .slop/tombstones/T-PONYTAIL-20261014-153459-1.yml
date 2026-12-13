@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_hardening
       example: "Deleted the `if u.ToolCallID == \"\" { return nil }` guard at the top of acpUpdate.calls(). An update that is not a tool call has no rawInput, locations or commands, so the reach check finds nothing in it either way."
-      artifact: "internal/run/acp.go"
+      artifact: "src/agent/stream.rs"
 match:
   family: speculative_hardening
-  artifact: "internal/run/acp.go"
+  artifact: "src/agent/stream.rs"

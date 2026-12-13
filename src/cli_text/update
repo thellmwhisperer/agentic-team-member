@@ -1,0 +1,7 @@
+Replace this atm with the latest published release
+
+Usage:
+  atm update [flags]
+
+Flags:
+  -h, --help   help for update

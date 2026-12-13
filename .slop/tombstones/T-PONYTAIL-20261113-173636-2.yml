@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: mock_heavy_test
       example: "Sustituidos los eventos falsos duplicados por reportToolCall(\"claude\"), que genera los mismos eventos."
-      artifact: "internal/run/log_box_unix_test.go"
+      artifact: "tests/screens/logs.rs"
 match:
   family: mock_heavy_test
-  artifact: "internal/run/log_box_unix_test.go"
+  artifact: "tests/screens/logs.rs"

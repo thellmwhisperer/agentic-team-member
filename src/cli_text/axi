@@ -1,0 +1,15 @@
+atm for agents: TOON out, JSON with --json
+
+Usage:
+  atm axi [command]
+
+Available Commands:
+  plan        Print which tickets of a plan can launch
+  run         Run an issue and print its outcome
+  runs        Print every run
+  status      Print the runs going
+
+Flags:
+  -h, --help   help for axi
+
+Use "atm axi [command] --help" for more information about a command.

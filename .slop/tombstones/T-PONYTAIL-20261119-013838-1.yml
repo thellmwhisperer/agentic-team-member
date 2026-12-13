@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_hardening
       example: "Deleted the `errStopped` case in `ended`, which labelled the killed agent's exit 'stopped by operator'. The existing `ctx.Err()` case now labels it 'interrupted', and `checkDecision` still sets the run's reason to `stopped by operator`.\nissue_sentence: the second kills its agent and every process it started, and ends the run as failed with reason `stopped by operator`."
-      artifact: "internal/run/agent.go"
+      artifact: "src/agent.rs"
 match:
   family: speculative_hardening
-  artifact: "internal/run/agent.go"
+  artifact: "src/agent.rs"

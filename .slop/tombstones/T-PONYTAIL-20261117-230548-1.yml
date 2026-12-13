@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_hardening
       example: "`delivered` and `steered` were the same find-answer-remove loop over `s.steers`, written twice. They are now one `steered(is func(steerWait) bool, err error)` built on `slices.IndexFunc` and `slices.Delete`. A user `message_end` matches a waiting steer by its text, and a refused steer by its id (-11 lines).\nissue_sentence: During a real pi run, `atm steer <run> \"<message>\"` delivers the message: the worker log shows it as a user message before the next model call, and the run goes on."
-      artifact: "internal/run/pi_rpc.go"
+      artifact: "src/agent/stream.rs"
 match:
   family: speculative_hardening
-  artifact: "internal/run/pi_rpc.go"
+  artifact: "src/agent/stream.rs"

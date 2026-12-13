@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_hardening
       example: "In openCloneParent, replaced strings.Split plus a skip-empty-name loop guard with strings.FieldsFunc on '/'. The path components it walks are the same."
-      artifact: "internal/run/clone_lock_unix.go"
+      artifact: "src/delivery.rs"
 match:
   family: speculative_hardening
-  artifact: "internal/run/clone_lock_unix.go"
+  artifact: "src/delivery.rs"

@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: mock_heavy_test
       example: "Eliminados holdCodexContextWorker y su importación syscall; la prueba reutiliza heldWork.\nissue_sentence: `go test -count=1 -run 'TestRealScreenAgentRowContext/codex' ./internal/run/` fails on `main` and passes with the change, on a recorded real codex session."
-      artifact: "internal/run/codex_context_unix_test.go"
+      artifact: "src/agent/context.rs"
 match:
   family: mock_heavy_test
-  artifact: "internal/run/codex_context_unix_test.go"
+  artifact: "src/agent/context.rs"

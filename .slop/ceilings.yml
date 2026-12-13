@@ -1,7 +1,7 @@
-# Duplication tolerated today, measured on 7-oct-2026. A change may lower these, never raise them.
+# Record the measured ceilings. A change may lower these, never raise them.
 schema: 1
 scopes:
-  go_production:
+  rust_production:
     active_clones_ceiling: 1
-  go_tests:
-    active_clones_ceiling: 1
+  rust_tests:
+    active_clones_ceiling: 0

@@ -1,0 +1,7 @@
+The last running run is selected by default. Leaving a live screen leaves the run going.
+
+Usage:
+  atm attach [run] [flags]
+
+Flags:
+  -h, --help   help for attach

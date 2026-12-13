@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_hardening
       example: "Removed checkRow's fallback to the last row when the node has no row. Check events only come under checks, which always has a row."
-      artifact: internal/tui/model.go
+      artifact: "src/tui/model.rs"
 match:
   family: speculative_hardening
-  artifact: internal/tui/model.go
+  artifact: "src/tui/model.rs"

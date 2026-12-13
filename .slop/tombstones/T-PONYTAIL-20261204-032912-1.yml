@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_feature
       example: "Quité el tipo que envolvía las dos etiquetas y su método selector. Una tabla por paso usa directamente las etiquetas de review y del agente base.\nissue_sentence: The Gate box names the no-mistakes agent of each step"
-      artifact: "internal/tui/gate.go"
+      artifact: "src/tui/gate.rs"
 match:
   family: speculative_feature
-  artifact: "internal/tui/gate.go"
+  artifact: "src/tui/gate.rs"

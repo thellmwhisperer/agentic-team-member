@@ -1,0 +1,8 @@
+Answer a failed check: approve delivery, give the agent one fix turn, or stop
+
+Usage:
+  atm answer <run> <approve|fix|stop> --by <who> [flags]
+
+Flags:
+      --by string   Who is answering the finding (required)
+  -h, --help        help for answer

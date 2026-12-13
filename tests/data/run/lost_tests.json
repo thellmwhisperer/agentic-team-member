@@ -1,0 +1,156 @@
+[
+  {
+    "base": "",
+    "issue": "# Retry\nType: fix\nRetry once.\n",
+    "name": "deleted",
+    "why": "the test file b_test.go loses tests: 3 before, 2 after",
+    "work": "sed '/second case/d' b_test.go \u003e b \u0026\u0026 mv b b_test.go"
+  },
+  {
+    "base": "",
+    "issue": "# Retry\nType: fix\nRetry once and remove the subtest `second case`.\n",
+    "name": "moved without a named subtest",
+    "why": "",
+    "work": "sed '/second case/d' b_test.go \u003e c_test.go \u0026\u0026 rm b_test.go"
+  },
+  {
+    "base": "",
+    "issue": "Remove the subtest `second case longer`.",
+    "name": "subtest prefix",
+    "why": "the test file b_test.go loses tests: 3 before, 2 after",
+    "work": "sed '/second case/d' b_test.go \u003e b \u0026\u0026 mv b b_test.go"
+  },
+  {
+    "base": "",
+    "issue": "Investigate `second case`.",
+    "name": "incidental mention",
+    "why": "the test file b_test.go loses tests: 3 before, 2 after",
+    "work": "sed '/second case/d' b_test.go \u003e b \u0026\u0026 mv b b_test.go"
+  },
+  {
+    "base": "",
+    "issue": "Preserve the subtest `second case`.",
+    "name": "preserve",
+    "why": "the test file b_test.go loses tests: 3 before, 2 after",
+    "work": "sed '/second case/d' b_test.go \u003e b \u0026\u0026 mv b b_test.go"
+  },
+  {
+    "base": "",
+    "issue": "Acceptance: `second case` passes.",
+    "name": "acceptance",
+    "why": "the test file b_test.go loses tests: 3 before, 2 after",
+    "work": "sed '/second case/d' b_test.go \u003e b \u0026\u0026 mv b b_test.go"
+  },
+  {
+    "base": "",
+    "issue": "Do not remove the subtest `second case`.",
+    "name": "negation",
+    "why": "the test file b_test.go loses tests: 3 before, 2 after",
+    "work": "sed '/second case/d' b_test.go \u003e b \u0026\u0026 mv b b_test.go"
+  },
+  {
+    "base": "",
+    "issue": "",
+    "name": "commented call",
+    "why": "the test file b_test.go loses tests: 3 before, 2 after",
+    "work": "sed 's|t.Run(\"second|//t.Run(\"second|' b_test.go \u003e b \u0026\u0026 mv b b_test.go"
+  },
+  {
+    "base": "",
+    "issue": "",
+    "name": "adapted",
+    "why": "",
+    "work": "sed 's/second case/adapted case/' b_test.go \u003e b \u0026\u0026 mv b b_test.go"
+  },
+  {
+    "base": "package b\n\nfunc TestB(t *testing.T) {\n\tt.Run(\"first case\", func(t *testing.T) {})\n\tt.Run(\"second case\", func(t *testing.T) {})\n}\nvar fixture = `\nfunc TestFixture() {}\nt.Run(\"fixture\", f)`\n// t.Run(\"comment\", f)\n",
+    "issue": "",
+    "name": "literal and comment consolidation",
+    "why": "",
+    "work": "sed '/var fixture/,$d' b_test.go \u003e b \u0026\u0026 mv b b_test.go"
+  },
+  {
+    "base": "package b\nfunc TestCheckout(t *testing.T) { t.Run(\"outer\", func(t *testing.T) { t.Run(\"inner\", func(t *testing.T) {}) }) }\n",
+    "issue": "Remove TestCheckoutTimeout.",
+    "name": "function prefix",
+    "why": "the test file b_test.go loses tests: 3 before, 0 after",
+    "work": "rm b_test.go"
+  },
+  {
+    "base": "package b\nfunc TestCheckout(t *testing.T) { t.Run(\"outer\", func(t *testing.T) { t.Run(\"inner\", func(t *testing.T) {}) }) }\n",
+    "issue": "",
+    "name": "commented function",
+    "why": "the test file b_test.go loses tests: 3 before, 0 after",
+    "work": "sed 's|^func|//func|' b_test.go \u003e b \u0026\u0026 mv b b_test.go"
+  },
+  {
+    "base": "package b\nfunc TestCheckout(t *testing.T) { t.Run(\"outer\", func(t *testing.T) { t.Run(\"inner\", func(t *testing.T) {}) }) }\n",
+    "issue": "- Remove TestCheckout.",
+    "name": "authorized enclosing function",
+    "why": "",
+    "work": "rm b_test.go"
+  },
+  {
+    "base": "package b\nfunc TestCheckout(t *testing.T) { t.Run(\"outer\", func(t *testing.T) { t.Run(\"inner\", func(t *testing.T) {}) }) }\n",
+    "issue": "Delete subtest \"TestCheckout/outer\".",
+    "name": "authorized enclosing subtest",
+    "why": "",
+    "work": "printf 'package b\nfunc TestCheckout(t *testing.T) {}\n' \u003e b_test.go"
+  },
+  {
+    "base": "package b\nfunc TestCheckout(t *testing.T) { t.Run(\"outer\", func(t *testing.T) { t.Run(\"inner\", func(t *testing.T) {}) }) }\nfunc TestCurrent(t *testing.T) {}\n",
+    "issue": "Remove TestCheckout. Keep TestCurrent.",
+    "name": "function removal sentence",
+    "why": "",
+    "work": "sed '/TestCheckout/d' b_test.go \u003e b \u0026\u0026 mv b b_test.go"
+  },
+  {
+    "base": "package b\nfunc TestCheckout(t *testing.T) { t.Run(\"outer\", func(t *testing.T) { t.Run(\"inner\", func(t *testing.T) {}) }) }\n",
+    "issue": "Delete subtest \"TestCheckout/outer\". Keep TestCheckout.",
+    "name": "qualified removal sentence",
+    "why": "",
+    "work": "printf 'package b\nfunc TestCheckout(t *testing.T) {}\n' \u003e b_test.go"
+  },
+  {
+    "base": "",
+    "issue": "Remove subtest `second case`. Keep `first case`.",
+    "name": "subtest removal sentence",
+    "why": "",
+    "work": "sed '/second case/d' b_test.go \u003e b \u0026\u0026 mv b b_test.go"
+  },
+  {
+    "base": "",
+    "issue": "Remove subtest `first case`. Keep `second case`.",
+    "name": "preserved target after removal sentence",
+    "why": "the test file b_test.go loses tests: 2 before, 1 after",
+    "work": "sed '/second case/d' b_test.go \u003e b \u0026\u0026 mv b b_test.go"
+  },
+  {
+    "base": "",
+    "issue": "Remove subtest `first case`. Remove subtest `second case`. Keep TestB.",
+    "name": "consecutive removal sentences",
+    "why": "",
+    "work": "sed '/t.Run/d' b_test.go \u003e b \u0026\u0026 mv b b_test.go"
+  },
+  {
+    "base": "package b\n\nfunc TestB(t *testing.T) {\n\tt.Run(\"first case\", func(t *testing.T) {})\n\tt.Run(caseName, func(t *testing.T) {})\n}\n",
+    "issue": "",
+    "name": "dynamic subtest",
+    "why": "the test file b_test.go loses tests: 3 before, 2 after",
+    "work": "sed '/caseName/d' b_test.go \u003e b \u0026\u0026 mv b b_test.go"
+  },
+  {
+    "base": "",
+    "issue": "",
+    "name": "new file",
+    "why": "",
+    "work": "cp b_test.go new_test.go"
+  },
+  {
+    "base": "",
+    "issue": "",
+    "name": "invalid Go",
+    "why": "count tests in b_test.go:",
+    "work": "echo 'func' \u003e\u003e b_test.go"
+  }
+]

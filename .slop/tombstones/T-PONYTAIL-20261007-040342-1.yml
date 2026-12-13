@@ -12,7 +12,7 @@ incident:
   evidence:
     - family: speculative_hardening
       example: "Removed the extra `git rev-parse HEAD` call and its error branch in commit. The parent now starts as the literal \"HEAD\", which `commit-tree -p` resolves on its own, the same way chain already does."
-      artifact: internal/run/ponytail.go
+      artifact: "src/ponytail.rs"
 match:
   family: speculative_hardening
-  artifact: internal/run/ponytail.go
+  artifact: "src/ponytail.rs"

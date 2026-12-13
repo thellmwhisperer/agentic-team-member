@@ -1,6 +1,7 @@
 #!/bin/sh
-# The gate's lint: golangci-lint and slopslint.
+# The gate's lint: rustfmt, Clippy and slopslint.
 set -eu
 cd "$(dirname "$0")/.."
-golangci-lint run
+cargo fmt --all --check
+cargo clippy --locked --all-targets -- -D warnings
 scripts/slopslint.sh check --classify --enforce > /dev/null

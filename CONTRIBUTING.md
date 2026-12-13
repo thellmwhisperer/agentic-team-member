@@ -28,8 +28,8 @@ git config core.hooksPath .githooks
 scripts/test.sh
 ```
 
-Use the Go version in [go.mod](go.mod). `golangci-lint` must be on `PATH` to
-run `scripts/lint.sh`.
+Use stable Rust with Cargo, a C compiler, rustfmt and Clippy. For end-to-end
+coverage install `rustup component add llvm-tools-preview`.
 The suite runs real git and fake harness subprocesses.
 The pre-commit hook and lint script run `scripts/slopslint.sh`. If the pinned
 binary for the current platform is not cached and executable, the script needs
@@ -58,13 +58,12 @@ Either way:
    speculative hardening, no helpers nobody calls. The repository's slopslint
    ceilings only go down.
 5. `scripts/test.sh` and `scripts/lint.sh` must pass locally. `scripts/test.sh`
-   runs the `internal/run` tests by name in 8 parallel `go test` processes by
-   default, alongside one `go test` command for all other packages. Set
-   `ATM_TEST_SHARDS` to choose the number of `internal/run` processes;
-   `ATM_TEST_SHARDS=1` runs the whole suite with `go test -timeout 30m ./...`.
-   Every test process has a 30-minute timeout. The changed-line check runs
-   separately under [`e2e`](docs/configuration.md#atmyaml). `scripts/lint.sh`
-   runs `golangci-lint run` plus slopslint.
+   runs `cargo test --locked` with eight test threads and a 30-minute timeout.
+   Set `RUST_TEST_THREADS=1` to run serially. `ATM_TEST_SHARDS` still sets
+   the default thread count. The changed-line check runs separately under
+   [`e2e`](docs/configuration.md#atmyaml). Both commands use the same fresh
+   `GOCOVERDIR` so LLVM measures the installed CLI used by the tests.
+   `scripts/lint.sh` runs rustfmt, Clippy and slopslint.
 6. PR titles use a conventional-commit subject (`fix:`, `feat:`, `docs:`,
    `chore:`, `refactor:`, `test:`). The body says why and links the issue.
 
@@ -74,12 +73,12 @@ ATM runs on Linux and macOS, and on Windows through WSL.
 
 | Workflow | Runs on | Filtered jobs | Does |
 |---|---|---|---|
-| `go.yml` | every PR to `main`, push to `main` | Test/lint: paths classified by [`scripts/changed-areas.sh`](scripts/changed-areas.sh) | `make test` and `make lint` on ubuntu; on macos, `internal/run` in 3 parallel shards by test name, each running its tests in 3 processes, beside one job for the other packages and the lint |
+| `rust.yml` | every PR to `main`, push to `main` | Test/lint: paths classified by [`scripts/changed-areas.sh`](scripts/changed-areas.sh) | `make test` and `make lint` on Ubuntu and macOS |
 | `release.yml` | push to `main`; manual dispatch with a published tag | dispatch runs only `answers` | On push, release-please keeps a release PR with the changelog from the commits; when it merges, the workflow builds the darwin and linux archives (amd64, arm64) and their checksums, publishes the release, and verifies installation and the exact version on ubuntu and macos. Manual dispatch repeats only that verification against the given tag, with an authenticated GitHub API request and the installer's checksum check. A maintainer marks the blessed release as latest for `atm update` and `install.sh`. |
 | `auto-merge.yml` | every PR to `main` | always | manages `review-required` and `review-completed`, and arms or disarms auto-merge (below) |
 
-`go.yml` starts on every PR and skips its test jobs when its paths did not
-change. It reports one summary check that is always present: **Go checks**.
+`rust.yml` starts on every PR and skips its test jobs when its paths did not
+change. Branch protection still calls the Rust summary **Go checks**.
 The summary is green when its tests and lint passed or were skipped, red when
 they failed or were cancelled (`scripts/ci-summary.sh`). It is the
 required check on `main`; a path-filtered workflow that never starts would
