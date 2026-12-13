@@ -132,12 +132,9 @@ fn changed(r: &Run, before: &str, after: &str) -> Res<Vec<(String, String)>> {
         &r.clone,
         &["diff", "--name-status", "--no-renames", "-z", before, after],
     )?;
-    Ok(diff
-        .split_terminator('\0')
-        .collect::<Vec<_>>()
-        .chunks_exact(2)
-        .map(|p| (p[0].to_owned(), p[1].to_owned()))
-        .collect())
+    let fields = diff.split_terminator('\0').collect::<Vec<_>>();
+    let (pairs, _) = fields.as_chunks::<2>();
+    Ok(pairs.iter().map(|&[status, path]| (status.to_owned(), path.to_owned())).collect())
 }
 fn net_added(r: &Run, tree: &str) -> Res<i64> {
     let output = git(&r.clone, &["diff", "--numstat", &r.base, tree])?;
