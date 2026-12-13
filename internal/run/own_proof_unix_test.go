@@ -50,7 +50,8 @@ func TestOwnProofDoesNotReuseCachedResult(t *testing.T) {
 	t.Setenv("ATM_TEST_VALUE", value)
 	t.Setenv("FAKE_AGENT_WORK", `mkdir -p p; printf %s "$ATM_TEST_CHILD" > p/p_test.go; `+
 		`printf "$ATM_TEST_VALUE" fixed > child/value.go; `+reportJSON("p/p_test.go"))
-	startFollow(t, bin, top, false, "run", "--follow", issueFile(t, "# Retry\nType: fix\nRetry once.\n")).exit(0)
+	// The nested go test and go run can take longer than followed.exit's 30s on a busy builder.
+	followedRun(t, bin, top, 0, issueFile(t, "# Retry\nType: fix\nRetry once.\n"))
 	runs, err := RecordedRuns(top)
 	if err != nil || len(runs) != 1 || runs[0].Outcome != "passed" {
 		t.Fatalf("want the fix proved on base files that do not build, got %+v, %v", runs, err)

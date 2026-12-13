@@ -645,9 +645,7 @@ func TestRunChecksTheProofOfEachTaskType(t *testing.T) {
 				t.Fatalf("end event: %v", end)
 			}
 			assertNoTrials(t, end)
-			if left := clones(t, root); len(left) != 0 {
-				t.Fatalf("the run's clone outlived it: %v", left)
-			}
+			assertClonesWithoutDelivery(t, root, err)
 		})
 	}
 }

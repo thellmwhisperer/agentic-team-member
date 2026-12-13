@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -40,6 +41,20 @@ func clones(t *testing.T, root string) []string {
 		names = append(names, e.Name())
 	}
 	return names
+}
+
+// With an empty delivery command, only a run that reached delivery has it marked skipped.
+func assertClonesWithoutDelivery(t *testing.T, root string, runErr error) {
+	t.Helper()
+	var want []string
+	if runErr == nil {
+		report := readReport(t, filepath.Join(runDir(root, "t"), "report.json"))
+		name := filepath.Base(reportNode(t, report, "clone")["clone"].(string))
+		want = []string{name, name + ".lock"}
+	}
+	if left := clones(t, root); !slices.Equal(left, want) {
+		t.Fatalf("clone cleanup left %v, want %v", left, want)
+	}
 }
 
 func TestRunClonesBaseDetachedAndInstalls(t *testing.T) {
@@ -80,9 +95,7 @@ func TestRunClonesBaseDetachedAndInstalls(t *testing.T) {
 			if want := saw + "/.atm/\n" + saw + "/.atm/\n"; string(b) != want {
 				t.Fatalf("install saw %q, want %q", b, want)
 			}
-			if left := clones(t, root); len(left) != 0 {
-				t.Fatalf("the run's clone outlived it: %v", left)
-			}
+			assertClonesWithoutDelivery(t, root, nil)
 		})
 	}
 }

@@ -210,7 +210,9 @@ func theIssue(from *resumePoint, arg, repo string) (Issue, error) {
 
 func leave(r *verdict, root, dir, repo string) error {
 	defer r.sweep(root, repo)
-	if r.err != nil && len(r.Decisions) > 0 {
+	if dir != "" && r.node("delivery").Result == "skipped" {
+		r.CloneCleanup = append(r.CloneCleanup, map[string]string{"path": dir, "result": "kept"})
+	} else if r.err != nil && len(r.Decisions) > 0 {
 		return nil
 	}
 	return release(dir, repo)
