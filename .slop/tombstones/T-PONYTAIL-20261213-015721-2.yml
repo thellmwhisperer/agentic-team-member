@@ -1,0 +1,18 @@
+schema: 1
+id: T-PONYTAIL-20261213-015721-2
+status: accepted
+category: alien_code
+title: "Conservé las dos líneas originales del comentario sobre GitHub y el bloqueo del clon. Solo cambia la frase que explica cuándo se conserva."
+created_at: 2026-12-13
+incident:
+  pattern: "Conservé las dos líneas originales del comentario sobre GitHub y el bloqueo del clon. Solo cambia la frase que explica cuándo se conserva."
+  what_went_wrong: "A coding agent wrote it and the ponytail pass cut it before delivery."
+  root_cause: "The coding agent wrote more than the issue needed."
+  rule_established: "Cut by the ponytail pass; it does not come back."
+  evidence:
+    - family: format_churn
+      example: "Conservé las dos líneas originales del comentario sobre GitHub y el bloqueo del clon. Solo cambia la frase que explica cuándo se conserva.\nissue_sentence: A run whose delivery was skipped keeps its clone when it ends, whatever its result."
+      artifact: "internal/run/clone.go"
+match:
+  family: format_churn
+  artifact: "internal/run/clone.go"

@@ -1,0 +1,18 @@
+schema: 1
+id: T-PONYTAIL-20261213-015721-1
+status: accepted
+category: alien_code
+title: "Eliminé el cambio ajeno a la incidencia y recuperé el límite original de 30 segundos de startFollow."
+created_at: 2026-12-13
+incident:
+  pattern: "Eliminé el cambio ajeno a la incidencia y recuperé el límite original de 30 segundos de startFollow."
+  what_went_wrong: "A coding agent wrote it and the ponytail pass cut it before delivery."
+  root_cause: "The coding agent wrote more than the issue needed."
+  rule_established: "Cut by the ponytail pass; it does not come back."
+  evidence:
+    - family: test_weakening
+      example: "Eliminé el cambio ajeno a la incidencia y recuperé el límite original de 30 segundos de startFollow."
+      artifact: "internal/run/own_proof_unix_test.go"
+match:
+  family: test_weakening
+  artifact: "internal/run/own_proof_unix_test.go"
