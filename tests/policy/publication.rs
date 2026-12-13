@@ -114,6 +114,8 @@ fn test_release_please_config_drafts_and_forces_tags() {
     let cfg: V = serde_json::from_str(include_str!("../../release-please-config.json")).unwrap();
     let pkg = &cfg["packages"]["."];
     assert_eq!(pkg["release-type"], "rust");
+    // Tags stay vX.Y.Z, the line the Go releases used and `atm update` recognises.
+    assert_eq!(pkg["include-component-in-tag"], false);
     for k in [
         "bump-minor-pre-major",
         "bump-patch-for-minor-pre-major",
