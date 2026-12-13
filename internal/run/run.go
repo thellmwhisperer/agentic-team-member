@@ -68,7 +68,7 @@ func runAt(label, ref string, args []string, limits *config.Limits, out, summary
 	defer func() {
 		r.resumable(a.dir, c.Decisions)
 		err = r.finish(err, summary)
-		byClone.Delete(dir)
+		byClone.CompareAndDelete(dir, r)
 	}()
 	var i Issue
 	r.step("issue", func() (map[string]any, error) {
