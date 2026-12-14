@@ -87,8 +87,9 @@ fn launch() -> Res {
         if root.file_name() != Some(std::ffi::OsStr::new("repo"))
             || owner.parent()
                 != Some(
-                    Path::new(env!("CARGO_MANIFEST_DIR"))
-                        .join(".scratch")
+                    Path::new("/tmp/atm-scratch")
+                        .canonicalize()
+                        .map_err(err)?
                         .as_path(),
                 )
             || !clone.canonicalize().map_err(err)?.starts_with(owner)
