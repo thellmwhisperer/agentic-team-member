@@ -1,0 +1,18 @@
+schema: 1
+id: T-PONYTAIL-20261214-031555-2
+status: accepted
+category: alien_code
+title: "Replaced the two-entry list of allowed scratch roots, with its `.iter().any(..)` and `unwrap_or_default`, by a single comparison against the canonicalized `/tmp/atm-scratch`."
+created_at: 2026-12-14
+incident:
+  pattern: "Replaced the two-entry list of allowed scratch roots, with its `.iter().any(..)` and `unwrap_or_default`, by a single comparison against the canonicalized `/tmp/atm-scratch`."
+  what_went_wrong: "A coding agent wrote it and the ponytail pass cut it before delivery."
+  root_cause: "The coding agent wrote more than the issue needed."
+  rule_established: "Cut by the ponytail pass; it does not come back."
+  evidence:
+    - family: speculative_hardening
+      example: "Replaced the two-entry list of allowed scratch roots, with its `.iter().any(..)` and `unwrap_or_default`, by a single comparison against the canonicalized `/tmp/atm-scratch`.\nissue_sentence: only where their scratch repositories live changes."
+      artifact: "tests/support/direct/main.rs"
+match:
+  family: speculative_hardening
+  artifact: "tests/support/direct/main.rs"

@@ -38,18 +38,10 @@ fn next_id() -> usize {
     ID.fetch_add(1, Ordering::Relaxed)
 }
 pub fn scratch() -> PathBuf {
-    let mut root = Path::new(ROOT).join(".scratch");
-    // The tests reach the background process at `<scratch>/repo/.atm/atm.sock`,
-    // and a Unix socket path must stay under 104 bytes (macOS). Inside an ATM
-    // clone the checkout path is too long, so the repositories live in a short
-    // directory instead.
-    if root.as_os_str().len() > 40 {
-        root = PathBuf::from("/tmp/atm-scratch");
-    }
+    // A Unix socket path must stay under 104 bytes; an ATM clone's path is too long.
+    let root = PathBuf::from("/tmp/atm-scratch");
     fs::create_dir_all(&root).unwrap();
-    // Resolve symlinks (`/tmp` is one on macOS) so the paths the tests compare
-    // with the ones the binary reports are the same.
-    let root = root.canonicalize().unwrap();
+    let root = root.canonicalize().unwrap(); // `/tmp` is a symlink on macOS
     loop {
         let p = root.join(format!("t-{}-{}", std::process::id(), next_id()));
         match fs::create_dir(&p) {

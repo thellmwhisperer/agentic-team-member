@@ -85,14 +85,13 @@ fn launch() -> Res {
         let owner = root.parent().ok_or("missing fixture root")?;
         let clone = PathBuf::from(env::args().nth(2).unwrap());
         if root.file_name() != Some(std::ffi::OsStr::new("repo"))
-            || ![
-                Path::new(env!("CARGO_MANIFEST_DIR")).join(".scratch"),
-                PathBuf::from("/tmp/atm-scratch")
-                    .canonicalize()
-                    .unwrap_or_default(),
-            ]
-            .iter()
-            .any(|s| owner.parent() == Some(s.as_path()))
+            || owner.parent()
+                != Some(
+                    Path::new("/tmp/atm-scratch")
+                        .canonicalize()
+                        .map_err(err)?
+                        .as_path(),
+                )
             || !clone.canonicalize().map_err(err)?.starts_with(owner)
             || !clone
                 .file_name()
