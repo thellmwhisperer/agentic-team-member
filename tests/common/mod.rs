@@ -37,8 +37,8 @@ static ID: AtomicUsize = AtomicUsize::new(0);
 fn next_id() -> usize {
     ID.fetch_add(1, Ordering::Relaxed)
 }
+/// Keep test socket paths short even when the suite runs in a deeply nested ATM clone.
 pub fn scratch() -> PathBuf {
-    // A Unix socket path must stay under 104 bytes; an ATM clone's path is too long.
     let root = PathBuf::from("/tmp/atm-scratch");
     fs::create_dir_all(&root).unwrap();
     let root = root.canonicalize().unwrap(); // `/tmp` is a symlink on macOS
