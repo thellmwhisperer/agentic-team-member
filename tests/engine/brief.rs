@@ -166,6 +166,36 @@ fn test_brief_rule_reaches_worker_cli() {
     excludes(review, &["Deleting or shortening an existing test"]);
 }
 #[test]
+fn test_brief_checklist_reaches_worker_cli() {
+    let mut r = Repo::new("local", ATM_YAML);
+    r.set("FAKE_AGENT_CALL", r.tmp.join("call.json"));
+    r.follow(&[&r.issue("# Retry\nRetry once.\n\nType: fix\n")], 0);
+    let w = file(r.tmp.join("call.json"));
+    let got = text(&w["stdin"]);
+    let verify = got.find("\n## VERIFY\n").expect("VERIFY section");
+    let check = got.find("\n## BEFORE YOU REPORT\n").expect("checklist");
+    let forbidden = got.find("\n## FORBIDDEN\n").expect("FORBIDDEN section");
+    assert!(verify < check && check < forbidden, "order in {got}");
+    assert_eq!(
+        section(got, "## BEFORE YOU REPORT\n", "\n## "),
+        "1. For each sentence of the issue that says must, never, only, always, unchanged or keeps, name the test or command that proves it. A sentence with no proof means the work is not done.
+2. A test's expected value is written by hand from the issue, never computed by the code, constant or file under test, and never a search in source text. Break each line you changed for a moment: some test must fail.
+3. Every input you read or parse rejects with an explicit error what is empty, repeated, `../`, of the wrong type, or a key without `=`; dates are checked at the end of a month and across a clock change. Nothing is ignored silently.
+4. When you fix a rule or a bug, search for the same logic in the other paths (another harness, resume, dry run and apply, a twin map or table) and change it too, or say in the summary why not.
+5. If you read state, wait (timer, lock, loop) and then act, read the state again after the wait.
+6. When you move or rename a file, function or folder, or change a behaviour, search the old name or sentence in the whole clone, docs and config included, and update every hit. A hit in a file under Not touched goes in the summary instead.
+7. When you change something other tests pin (a menu, a list of commands, a count, a hash, help text), run those tests and update them, unless they are under Not touched: then report it.
+8. After your last edit, and after each fix, run VERIFY again and look for the same mistake in the rest of your diff.
+"
+    );
+    contains(
+        section(got, "## FORBIDDEN\n", "\n## REPORT"),
+        &[
+            "\n- Files the issue lists under Not touched, and flags, helpers, timeouts or test-harness changes the issue does not ask for.\n",
+        ],
+    );
+}
+#[test]
 fn test_worker_brief_comes_from_installed_file() {
     let mut r = Repo::new("local", ATM_YAML);
     let tmpl = r.tmp.join("prefix/share/atm/brief.md.tmpl");
