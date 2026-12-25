@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.39.3](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.39.2...v1.39.3) (2026-12-25)
+
+
+### Bug Fixes
+
+* **agent:** catch outside writes in more command forms and NotebookEdit ([#871](https://github.com/thellmwhisperer/agentic-team-member/issues/871)) ([8b248b5](https://github.com/thellmwhisperer/agentic-team-member/commit/8b248b5eb09575c7f0bc414a744800f75949b648))
+* restrict atm run --set to the named configuration key ([#869](https://github.com/thellmwhisperer/agentic-team-member/issues/869)) ([78630ec](https://github.com/thellmwhisperer/agentic-team-member/commit/78630eca6d7e666803494170548287567e37f840))
+* wait for run history to be recorded before answering stop ([#868](https://github.com/thellmwhisperer/agentic-team-member/issues/868)) ([ae9ba81](https://github.com/thellmwhisperer/agentic-team-member/commit/ae9ba8189d26b624dd3beda9b5b059ff1797d5fa))
+
 ## [1.39.2](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.39.1...v1.39.2) (2026-12-25)
 
 
