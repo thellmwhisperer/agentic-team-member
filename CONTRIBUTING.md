@@ -75,7 +75,7 @@ ATM runs on Linux and macOS, and on Windows through WSL.
 |---|---|---|---|
 | `rust.yml` | every PR to `main`, push to `main` | Test/lint: paths classified by [`scripts/changed-areas.sh`](scripts/changed-areas.sh) | `make test` and `make lint` on Ubuntu and macOS |
 | `release.yml` | push to `main`; manual dispatch with a published tag | dispatch runs only `answers` | On push, release-please keeps a release PR with the changelog from the commits; when it merges, the workflow builds the darwin and linux archives (amd64, arm64) and their checksums, publishes the release, and verifies installation and the exact version on ubuntu and macos. Manual dispatch repeats only that verification against the given tag, with an authenticated GitHub API request and the installer's checksum check. A maintainer marks the blessed release as latest for `atm update` and `install.sh`. |
-| `auto-merge.yml` | every PR to `main` | always | manages `review-required` and `review-completed`, and arms or disarms auto-merge (below) |
+| `auto-merge.yml` | PR to `main`: `opened`, `reopened`, `ready_for_review`, `labeled`, `synchronize` | non-draft PRs from the same repository | manages `review-required` and `review-completed`, and arms or disarms auto-merge (below) |
 
 `rust.yml` starts on every PR and skips its test jobs when its paths did not
 change. Branch protection still calls the Rust summary **Go checks**.
@@ -86,13 +86,15 @@ leave its check pending and block the merge.
 
 Subject to the no-mistakes review below, auto-merge by squash is armed when
 the PR body's `## Risk Assessment` says Low or Medium, and GitHub merges once
-CI is green. High risk, or a level it cannot read, waits for the
-`risk-reviewed` label. A PR from
+CI is green. PRs with High risk or a missing, empty or unreadable risk section
+wait for the `risk-reviewed` label. A PR from
 `release-please--branches--main--components--atm` that has no risk section and
 changes exactly `CHANGELOG.md`, `.release-please-manifest.json`, `Cargo.toml` and
-`Cargo.lock` is treated as Low and arms without a label. If it later
-changes another file, the usual risk rule applies and auto-merge is disabled
-while required clearance is missing.
+`Cargo.lock` is treated as Low and arms without a label. For PRs on that
+branch, each run applies the usual risk rule if a risk section is present or
+the file set differs, and disables any previously armed auto-merge while
+required risk clearance is missing.
+Editing the PR body alone does not trigger the workflow.
 
 Before adding `risk-reviewed`, whoever launched the run writes one comment:
 
