@@ -557,13 +557,15 @@ fn load_into(
     {
         let (key, value) = setting.split_once('=').unwrap_or((setting, ""));
         let find = |v| key.split('.').try_fold(v, |a: &Value, k| a.get(k));
-        let Some(default) = find(&installed).or_else(|| find(&shipped.data)) else {
+        if find(&installed).is_none() && find(&shipped.data).is_none() {
             return Err(format!("--set {key}: {defaults} has no key {key}"));
-        };
+        }
         let name = format!("--set {setting}");
         // The value is a document of its own, so it cannot add keys beside the one named.
         let mut layer = Layer::new(&name, value.as_bytes())?;
-        if default.is_object() && layer.data.as_object().is_none_or(|v| v.is_empty()) {
+        if find(c).is_some_and(Value::is_object)
+            && layer.data.as_object().is_none_or(|v| v.is_empty())
+        {
             return Err(format!(
                 "--set {key}: {key} is an area of {defaults}: set one of its keys"
             ));

@@ -118,6 +118,7 @@ fn test_set_flag_overrides_the_policy_for_one_run() {
 fn test_set_changes_only_the_key_it_names() {
     let mut base = Repo::atm();
     let defaults = install::sandbox(&mut base);
+    let initial = read(&defaults);
     let ran = base.tmp.join("ran");
     let command = format!("touch {}", ran.display());
     let area = |key: &str| {
@@ -128,34 +129,58 @@ fn test_set_changes_only_the_key_it_names() {
     };
     let project = "--set delivery: delivery.command is a project key: put it in .atm.yaml";
     let config = format!("{ATM_YAML}ponytail: false\n");
-    for (set, want) in [
+    for (installed, set, want) in [
         (
+            None,
             format!("delivery.command={command}"),
             format!(
                 "--set delivery.command: {} has no key delivery.command",
                 defaults.display()
             ),
         ),
-        (format!("delivery={command}"), area("delivery")),
+        (None, format!("delivery={command}"), area("delivery")),
         (
+            None,
             format!("limits.hang=5m}}, delivery: \"{command}\", decisions: {{flaky_reruns: 1"),
             "--set limits.hang=5m}".into(),
         ),
         (
+            None,
             format!("limits.hang=5m\ndelivery: {command}"),
             "--set limits.hang=5m".into(),
         ),
-        (format!("delivery={{command: {command}}}"), project.into()),
         (
+            None,
+            format!("delivery={{command: {command}}}"),
+            project.into(),
+        ),
+        (
+            None,
             format!("delivery=!command {command}"),
             "--set delivery=!command".into(),
         ),
-        ("delivery=".into(), area("delivery")),
-        ("limits".into(), area("limits")),
-        ("harnesses.pi=[]".into(), area("harnesses.pi")),
-        ("limits.hang=".into(), "--set limits.hang=".into()),
-        ("limits.hang".into(), "--set limits.hang".into()),
+        (None, "delivery=".into(), area("delivery")),
+        (None, "limits".into(), area("limits")),
+        (None, "harnesses.pi=[]".into(), area("harnesses.pi")),
+        (None, "limits.hang=".into(), "--set limits.hang=".into()),
+        (None, "limits.hang".into(), "--set limits.hang".into()),
+        (
+            Some("delivery: \"\"\n"),
+            format!("delivery={command}"),
+            area("delivery"),
+        ),
+        (
+            Some("delivery: null\n"),
+            format!("delivery={command}"),
+            area("delivery"),
+        ),
+        (
+            Some("ponytail: false\n"),
+            "ponytail=false".into(),
+            area("ponytail"),
+        ),
     ] {
+        write(&defaults, installed.unwrap_or(&initial));
         let mut r = Repo::new("local", &config);
         r.bin = base.bin.clone();
         r.set("FAKE_AGENT_WORK", FIX_WORK);
@@ -165,6 +190,7 @@ fn test_set_changes_only_the_key_it_names() {
         assert!(!ran.exists(), "{set}");
         assert!(!r.top.join(".atm").exists(), "{set}");
     }
+    write(&defaults, &initial);
     let mut r = Repo::new(
         "local",
         &config.replace(
