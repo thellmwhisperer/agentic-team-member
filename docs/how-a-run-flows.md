@@ -439,6 +439,14 @@ Past its limit, or when the background process executing the run gets
 Ctrl-C or SIGTERM, a process is killed with
 every process it started, including those that started a session or process
 group of their own and those already orphaned.
+
+A checks command, or the clone step's `install`, can end and leave a process
+that still holds its output open. ATM waits 1 s for it, kills the processes the
+command left, adds a line that says so to the command's output, and goes on
+with the command's own result. A process left with its output closed or
+redirected goes on if no other holds the output. Delivery waits until its
+output closes.
+
 For cancellation of `atm run --follow`, see [Following one run](#following-one-run).
 
 ## The report
