@@ -83,6 +83,65 @@ fn test_run_checks_the_proof_of_each_task_type() {
         clones_without_delivery(&r, why.is_empty());
     })
 }
+#[cfg(target_os = "macos")]
+fn signed_program(cfg: &str, work: &str) -> Repo {
+    let mut r = Repo::new(ORIGIN, cfg);
+    commit(&r, ".gitignore", "cache/\n");
+    r.set("ATM_TEST_BINARY", executed_binary(&r));
+    r.set("ATM_TEST_OUT", r.tmp.join("installed"));
+    r.set("FAKE_AGENT_WORK", format!("{work}; {FIX_WORK}"));
+    r.follow(&[&r.issue(ISSUE)], 0);
+    assert_eq!(r.last()["outcome"], "passed");
+    r
+}
+#[cfg(target_os = "macos")]
+#[test]
+fn test_real_run_reads_a_changed_signed_program() {
+    // Two programs, so that one of them follows the other whatever the order.
+    signed_program(
+        ATM_YAML,
+        r#"mkdir cache; for f in one two; do cp "$ATM_TEST_BINARY" cache/$f && cache/$f || exit; done"#,
+    );
+}
+#[cfg(target_os = "macos")]
+#[test]
+fn test_real_run_puts_back_a_changed_signed_program() {
+    // Only the copy made by naming the files holds a repository inside a nested one.
+    let install = r#"p=cache/nested/inner/bin; if test -d cache; then cmp "$ATM_TEST_BINARY" $p && test -n "$(find $p -perm 750)" && test "$(stat -f %m $p)" = 1577934245 && echo as before > "$ATM_TEST_OUT"; else git init -q cache/nested && git init -q cache/nested/inner && git -C cache/nested/inner commit -q --allow-empty -m x && cp "$ATM_TEST_BINARY" $p && chmod 750 $p && $p && TZ=UTC touch -t 202001020304.05 $p; fi"#;
+    let r = signed_program(
+        &config(&[("install", install)]),
+        "rm cache/nested/inner/bin; echo agent > cache/nested/inner/bin",
+    );
+    assert_eq!(read(r.tmp.join("installed")), "as before\n");
+}
+#[test]
+fn test_checks_say_why_git_cannot_name_a_file() {
+    // A git that is killed is asked again, file by file; one that fails is not.
+    for (end, want) in [
+        ("kill -9 $$", ": exit status: 3: no room"),
+        (
+            "echo no file >&2; exit 3",
+            "copy of the clone's files: no file",
+        ),
+    ] {
+        let mut r = Repo::new(ORIGIN, ATM_YAML);
+        r.set("ATM_TEST_END", r.tmp.join("end"));
+        clones::fake_git(
+            &mut r,
+            &format!(
+                r#"if test -f "$ATM_TEST_END"; then case "$*" in
+*"hash-object --no-filters --stdin-paths"*) {end};;
+*"hash-object --no-filters --stdin"*) echo no room >&2; exit 3;;
+esac; fi"#
+            ),
+        );
+        r.set(
+            "FAKE_AGENT_WORK",
+            format!(r#"{FIX_WORK}; touch "$ATM_TEST_END""#),
+        );
+        question(&r, &["run", "--follow", &r.issue(ISSUE)], want, 1);
+    }
+}
 // The Darwin fixture has a signed, unused page in __DWARF. Like
 // executedBinary in the Go suite, alter only its middle byte after linking.
 #[cfg(target_os = "macos")]

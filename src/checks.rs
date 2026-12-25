@@ -6,6 +6,7 @@ use std::{
     os::unix::{
         ffi::OsStrExt,
         fs::{PermissionsExt, symlink},
+        process::ExitStatusExt,
     },
     process::{Child, ChildStdin, ChildStdout, Stdio},
     thread,
@@ -54,14 +55,16 @@ pub fn read_test(dir: &Path, test: &str) -> Res<Vec<u8>> {
 }
 // A git process on the copy on disk, `.git/atm-files`: `hash-object` names the
 // content of a file and `cat-file` gives it back, one file at a time.
-struct Disk {
+struct Disk<'a> {
+    dir: &'a Path,
+    args: &'a [&'a str],
     git: Child,
     input: ChildStdin,
     output: BufReader<ChildStdout>,
 }
-impl Disk {
-    fn open(dir: &Path, args: &[&str]) -> Res<Self> {
-        let mut git = Command::new("git")
+impl<'a> Disk<'a> {
+    fn start(dir: &Path, args: &[&str]) -> Res<Child> {
+        Command::new("git")
             .arg("--git-dir=.git/atm-files")
             .args(args)
             .current_dir(dir)
@@ -71,10 +74,19 @@ impl Disk {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
-            .map_err(err)?;
+            .map_err(err)
+    }
+    fn open(dir: &'a Path, args: &'a [&'a str]) -> Res<Self> {
+        let mut git = Self::start(dir, args)?;
         let input = git.stdin.take().unwrap();
         let output = BufReader::new(git.stdout.take().unwrap());
-        Ok(Self { git, input, output })
+        Ok(Self {
+            dir,
+            args,
+            git,
+            input,
+            output,
+        })
     }
     fn ask(&mut self, question: &str) -> Res<String> {
         // When git has ended, the empty answer below reports why.
@@ -91,7 +103,36 @@ impl Disk {
         // Quoted as git reads it, in octal, for the names with a quote or a line break.
         let bytes = path.as_os_str().as_bytes().iter();
         let name = bytes.map(|b| format!("\\{b:03o}")).collect::<String>();
-        self.ask(&format!("\"{name}\""))
+        let answer = self.ask(&format!("\"{name}\""));
+        // macOS kills a git that maps a program whose content no longer matches
+        // its signature. Another git reads that one file from a pipe, without
+        // mapping it, and a new process answers for the files that follow.
+        if answer.is_ok() || self.git.wait().map_err(err)?.signal().is_none() {
+            return answer;
+        }
+        let id = self.id_from_pipe(path)?;
+        *self = Self::open(self.dir, self.args)?;
+        Ok(id)
+    }
+    fn id_from_pipe(&self, path: &Path) -> Res<String> {
+        let mut file = fs::File::open(self.dir.join(path)).map_err(err)?;
+        let args = self.args.iter().map(|a| match *a {
+            "--stdin-paths" => "--stdin",
+            a => a,
+        });
+        let mut git = Self::start(self.dir, &args.collect::<Vec<_>>())?;
+        let sent = std::io::copy(&mut file, &mut git.stdin.take().unwrap());
+        let output = git.wait_with_output().map_err(err)?;
+        if !output.status.success() {
+            return Err(format!(
+                "copy of the clone's files: {}: {}: {}",
+                path.display(),
+                output.status,
+                String::from_utf8_lossy(&output.stderr).trim()
+            ));
+        }
+        sent.map_err(err)?;
+        Ok(String::from_utf8_lossy(&output.stdout).trim_end().into())
     }
     fn write(&mut self, id: &str, path: &Path) -> Res {
         let head = self.ask(id)?;
@@ -105,7 +146,7 @@ impl Disk {
         self.output.read_exact(&mut [0]).map_err(err)
     }
 }
-impl Drop for Disk {
+impl Drop for Disk<'_> {
     fn drop(&mut self) {
         let _ = self.git.kill();
         let _ = self.git.wait();
