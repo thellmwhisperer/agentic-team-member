@@ -99,17 +99,23 @@ the same option kind for each request, set `allow_once`, `allow_always`,
 
 ### One key for one run
 
-`atm run --set key=value` sets one key from the installed or factory defaults for
-that run only, and wins over every file: the installed defaults, your machine
-and `.atm.yaml`. The key is dotted and the value is YAML, as it would follow
-the key in a file: `--set sandbox.write_allowed=any` lets the agent write
-anywhere even when `.atm.yaml` says `[clone, scratch]`. The flag is
-repeatable. The value sets only the key it follows: it cannot add another. A key
-the defaults file does not have, an empty value or one its key refuses, an area
-such as `delivery` or `ponytail` given anything but a map of its keys, or
-`delivery.command`, which is `.atm.yaml`'s alone, fails the `config` pre-run
-check with exit 2 and no clone, naming the key. The Agent step's recorded write
-policy names the flag, as `from --set sandbox.write_allowed=any`.
+`atm run --set key=value` sets one key from the installed defaults or factory
+harness defaults for that run only, and wins over every file: the installed
+defaults, your machine and `.atm.yaml`. The key is dotted and the value is a
+YAML document of its own, so it can change only the named key's contents.
+`--set sandbox.write_allowed=any` lets the agent write anywhere even when
+`.atm.yaml` says `[clone, scratch]`. Lists and quoted text are accepted, for
+example `--set 'sandbox.write_allowed=[clone, scratch]'` and
+`--set "delivery.commit_message='set: {title}'"`. The flag is repeatable.
+
+An area such as `delivery` or `ponytail` requires a non-empty map of its keys,
+for example `--set 'limits={hang: 5m}'`. The flag can set delivery rules such
+as `delivery.commit_hooks=run`, but `delivery.command` belongs to the repository
+configuration and is refused even inside a `delivery` map. A key absent from
+both defaults files, an omitted or invalid value or a forbidden delivery
+command fails the `config` pre-run check with exit 2 and no clone, naming the
+key. The Agent step's recorded write policy names the flag, as
+`from --set sandbox.write_allowed=any`.
 
 `atm run --system-prompt <file> <issue>` appends the file's full text after
 the installed `SYSTEM.md` in the worker's system instructions. The file is
@@ -334,8 +340,9 @@ your machine's file.
 The `ponytail` area says what counts as a valid ponytail cut and where it
 leaves its record. Each key may be set in the installed defaults file, your
 machine's file, `.atm.yaml` as a map under `ponytail:`, or for one run with
-`--set ponytail.<key>=<value>`. A key the area does not have fails the run,
-naming it. Setting any of them leaves ponytail on.
+`--set ponytail.<key>=<value>` (see [one key for one run](#one-key-for-one-run)).
+A key the area does not have fails the run, naming it. Setting a rule does not
+enable or disable ponytail.
 
 | Key | Default | Meaning |
 |-----|---------|---------|
@@ -547,7 +554,7 @@ Flags go before or after the issue. A second issue is an error.
 | `--effort <effort>` | from the layers | The agent's effort |
 | `--harness-arg <arg>` | none | One argument for the agent CLI, before the brief. Repeatable |
 | `--env KEY=VALUE` | none | One variable in the agent's environment. Repeatable |
-| `--set key=value` | none | One key of the installed defaults for this run, over every file. Repeatable. See [one key for one run](#one-key-for-one-run) |
+| `--set key=value` | none | Configuration override for this run. See [one key for one run](#one-key-for-one-run) |
 | `--skip <step>` | none | Repeatable; accepts `ponytail` or `delivery` and overrides `.atm.yaml` for this run. Other names fail before the run starts. The Agent step and checks cannot be skipped. See [step results and screen state](how-a-run-flows.md#the-report) |
 | `--resume <run>` | none | Runs a resumable run's issue again from its agent's work, in place of an issue |
 
