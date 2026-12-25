@@ -287,8 +287,8 @@ reported test file before running commands. Checks then run `install` again
 `test`, `e2e`, `typecheck` and `lint`, empty ones skipped. Each rule of this
 section is a [`checks`](configuration.md#check-rules) key with today's value as its default. In this repository
 `e2e` runs `scripts/cover-diff.sh` on the counters `test`
-wrote in ATM's fresh `GOCOVERDIR`. Install `llvm-tools-preview` with rustup for
-this check. LLVM records the real CLI separately from test drivers. Which lines fail,
+wrote in ATM's fresh `GOCOVERDIR`. This check needs `llvm-tools-preview`, which
+`rust-toolchain.toml` lists. LLVM records the real CLI separately from test drivers. Which lines fail,
 and the ways out, are under [`e2e`](configuration.md#atmyaml). The first
 failed command asks the launcher with its last `failure_tail_lines` lines as the finding. A
 command that commits fails the checks too, unless the delivery rules set

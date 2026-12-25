@@ -94,7 +94,7 @@ with `sh -s -- --version vX.Y.Z`.
 You also need one of the [supported coding agent CLIs](docs/configuration.md#configatmconfigyaml),
 and `gh` for GitHub issues.
 
-To build from source, use stable Rust with Cargo, a C compiler and Git.
+To build from source, use rustup, a C compiler and Git.
 From the repository root, build a private installation and run the tests:
 
 ```bash

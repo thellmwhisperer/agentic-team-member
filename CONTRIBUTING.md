@@ -28,8 +28,8 @@ git config core.hooksPath .githooks
 scripts/test.sh
 ```
 
-Use stable Rust with Cargo, a C compiler, rustfmt and Clippy. For end-to-end
-coverage install `rustup component add llvm-tools-preview`.
+Use rustup and a C compiler. `rust-toolchain.toml` pins the Rust version and
+the rustfmt, Clippy and `llvm-tools-preview` components.
 The suite runs real git and fake harness subprocesses.
 The pre-commit hook and lint script run `scripts/slopslint.sh`. If the pinned
 binary for the current platform is not cached and executable, the script needs
