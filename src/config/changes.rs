@@ -1,6 +1,5 @@
 //! The check against the original base follows renames and only discounts
 //! tests removed by accepted cuts, never the worker's own deletions.
-//! It runs only when a test name of the base is missing from the work.
 use crate::{git, strings};
 use regex::Regex;
 use serde_json::Value;

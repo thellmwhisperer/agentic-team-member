@@ -53,7 +53,7 @@ Delivery failure waits for the launcher's answer; see [Checks](#checks).
 | Clone | Clones the repository at the commit checked by preflight, or the saved base commit on resume into `.atm/clones/`, runs `install` | The ref, the clone or `install` fails |
 | Contract | Writes `brief.md`, the agent's contract | The brief cannot be written |
 | Agent | Runs the coding agent in the clone on the brief | It fails to complete successfully, times out or writes to a destination disallowed by `sandbox.write_allowed`. A missing or invalid report does not fail it: see [Rejected reports](#rejected-reports) |
-| Checks | Prepares the clone, rejects work with no changes, validates the reported test file, then runs install, test, optional e2e, typecheck and lint; see [Checks](#checks) | Cleanup fails, there are no changes from the base commit, a changed Go test file loses tests, the reported test file is invalid, a command fails, or HEAD moves |
+| Checks | Prepares the clone, rejects work with no changes, validates the reported test file, then runs install, test, optional e2e, typecheck and lint; see [Checks](#checks) | Cleanup fails, there are no changes from the base commit, the [lost-test guard](#checks) fails, the reported test file is invalid, a command fails, or HEAD moves |
 | Slop detector | Lets a model cut the diff; keeps the cut only if every check still passes | Its agent fails, fails [report validation](#rejected-reports), or anything commits |
 | Delivery | Commits the work on a branch and runs the `delivery` command | The branch or the command fails. Skipped when `delivery` is empty or `atm run --skip delivery` is used |
 

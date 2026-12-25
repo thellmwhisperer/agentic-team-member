@@ -64,7 +64,7 @@ list fails `preflight: config`.
 | `stop_on_first_red` | `true` | With `false`, every row runs; the first red one is still Checks' finding |
 | `extra` | `{}` | Named commands, each its own row, run after `order`'s rows unless `order` names them. A name may not be `install`, `test`, `e2e`, `typecheck` or `lint` |
 | `require_change` | `true` | With `false`, work with no change from the base commit is not rejected |
-| `guard_test_count` | `true` | With `false`, a changed test file may lose tests |
+| `guard_test_count` | `true` | With `false`, disables the [lost-test guard](how-a-run-flows.md#checks) |
 | `test_count_languages` | `[go]` | The languages whose test files the guard counts; `go` is the only one. `[]` counts none |
 | `removal_phrases` | `remove`, `delete`, each alone or followed by `the`, `test`, `the test`, `subtest` or `the subtest` | What the issue writes before a test's name to remove it, any case, at the start of a line or sentence or after `and`. `[]` lets no issue remove a test |
 | `require_test_file` | `true` | With `false`, the worker's report need not name `test_file`; a named one is still read inside the clone |
