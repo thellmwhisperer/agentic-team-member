@@ -27,6 +27,7 @@ pub(super) struct Stream {
     thought: String,
     chunk: String,
     chunk_of: String,
+    kept: guard::Kept,
 }
 
 type Live<'a> = dyn FnMut(Value) + 'a;
@@ -120,6 +121,7 @@ impl Stream {
     pub fn new(args: &[String], call: &Call, prompt: &str) -> Self {
         Self {
             context: Context::new(args, call),
+            kept: guard::Kept::new(call),
             prompt: prompt.into(),
             ..Default::default()
         }
@@ -199,7 +201,7 @@ impl Stream {
             self.model = model(h, e)
         }
         if self.reach.is_empty() && call.cfg["sandbox"]["write_allowed"].is_array() {
-            self.reach = guard::check(call, e, cursor_tool(e))
+            self.reach = guard::check(call, e, cursor_tool(e), &mut self.kept)
         }
         match h {
             "hermes" => self.acp(call, e, live),

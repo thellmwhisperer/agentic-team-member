@@ -112,10 +112,19 @@ When named, ATM checks that the file is inside the clone and records its
 contents to protect it during a slop detector cut. The configured suite runs
 the tests. With `sandbox.write_allowed: [clone, scratch]`, ATM checks each
 logged tool call in every harness. The check fails the step when a call writes outside the clone and its
-scratch directory with an absolute path, such as `/tmp`, the repository around
+scratch directory, such as in `/tmp`, the repository around
 the clone or `$HOME`: a write or edit tool's destination, or a shell command's output
-redirection or the paths `tee`, `cp`, `mv`, `sed -i` and the like write. A
-worker call gets a scratch directory under the run's directory, outside the
+redirection or the paths `tee`, `cp`, `mv`, `sed -i` and the like write.
+A relative path starts at the folder the command is in: the clone, the working
+folder the call names, or where a `cd` in the same command leads. Claude's shell
+also keeps its folder from one call to the next, unless the call fails or ends
+outside the clone; a subagent's calls start in the clone. ATM follows
+the links that exist when it reads the call, so a destination under a link that
+leaves the clone is outside; creating, moving or removing such a link is not.
+A relative path that depends on a value the log does not show, such as
+`$TMPDIR`, or on which part of a command ran, is not judged. The check reads
+the logged calls. It is not an operating system sandbox: it stops no write, and
+it does not see what a program or script writes by itself. A worker call gets a scratch directory under the run's directory, outside the
 clone. The brief names it and ATM sets it as `TMPDIR`. ATM empties it before a
 new worker turn when `limits.scratch_per_call` is true. Logs, outputs and
 files the worker sets aside go there, including on a turn after an e2e

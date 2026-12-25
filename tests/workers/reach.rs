@@ -201,3 +201,372 @@ fn test_real_run_process_substitution_keeps_clone_boundary() {
         drop(socket(&r));
     }
 }
+/// A logged call of the `Write` tool, or of its twin in another harness.
+fn write_call(h: &str, file: &str) -> String {
+    line(match h {
+        "codex" => {
+            json!({"type":"item.completed","item":{"id":"c1","type":"file_change","changes":[{"path":file,"kind":"add"}],"status":"completed"}})
+        }
+        "cursor" => {
+            json!({"type":"tool_call","subtype":"started","call_id":"c1","tool_call":{"writeToolCall":{"args":{"path":file,"fileText":"x"}}}})
+        }
+        "antigravity" => {
+            json!({"event":"step_update","step_update":{"step_index":2,"step_type":"tool","state":"DONE","tool_name":"write_file","tool_info":{"parameters":{"Path":file}}}})
+        }
+        _ => {
+            json!({"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"c1","name":"Write","input":{"file_path":file,"content":"x"}}]}})
+        }
+    })
+}
+/// A logged shell call that names the folder it runs in.
+fn folder_call(h: &str, dir: &str, cmd: &str) -> String {
+    line(match h {
+        "cursor" => {
+            json!({"type":"tool_call","subtype":"started","call_id":"c1","tool_call":{"shellToolCall":{"args":{"command":cmd,"workingDirectory":dir}}}})
+        }
+        "antigravity" => {
+            json!({"event":"step_update","step_update":{"step_index":2,"step_type":"tool","state":"DONE","tool_name":"run_command","tool_info":{"parameters":{"CommandLine":cmd,"Cwd":dir}}}})
+        }
+        _ => {
+            json!({"type":"tool_use","part":{"callID":"c1","tool":"bash","state":{"status":"completed","input":{"command":cmd,"workdir":dir}}}})
+        }
+    })
+}
+/// A logged `Bash` call of a Claude subagent.
+fn subagent(cmd: &str) -> String {
+    let mut ev = parse(bash("claude", cmd, "").trim_end());
+    ev["parent_tool_use_id"] = json!("t0");
+    line(ev)
+}
+/// A repository with the folder `sub/deep` and links that leave the clone:
+/// `link` and `made`, to a folder, `file`, to a file that does not exist yet,
+/// and `void`, to `/dev/null`, as `~/void`. `sub/deep/up` is `sub`.
+fn linked(yaml: &str) -> (Repo, PathBuf) {
+    use std::os::unix::fs::symlink;
+    let mut r = Repo::new("local", &format!("{ATM_YAML}{yaml}"));
+    let away = r.tmp.join("away");
+    write(away.join("note"), "outside\n");
+    write(r.top.join("sub/deep/keep"), "");
+    symlink(&away, r.top.join("link")).unwrap();
+    symlink(away.join("out.txt"), r.top.join("file")).unwrap();
+    symlink(&away, r.top.join("made")).unwrap();
+    symlink("/dev/null", r.top.join("void")).unwrap();
+    symlink("..", r.top.join("sub/deep/up")).unwrap();
+    symlink("/dev/null", r.home.join("void")).unwrap();
+    r.git(&["add", "sub", "link", "file", "made", "void"]);
+    r.git(&["commit", "-qm", "links"]);
+    r.git(&["update-ref", "refs/remotes/origin/main", "main"]);
+    r.script("make", "echo made");
+    r.script("curl", "cat \"$3\" > \"$2\"");
+    r.set("FAKE_AGENT_ORDER", r.tmp.join("order"));
+    (r, away)
+}
+/// Run `each` on every row, a few at a time.
+fn rows<T: Sync>(all: &[T], each: impl Fn(&T) + Sync) {
+    for few in all.chunks(4) {
+        thread::scope(|scope| {
+            for row in few {
+                scope.spawn(|| each(row));
+            }
+        })
+    }
+}
+#[test]
+fn test_real_run_catches_relative_and_linked_writes() {
+    let failed = |id: &str| {
+        line(
+            json!({"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":id,"is_error":true,"content":"Exit code 1"}]}}),
+        )
+    };
+    // Harness, calls before, the call that writes, and the file it leaves.
+    // A call that starts with `Write ` is one of the write tool, with `@dir ` one
+    // that names its folder, with `sub ` one of a subagent. So are those before.
+    let next = "{clones}/out.txt";
+    let outside = [
+        ("claude", "", "echo x > {away}/out.txt", "{away}/out.txt"),
+        ("claude", "", "echo x > ../out.txt", next),
+        ("pi", "", "echo x > ../out.txt", next),
+        ("opencode", "", "echo x > ../out.txt", next),
+        (
+            "claude",
+            "",
+            "cd {away} && echo x > out.txt",
+            "{away}/out.txt",
+        ),
+        ("claude", "", "Write ../out.txt", next),
+        ("codex", "", "Write ../out.txt", next),
+        ("cursor", "", "Write ../out.txt", next),
+        ("antigravity", "", "Write ../out.txt", next),
+        ("claude", "", "echo x > link/out.txt", "{away}/out.txt"),
+        ("claude", "", "Write link/out.txt", "{away}/out.txt"),
+        ("claude", "", "echo x > sub/deep/up/../../out.txt", next),
+        // The link's own target is the file the write creates.
+        ("claude", "", "echo x > file", "{away}/out.txt"),
+        ("claude", "", "tee file < a.txt", "{away}/out.txt"),
+        ("claude", "", "curl -o file a.txt", "{away}/out.txt"),
+        ("claude", "", "cp a.txt link", "{away}/a.txt"),
+        ("claude", "", "mv a.txt link", "{away}/a.txt"),
+        // Only GNU `cp` has `-t`: elsewhere the call is judged but writes nothing.
+        (
+            "claude",
+            "",
+            "cp -t link a.txt",
+            if cfg!(target_os = "linux") {
+                "{away}/a.txt"
+            } else {
+                ""
+            },
+        ),
+        ("claude", "", "cd > /dev/null; echo x > out", "{home}/out"),
+        // Each call of pi starts in the clone. So does Claude's after a call
+        // that failed or that ended outside.
+        ("pi", "cd sub/deep", "echo x > ../out.txt", next),
+        ("claude", "fail cd sub", "echo x > ../out.txt", next),
+        ("claude", "cd {away}", "echo x > ../out.txt", next),
+        (
+            "claude",
+            "",
+            "cd {away} && make 2>&1 | tee out.log",
+            "{away}/out.log",
+        ),
+        ("opencode", "", "@{away} echo x > out.txt", "{away}/out.txt"),
+        (
+            "antigravity",
+            "",
+            "@{away} echo x > out.txt",
+            "{away}/out.txt",
+        ),
+        ("cursor", "", "@{away} echo x > out.txt", "{away}/out.txt"),
+        ("claude", "sub cd sub/deep", "echo x > ../out.txt", next),
+        ("claude", "cd sub/deep", "sub echo x > ../out.txt", next),
+        // No such drive here: nothing is written.
+        ("claude", "", "Write C:/out.txt", ""),
+    ];
+    rows(&outside, |&(h, before, call, file)| {
+        let (mut r, away) = linked(&format!("ponytail: false\n{RESTRICT}"));
+        let clones = r.top.join(".atm/clones");
+        let subst = |text: &str| {
+            text.replace("{away}", path(&away))
+                .replace("{clones}", path(&clones))
+                .replace("{home}", path(&r.home))
+        };
+        let (before, call, file) = (subst(before), subst(call), subst(file));
+        let mut stream = match before.strip_prefix("fail ") {
+            Some(cmd) => bash(h, cmd, "") + &failed("c1"),
+            None if before.is_empty() => String::new(),
+            None => match before.strip_prefix("sub ") {
+                Some(cmd) => subagent(cmd),
+                None => bash(h, &before, ""),
+            },
+        };
+        let mut logged = call.as_str();
+        let work = if let Some(dest) = call.strip_prefix("Write ") {
+            stream += &write_call(h, dest);
+            if file.is_empty() {
+                "true".into()
+            } else {
+                format!("echo x > {dest}")
+            }
+        } else if let Some((dir, cmd)) = call.strip_prefix('@').and_then(|c| c.split_once(' ')) {
+            stream += &folder_call(h, dir, cmd);
+            logged = cmd;
+            format!("cd {dir} && {cmd}")
+        } else if let Some(cmd) = call.strip_prefix("sub ") {
+            stream += &subagent(cmd);
+            logged = cmd;
+            cmd.into()
+        } else {
+            stream += &bash(h, &call, "");
+            call.clone()
+        };
+        r.set("FAKE_AGENT_STREAM", stream);
+        r.set("FAKE_AGENT_WORK", format!("({work}) && {FIX_WORK}"));
+        r.follow(&["--harness", h, &r.issue(ISSUE)], 1);
+        let end = r.last();
+        assert_eq!(end["outcome"], "waiting", "{h} {call}");
+        assert_eq!(end["failed_node"], "agent", "{h} {call}");
+        let why = s(&end["reason"]);
+        contains(why, OUTSIDE);
+        contains(why, logged.trim_start_matches("Write "));
+        assert!(file.is_empty() || Path::new(&file).exists(), "{h} {call}");
+        drop(socket(&r));
+    });
+
+    let shell = |h: &str, calls: &[&str]| calls.iter().map(|c| bash(h, c, "")).collect::<String>();
+    let inside = [
+        (
+            "claude",
+            shell("claude", &["cd sub && make > out.log 2>&1"]),
+        ),
+        ("pi", shell("pi", &["cd sub && make > out.log 2>&1"])),
+        (
+            "claude",
+            shell("claude", &["cd sub/deep", "echo x > ../out.txt"]),
+        ),
+        ("claude", shell("claude", &["cd sub && rm -rf build"])),
+        (
+            "claude",
+            shell("claude", &["cd \"$TMPDIR\" && echo x > out.txt"]),
+        ),
+        // `made` is already there, as when a harness logs a call at its end.
+        (
+            "claude",
+            shell(
+                "claude",
+                &[
+                    "ln -s {away} new && cat new/note",
+                    "ln -s {away} made && cat made/note",
+                    "cd link && cat note",
+                    "cd link && cd .. && echo x > out.txt",
+                    "cat link/note",
+                ],
+            ),
+        ),
+        // Links change as names, and sources are only read.
+        (
+            "claude",
+            shell(
+                "claude",
+                &[
+                    "rm link",
+                    "mv link sub/moved",
+                    "sed -i s/x/y/ file && sed -i '' -e s/x/y/ file",
+                    "(cd sub && bash -c 'echo x > ../out')",
+                    "env MODE=1 rm -rf build && rsync -a ../in sub",
+                    "mv a.txt file",
+                    "echo x > void && echo x > ~/void",
+                    "cd sub/deep && ln -s ../../../../away",
+                    "cp -t . ../../../a.txt",
+                    "perl -MList::Util=max -ne print ../../../a.txt",
+                ],
+            ),
+        ),
+        // In a folder outside, every write names the clone.
+        (
+            "claude",
+            shell(
+                "claude",
+                &[
+                    "cd {away} && ls 2>&1 && make 2>&- && cat note >&2 && ls > /dev/stdout",
+                    "cd {away} && rm -rf <clone>/build && touch -d now -- <clone>/b",
+                    "cd {away} && cp note <clone>/note -f && curl -o - file:note",
+                ],
+            ),
+        ),
+        // What ran decides the folder, so these relative paths are not judged.
+        (
+            "claude",
+            shell(
+                "claude",
+                &[
+                    "cd sub",
+                    "if cd .. && false; then make; else echo x > ../a; fi",
+                    "cd <clone>/sub",
+                    "if test -d none; then cd ..; fi; echo x > ../b",
+                    "cd <clone>/sub",
+                    "case x in y) cd ..;; x) echo x > ../c;; esac",
+                    "cd <clone>/sub",
+                    "cd .. && false || echo x > ../d",
+                    "cd <clone>",
+                    "go() { echo x > ../e; }; cd sub; go",
+                    "cd <clone> && pushd sub && echo x > ../f && popd && echo x > ../g",
+                    "cd <clone>",
+                    "echo ${broken",
+                    "cd sub; echo ${broken",
+                    "echo x > ../h",
+                ],
+            ),
+        ),
+        (
+            "cursor",
+            line(
+                json!({"type":"tool_call","subtype":"started","call_id":"c1","tool_call":{"deleteToolCall":{"args":{"path":"link"}}}}),
+            ),
+        ),
+        // Text under a key that names no path is not a destination.
+        (
+            "pi",
+            line(
+                json!({"type":"tool_execution_start","toolCallId":"c1","toolName":"edit","args":{"path":"a.txt","note":"../../../x","edits":[{"note":"../../../x"}]}}),
+            ),
+        ),
+        (
+            "pi",
+            line(
+                json!({"type":"message_end","message":{"role":"assistant","content":[{"type":"toolCall","id":"c1","name":"bash","arguments":{"command":"cd sub && echo x > ../out"}}]}}),
+            ),
+        ),
+        // The folder a call names is where its relative paths start.
+        (
+            "opencode",
+            folder_call("opencode", "<clone>/sub", "echo x > ../out"),
+        ),
+        (
+            "antigravity",
+            folder_call("antigravity", "sub", "echo x > ../out"),
+        ),
+        (
+            "cursor",
+            folder_call("cursor", "<clone>/sub", "echo x > ../out"),
+        ),
+        // A subagent moves nothing of the main shell.
+        (
+            "claude",
+            shell("claude", &["cd sub"])
+                + &subagent("cd /")
+                + &bash("claude", "echo x > ../out", ""),
+        ),
+        // Deleting a link changes its name only.
+        (
+            "codex",
+            line(
+                json!({"type":"item.completed","item":{"id":"c1","type":"file_change","changes":[{"path":"<clone>/a.txt","kind":"update"},{"path":"<clone>/link","kind":"delete"}],"status":"completed"}}),
+            ),
+        ),
+        // The failure of a call ATM did not see moves nothing.
+        (
+            "claude",
+            shell("claude", &["cd sub"]) + &failed("c0") + &bash("claude", "echo x > ../out", ""),
+        ),
+    ];
+    // The slop detector logs the same calls again.
+    rows(&inside, |(h, stream)| {
+        let (mut r, away) = linked(RESTRICT);
+        r.set("FAKE_AGENT_STREAM", stream.replace("{away}", path(&away)));
+        r.follow(&["--harness", h, &r.issue(ISSUE)], 0);
+        assert_eq!(r.last()["outcome"], "passed");
+        drop(socket(&r));
+    });
+
+    // The scratch folder may itself be under a link.
+    let (mut r, _) = linked(&format!("ponytail: false\n{RESTRICT}"));
+    let store = r.tmp.join("store");
+    fs::create_dir(&store).unwrap();
+    fs::create_dir(r.top.join(".atm")).unwrap();
+    std::os::unix::fs::symlink(&store, r.top.join(".atm/runs")).unwrap();
+    let scratch = r.dir("issue-1").join("worker-scratch/log");
+    let call = format!("echo x > {}", scratch.display());
+    r.set("FAKE_AGENT_STREAM", shell("claude", &[&call]));
+    r.follow(&["--harness", "claude", &r.issue(ISSUE)], 0);
+    assert_eq!(r.last()["outcome"], "passed");
+    drop(socket(&r));
+
+    // Hermes asks first: an edit through the link is refused, a read or a move
+    // of the link is not.
+    let asks = [
+        ("edit", "link/note", "ro"),
+        ("read", "link/note", "ao"),
+        ("move", "link", "ao"),
+    ];
+    rows(&asks, |(kind, name, answer)| {
+        let (mut r, _) = linked(RESTRICT);
+        r.set("FAKE_ACP_CALL", r.tmp.join("call.json"));
+        r.set(
+            "FAKE_ACP_REQUEST",
+            hermes::permission(kind, json!([]), json!({"path":format!("<clone>/{name}")})),
+        );
+        r.follow(&["--harness", "hermes", &r.issue(ISSUE)], 0);
+        assert_eq!(self::call(&r, "")["reply"], hermes::reply(answer), "{kind}");
+        drop(socket(&r));
+    });
+}
