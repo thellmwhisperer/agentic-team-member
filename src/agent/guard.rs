@@ -172,13 +172,11 @@ impl Kept {
     fn tool(&mut self, call: &Call, id: &str, name: &str, input: &Value) -> String {
         self.calls.push((id.into(), self.folder.clone()));
         let reason = tool_from(call, &mut self.folder, name, input);
-        if let Some(folder) = &self.folder {
-            let real = resolve(folder);
-            self.folder = if real.starts_with(resolve(call.clone)) {
-                Some(real)
-            } else {
-                start(call)
-            };
+        if let Some(folder) = &mut self.folder {
+            *folder = resolve(folder);
+            if !folder.starts_with(resolve(call.clone)) {
+                *folder = call.clone.into()
+            }
         }
         reason
     }

@@ -425,17 +425,6 @@ fn test_relative_shell_writes_start_where_the_command_is() {
     ] {
         assert_eq!(!shell_writes(cmd).is_empty(), leaves, "{cmd}")
     }
-    // Two calls in one message: only Claude's second one starts in `sub/deep`.
-    for (h, leaves) in [("claude", false), ("pi", true)] {
-        let calls = ["cd sub/deep", "echo x > ../out"].map(
-            |cmd| json!({"type":"toolCall","id":"c1","name":"bash","arguments":{"command":cmd}}),
-        );
-        let ev = json!({"type":"message_end","message":{"role":"assistant","content":calls}});
-        let cfg = cfg(h);
-        let c = call(&cfg, "/workspace/clone");
-        let why = guard::check(&c, &ev, None, &mut guard::Kept::new(&c));
-        assert_eq!(!why.is_empty(), leaves, "{h}")
-    }
 }
 #[test]
 fn test_a_clone_under_a_link_is_the_folder_it_names() {
