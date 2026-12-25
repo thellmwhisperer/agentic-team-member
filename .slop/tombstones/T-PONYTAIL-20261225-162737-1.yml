@@ -1,0 +1,18 @@
+schema: 1
+id: T-PONYTAIL-20261225-162737-1
+status: accepted
+category: alien_code
+title: "Cut the REQUEST_LIMIT constant and its comment, which had one use; Duration::from_secs(5) inline replaces it, as the other two set_read_timeout calls in this file do."
+created_at: 2026-12-25
+incident:
+  pattern: "Cut the REQUEST_LIMIT constant and its comment, which had one use; Duration::from_secs(5) inline replaces it, as the other two set_read_timeout calls in this file do."
+  what_went_wrong: "A coding agent wrote it and the ponytail pass cut it before delivery."
+  root_cause: "The coding agent wrote more than the issue needed."
+  rule_established: "Cut by the ponytail pass; it does not come back."
+  evidence:
+    - family: speculative_feature
+      example: "Cut the REQUEST_LIMIT constant and its comment, which had one use; Duration::from_secs(5) inline replaces it, as the other two set_read_timeout calls in this file do.\nissue_sentence: Proposal, not a requirement: put a read timeout of a few seconds on the connection only until its first line arrives, and on a temporary error of `accept` wait a moment and go on."
+      artifact: "src/server.rs"
+match:
+  family: speculative_feature
+  artifact: "src/server.rs"

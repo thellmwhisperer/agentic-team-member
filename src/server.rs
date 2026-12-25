@@ -21,8 +21,6 @@ use std::{
     time::Instant,
 };
 pub const ZERO: &str = "0001-01-01T00:00:00Z";
-// How long a new connection may take to send its request.
-const REQUEST_LIMIT: Duration = Duration::from_secs(5);
 fn socket(root: &Path) -> PathBuf {
     let p = root.join(".atm/atm.sock");
     // Unix socket paths have a small, platform-specific length limit.
@@ -806,7 +804,7 @@ pub fn serve(root: &Path) -> Res {
             // macOS refuses the limit when the client has already left. The
             // read cannot block then, and a request it left still counts.
             // Nothing reads after the request, so the limit ends with it.
-            let _ = c.set_read_timeout(Some(REQUEST_LIMIT));
+            let _ = c.set_read_timeout(Some(Duration::from_secs(5)));
             if BufReader::new(&c).read_line(&mut b).is_ok()
                 && let Ok(q) = serde_json::from_str(&b)
                 && let Err(e) = sv.handle(&mut c, q)
