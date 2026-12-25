@@ -53,7 +53,7 @@ pub(super) fn old(r: &Repo, ahead: bool) -> PathBuf {
     write(side(&p, "delivered"), "atm/fix main\n");
     p
 }
-fn fake_git(r: &mut Repo, script: &str) {
+pub(super) fn fake_git(r: &mut Repo, script: &str) {
     let git = r.tools.join("real");
     fs::rename(r.tools.join("git"), &git).unwrap();
     r.set("ATM_TEST_GIT", &git);
