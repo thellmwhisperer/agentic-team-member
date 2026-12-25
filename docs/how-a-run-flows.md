@@ -301,7 +301,13 @@ turn asks the launcher. Other rows ask at once.
 Before `install`, Checks track changed Go test files matching
 `test_patterns` from the run's original base commit through the current work,
 including file renames. They count `func Test...` declarations and `t.Run`
-subtests, including nested subtests. If the count falls, Checks fails and names
+subtests, including nested subtests. A test moved to another changed test file
+is not lost: when every test name the changed files had in the base commit is
+still in one of them, this check passes, whatever file holds each test.
+Repeats count: a name that is twice in the base must be twice in the work. A
+subtest's name includes the tests around it. If a name is missing, or a name of
+the base cannot be read because it is computed or has an escape ATM cannot
+decode, each file's count decides. If the count falls, Checks fails and names
 the original file and its required and current counts in the reason. A test or
 subtest that the issue explicitly names for removal is exempt, along with its
 nested subtests. Other mentions of a test do not authorize its removal.

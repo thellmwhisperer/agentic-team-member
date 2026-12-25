@@ -1,5 +1,6 @@
 //! The check against the original base follows renames and only discounts
 //! tests removed by accepted cuts, never the worker's own deletions.
+//! It runs only when a test name of the base is missing from the work.
 use crate::{git, strings};
 use regex::Regex;
 use serde_json::Value;
@@ -85,9 +86,16 @@ fn removals(phrases: &[&str], mut issue: &str) -> Result<HashSet<String>, String
     Ok(removed)
 }
 
-struct Count {
+/// The kind of a test and its full name, or nothing when its name cannot be read.
+type Test = Option<(&'static str, String)>;
+struct Change {
     from: String,
     to: String,
+    before: Vec<Test>,
+    after: Vec<Test>,
+}
+struct Count {
+    from: String,
     before: usize,
     after: usize,
 }
@@ -98,7 +106,35 @@ struct Inventory<'a> {
     go: bool,
 }
 impl Inventory<'_> {
+    /// Whether every test name of the base is in the work as many times,
+    /// whatever changed test file holds it.
+    fn kept(&self, base: &str) -> Result<bool, String> {
+        let all = Inventory {
+            patterns: self.patterns.clone(),
+            removed: HashSet::new(),
+            ..*self
+        };
+        let mut before = vec![];
+        let mut after = HashMap::<_, usize>::new();
+        for c in all.changes(base, "")? {
+            before.extend(c.before);
+            for test in c.after.into_iter().flatten() {
+                *after.entry(test).or_default() += 1;
+            }
+        }
+        for test in before {
+            match test.and_then(|t| after.get_mut(&t)) {
+                Some(left) if *left > 0 => *left -= 1,
+                _ => return Ok(false),
+            }
+        }
+        Ok(true)
+    }
     fn compare(&self, base: &str, cuts: &[String]) -> Result<(), String> {
+        // An error here comes up again in the count below, which reports it.
+        if self.kept(base) == Ok(true) {
+            return Ok(());
+        }
         let mut required = Vec::<Count>::new();
         let mut tracked = HashMap::new();
         let mut previous = base;
@@ -114,20 +150,20 @@ impl Inventory<'_> {
                 next.remove(&c.from);
             }
             for c in changes {
+                let (before, after) = (c.before.len(), c.after.len());
                 let index = *tracked.get(&c.from).unwrap_or(&required.len());
                 if index == required.len() {
                     required.push(Count {
                         from: c.from,
-                        to: String::new(),
-                        before: c.before,
+                        before,
                         after: 0,
                     });
                 }
                 let p = &mut required[index];
                 if i % 2 == 1 {
-                    p.before -= p.before.min(c.before).saturating_sub(c.after)
+                    p.before -= p.before.min(before).saturating_sub(after)
                 }
-                p.after = c.after;
+                p.after = after;
                 next.insert(c.to, index);
             }
             tracked = next;
@@ -143,14 +179,14 @@ impl Inventory<'_> {
         }
         Ok(())
     }
-    fn count(&self, rev: &str, path: &str, absent: bool) -> Result<usize, String> {
+    fn tests(&self, rev: &str, path: &str, absent: bool) -> Result<Vec<Test>, String> {
         if absent || !self.go || !path.ends_with(".go") {
-            return Ok(0);
+            return Ok(vec![]);
         }
         let text = git(self.clone, &["show", &format!("{rev}:{path}")])?;
-        count_tests(&text, &self.removed)
+        find_tests(&text, &self.removed)
     }
-    fn changes(&self, base: &str, rev: &str) -> Result<Vec<Count>, String> {
+    fn changes(&self, base: &str, rev: &str) -> Result<Vec<Change>, String> {
         let patterns = self
             .patterns
             .iter()
@@ -168,7 +204,7 @@ impl Inventory<'_> {
         args.extend(patterns.iter().map(String::as_str));
         let output = git(self.clone, &args)?;
         let mut fields = output.split_terminator('\0');
-        let mut counts = vec![];
+        let mut changes = vec![];
         while let Some(kind) = fields.next() {
             let Some(from) = fields.next() else { break };
             let to = if kind.starts_with('R') {
@@ -176,8 +212,8 @@ impl Inventory<'_> {
             } else {
                 from
             };
-            let before = self.count(base, from, kind == "A");
-            let after = self.count(rev, to, kind == "D");
+            let before = self.tests(base, from, kind == "A");
+            let after = self.tests(rev, to, kind == "D");
             let (before, after) = match (before, after) {
                 (Ok(a), Ok(b)) => (a, b),
                 (a, b) => {
@@ -191,17 +227,17 @@ impl Inventory<'_> {
                     ));
                 }
             };
-            counts.push(Count {
+            changes.push(Change {
                 from: from.to_owned(),
                 to: to.to_owned(),
                 before,
                 after,
             });
         }
-        Ok(counts)
+        Ok(changes)
     }
 }
-fn count_tests(src: &str, removed: &HashSet<String>) -> Result<usize, String> {
+fn find_tests(src: &str, removed: &HashSet<String>) -> Result<Vec<Test>, String> {
     let mut parser = Parser::new();
     parser
         .set_language(&tree_sitter_go::LANGUAGE.into())
@@ -237,7 +273,8 @@ fn count_tests(src: &str, removed: &HashSet<String>) -> Result<usize, String> {
     }
     Ok(walk(root, src, removed, ""))
 }
-fn identity<'a>(node: Node<'a>, src: &str) -> Option<(String, Node<'a>)> {
+/// A test's own name, if it can be read, and its body.
+fn identity<'a>(node: Node<'a>, src: &str) -> Option<(Option<String>, Node<'a>)> {
     let text = |n: Node<'_>| &src[n.byte_range()];
     match node.kind() {
         "function_declaration" => {
@@ -245,7 +282,7 @@ fn identity<'a>(node: Node<'a>, src: &str) -> Option<(String, Node<'a>)> {
             if !name.starts_with("Test") {
                 return None;
             }
-            Some((name.into(), node.child_by_field_name("body")?))
+            Some((Some(name.into()), node.child_by_field_name("body")?))
         }
         "call_expression" => {
             let fun = node.child_by_field_name("function")?;
@@ -266,32 +303,38 @@ fn identity<'a>(node: Node<'a>, src: &str) -> Option<(String, Node<'a>)> {
             }
             let name = match literal.kind() {
                 "interpreted_string_literal" => {
-                    serde_json::from_str::<String>(text(literal)).unwrap_or_default()
+                    serde_json::from_str::<String>(text(literal)).ok()
                 }
-                "raw_string_literal" => text(literal).trim_matches(char::from(96)).to_owned(),
-                _ => String::new(),
+                "raw_string_literal" => Some(text(literal).trim_matches(char::from(96)).to_owned()),
+                _ => None,
             };
             Some((name, body))
         }
         _ => None,
     }
 }
-fn walk(node: Node<'_>, src: &str, removed: &HashSet<String>, parent: &str) -> usize {
+fn walk(node: Node<'_>, src: &str, removed: &HashSet<String>, parent: &str) -> Vec<Test> {
     if let Some((name, body)) = identity(node, src) {
+        let own = name.as_deref().unwrap_or_default();
         let full = if parent.is_empty() {
-            name.clone()
+            own.to_owned()
         } else {
-            format!("{parent}/{name}")
+            format!("{parent}/{own}")
         };
-        if !name.is_empty() && (removed.contains(&name) || removed.contains(&full)) {
-            return 0;
+        if !own.is_empty() && (removed.contains(own) || removed.contains(&full)) {
+            return vec![];
         }
-        return 1 + walk(body, src, removed, &full);
+        let mut tests = walk(body, src, removed, &full);
+        if name.is_none() {
+            tests.fill(None)
+        }
+        tests.push(name.map(|_| (node.kind(), full)));
+        return tests;
     }
     let mut cursor = node.walk();
     node.named_children(&mut cursor)
-        .map(|child| walk(child, src, removed, parent))
-        .sum()
+        .flat_map(|child| walk(child, src, removed, parent))
+        .collect()
 }
 
 #[cfg(test)]
@@ -306,13 +349,13 @@ func TestCheckout(t *testing.T) {
   t.Run(dynamic, cb)
 }
 // t.Run("literal", f)"#;
-        assert_eq!(count_tests(src, &HashSet::new()).unwrap(), 4);
+        assert_eq!(find_tests(src, &HashSet::new()).unwrap().len(), 4);
         let authorized = removals(
             &["delete subtest"],
             r#"Delete subtest "TestCheckout/outer". Keep TestCheckout."#,
         )
         .unwrap();
-        assert_eq!(count_tests(src, &authorized).unwrap(), 2);
+        assert_eq!(find_tests(src, &authorized).unwrap().len(), 2);
     }
     #[test]
     fn removals_are_sentences() {
