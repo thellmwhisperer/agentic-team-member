@@ -1,6 +1,6 @@
 [package]
 name = "atm"
-version = "1.39.0"
+version = "1.39.1"
 edition = "2024"
 rust-version = "1.93"
 description = "Runs a coding agent on an issue in an isolated clone, with every step decided by code"

@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.39.1](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.39.0...v1.39.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **agent:** catch relative and symlinked writes that leave the clone ([#862](https://github.com/thellmwhisperer/agentic-team-member/issues/862)) ([ffa4216](https://github.com/thellmwhisperer/agentic-team-member/commit/ffa42164b085f9b9e30379f9b77b1c9c26e441db))
+* stop a check from waiting on a child that holds its output ([#863](https://github.com/thellmwhisperer/agentic-team-member/issues/863)) ([78e6514](https://github.com/thellmwhisperer/agentic-team-member/commit/78e65143f153cea69ce686a7e8fc38250f162fce))
+
 ## [1.39.0](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.38.0...v1.39.0) (2026-12-25)
 
 
