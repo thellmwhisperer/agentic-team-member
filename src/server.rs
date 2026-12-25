@@ -21,6 +21,8 @@ use std::{
     time::Instant,
 };
 pub const ZERO: &str = "0001-01-01T00:00:00Z";
+// How long a new connection may take to send its request.
+const REQUEST_LIMIT: Duration = Duration::from_secs(5);
 fn socket(root: &Path) -> PathBuf {
     let p = root.join(".atm/atm.sock");
     // Unix socket paths have a small, platform-specific length limit.
@@ -787,11 +789,24 @@ pub fn serve(root: &Path) -> Res {
         if !ready {
             continue;
         }
-        let (mut c, _) = listener.accept().map_err(err)?;
+        let mut c = match listener.accept() {
+            Ok((c, _)) => c,
+            // An error here is about one client or about a shortage of files or
+            // memory. The runs go on, and a later accept can succeed.
+            Err(e) => {
+                eprintln!("atm serve: accept: {e}");
+                thread::sleep(Duration::from_secs(1));
+                continue;
+            }
+        };
         let sv = server.clone();
         sv.handlers.fetch_add(1, Ordering::SeqCst);
         thread::spawn(move || {
             let mut b = String::new();
+            // macOS refuses the limit when the client has already left. The
+            // read cannot block then, and a request it left still counts.
+            // Nothing reads after the request, so the limit ends with it.
+            let _ = c.set_read_timeout(Some(REQUEST_LIMIT));
             if BufReader::new(&c).read_line(&mut b).is_ok()
                 && let Ok(q) = serde_json::from_str(&b)
                 && let Err(e) = sv.handle(&mut c, q)

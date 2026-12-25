@@ -525,6 +525,10 @@ files put back carry the whole-cut rejection reason. See
 `atm run` hands the run to the repository's background process, one per
 repository, started by the first command that needs it and ended after
 10 min without a run. Closing the terminal does not stop the run.
+The process closes a connection that sends no request for 5 s. A client that
+has sent its request can wait for as long as the run lasts. When the process
+cannot accept a connection, for example with too many open files, it writes the
+error to `.atm/serve.log` and tries again after 1 s.
 
 Before sending a run, the launcher checks the connected `atm serve` process's
 full build identity against its own. It reads the last PID/version pair for
