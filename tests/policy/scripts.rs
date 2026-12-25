@@ -80,8 +80,13 @@ impl Pr {
     fn release() -> Self {
         Self {
             body: ":robot: I have created a release".into(),
-            branch: "release-please--branches--main",
-            files: vec!["CHANGELOG.md", ".release-please-manifest.json"],
+            branch: "release-please--branches--main--components--atm",
+            files: vec![
+                ".release-please-manifest.json",
+                "CHANGELOG.md",
+                "Cargo.lock",
+                "Cargo.toml",
+            ],
             ..Self::new(&["chore(main): release 1.1.3"])
         }
     }
@@ -233,8 +238,19 @@ fn test_arm_keeps_high_risk_clearance() {
 #[test]
 fn test_arm_arms_a_release_please_pr() {
     let mut p = Pr::release();
+    p.files.reverse();
     p.arm("opened").unchanged();
-    p.files.push("Cargo.toml");
+    let release_body = p.body.clone();
+    for body in [
+        HIGH,
+        "## Risk Assessment\n",
+        "## Risk Assessment\n\n## Notes\nLow\n",
+    ] {
+        p.body = body.into();
+        p.arm("reopened").high();
+    }
+    p.body = release_body;
+    p.files.push("src/lib.rs");
     p.arm("opened").high();
     p.auto = true;
     for e in [
@@ -249,11 +265,14 @@ fn test_arm_arms_a_release_please_pr() {
         contains(&r.calls, DISARM);
         contains(&r.out, "risk high");
     }
+    p.auto = false;
+    p.files = vec!["Cargo.toml"];
+    p.arm("opened").high();
 }
 #[test]
 fn test_arm_arms_a_release_please_pr_with_risk_clearance() {
     let mut p = Pr::release();
-    p.files.push("Cargo.toml");
+    p.files.push("src/lib.rs");
     p.auto = true;
     p.labels.push("risk-reviewed");
     let check = |r: ResultGh| {
