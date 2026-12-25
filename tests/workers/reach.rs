@@ -306,7 +306,17 @@ fn test_real_run_catches_relative_and_linked_writes() {
         ("claude", "", "curl -o file a.txt", "{away}/out.txt"),
         ("claude", "", "cp a.txt link", "{away}/a.txt"),
         ("claude", "", "mv a.txt link", "{away}/a.txt"),
-        ("claude", "", "cp -t link a.txt", "{away}/a.txt"),
+        // Only GNU `cp` has `-t`: elsewhere the call is judged but writes nothing.
+        (
+            "claude",
+            "",
+            "cp -t link a.txt",
+            if cfg!(target_os = "linux") {
+                "{away}/a.txt"
+            } else {
+                ""
+            },
+        ),
         ("claude", "", "cd > /dev/null; echo x > out", "{home}/out"),
         // Each call of pi starts in the clone. So does Claude's after a call
         // that failed or that ended outside.
