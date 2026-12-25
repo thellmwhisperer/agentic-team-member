@@ -129,7 +129,6 @@ pub fn quiet_work(mode: &str, receipt: &str) -> io::Result<()> {
             }
         } else {
             n += file.write_at(&block, 0)?;
-            file.sync_all()?;
             n += file.read_at(&mut block, 0)?;
         }
         let mut usage: libc::rusage = unsafe { std::mem::zeroed() };
