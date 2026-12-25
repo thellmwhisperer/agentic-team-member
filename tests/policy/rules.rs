@@ -114,6 +114,87 @@ fn test_set_flag_overrides_the_policy_for_one_run() {
         assert_eq!(fs::read_dir(other.top.join(".atm/clones")).into_iter().flatten().count(),0);
     }
 }
+#[test]
+fn test_set_changes_only_the_key_it_names() {
+    let mut base = Repo::atm();
+    let defaults = install::sandbox(&mut base);
+    let ran = base.tmp.join("ran");
+    let command = format!("touch {}", ran.display());
+    let area = |key: &str| {
+        format!(
+            "--set {key}: {key} is an area of {}: set one of its keys",
+            defaults.display()
+        )
+    };
+    let project = "--set delivery: delivery.command is a project key: put it in .atm.yaml";
+    let config = format!("{ATM_YAML}ponytail: false\n");
+    for (set, want) in [
+        (
+            format!("delivery.command={command}"),
+            format!(
+                "--set delivery.command: {} has no key delivery.command",
+                defaults.display()
+            ),
+        ),
+        (format!("delivery={command}"), area("delivery")),
+        (
+            format!("limits.hang=5m}}, delivery: \"{command}\", decisions: {{flaky_reruns: 1"),
+            "--set limits.hang=5m}".into(),
+        ),
+        (
+            format!("limits.hang=5m\ndelivery: {command}"),
+            "--set limits.hang=5m".into(),
+        ),
+        (format!("delivery={{command: {command}}}"), project.into()),
+        (
+            format!("delivery=!command {command}"),
+            "--set delivery=!command".into(),
+        ),
+        ("delivery=".into(), area("delivery")),
+        ("limits".into(), area("limits")),
+        ("harnesses.pi=[]".into(), area("harnesses.pi")),
+        ("limits.hang=".into(), "--set limits.hang=".into()),
+        ("limits.hang".into(), "--set limits.hang".into()),
+    ] {
+        let mut r = Repo::new("local", &config);
+        r.bin = base.bin.clone();
+        r.set("FAKE_AGENT_WORK", FIX_WORK);
+        let out = r.run(&["run", "--follow", "--set", &set, &r.issue(ISSUE)], 2);
+        contains(&stderr(&out), "atm: preflight: config: ");
+        contains(&stderr(&out), &want);
+        assert!(!ran.exists(), "{set}");
+        assert!(!r.top.join(".atm").exists(), "{set}");
+    }
+    let mut r = Repo::new(
+        "local",
+        &config.replace(
+            "delivery: \"\"",
+            "delivery: git log -1 --format=%s > \"$ATM_TEST_OUT\"",
+        ),
+    );
+    r.bin = base.bin.clone();
+    let subject = r.tmp.join("subject");
+    let hooked = r.tmp.join("hooked");
+    let hook = r.top.join(".git/hooks/commit-msg");
+    write(&hook, format!("#!/bin/sh\ntouch '{}'\n", hooked.display()));
+    fs::set_permissions(hook, fs::Permissions::from_mode(0o755)).unwrap();
+    r.set("ATM_TEST_OUT", &subject);
+    r.set("FAKE_AGENT_WORK", FIX_WORK);
+    let allowed = "sandbox.write_allowed=[clone, scratch]";
+    let mut args = vec!["--set", allowed, "--set", "delivery.commit_hooks=run"];
+    args.extend(["--set", "delivery.commit_message='set: {title}'"]);
+    args.extend(["--set", "limits={hang: 5m}"]);
+    let issue = r.issue(ISSUE);
+    args.push(&issue);
+    followed(&r, &args, 0);
+    let rep = r.report(&last(&r, "passed"));
+    contains(
+        s(&node(&rep, "agent")["reason"]),
+        &format!("sandbox.write_allowed: [clone, scratch], from --set {allowed}"),
+    );
+    assert_eq!(read(subject), "set: Retry on timeout\n");
+    assert!(hooked.exists());
+}
 const ID: &str = "atm <atm@example.com>";
 const SECOND: &str = "Second <second@example.com>";
 fn commit_line(subject: &str, who: &str) -> String {

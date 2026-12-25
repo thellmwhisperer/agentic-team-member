@@ -104,10 +104,11 @@ that run only, and wins over every file: the installed defaults, your machine
 and `.atm.yaml`. The key is dotted and the value is YAML, as it would follow
 the key in a file: `--set sandbox.write_allowed=any` lets the agent write
 anywhere even when `.atm.yaml` says `[clone, scratch]`. The flag is
-repeatable. A key the defaults file
-does not have, a value its key refuses, or `--set ponytail=false`, since
-whether ponytail runs is `.atm.yaml`'s alone, fails the `config` pre-run check
-with exit 2 and no clone, naming the key. The Agent step's recorded write
+repeatable. The value sets only the key it follows: it cannot add another. A key
+the defaults file does not have, an empty value or one its key refuses, an area
+such as `delivery` or `ponytail` given anything but a map of its keys, or
+`delivery.command`, which is `.atm.yaml`'s alone, fails the `config` pre-run
+check with exit 2 and no clone, naming the key. The Agent step's recorded write
 policy names the flag, as `from --set sandbox.write_allowed=any`.
 
 `atm run --system-prompt <file> <issue>` appends the file's full text after
