@@ -272,9 +272,15 @@ tool that compares times rebuilds what is older than the sources the agent
 changed. This includes tracked and
 untracked files inside pre-existing ignored nested repositories, even when
 their HEAD has not changed; restoring those files leaves their `.git` unchanged.
-A repository nested inside one of those repositories is still recorded only
-as a Git reference, so its file contents are not restored. Existing directory
+A repository nested inside one of those repositories also has its file
+contents restored. Existing directory
 modes remain; symlinks are removed as links, without changing their targets.
+
+If Git is killed by a signal while reading a clone file, ATM retries that file
+and continues if the retry succeeds. This handles changed signed programs on
+macOS. If the retrying Git process fails, the error includes the file path,
+exit status and Git's error output.
+
 A cleanup or restoration error stops Checks before
 `install`. Delivery leaves the removed paths out, so a test that
 needs one fails. ATM moves `.atm/` out of the clone while Checks runs,
