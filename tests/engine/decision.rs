@@ -955,3 +955,62 @@ fn test_run_delivery_fix_requires_head() {
     assert_eq!(calls(&r), 1);
     assert_eq!(read(clone.join("a.txt")), "fixed\n")
 }
+#[test]
+fn test_checks_after_a_fix_turn_run_the_code_of_that_turn() {
+    // Like cargo, `test` rebuilds its git-ignored product only when a source is newer.
+    let build = r#"mkdir -p cache; if [ ! -e cache/built ] || [ -n "$(find a.txt -newer cache/built)" ]; then cp a.txt cache/built; fi"#;
+    let mut r = decision_repo(&config(&[
+        (
+            "test",
+            &format!(
+                r#"{build}; test -e cache/state || echo checks > cache/state; cat cache/built cache/state > "$ATM_TEST_OUT"; sh a_test.sh"#
+            ),
+        ),
+        ("typecheck", UNTIL),
+    ]));
+    commit(&r, ".gitignore", "cache/\n");
+    r.set(
+        "FAKE_AGENT_WORK",
+        format!(
+            "if test -f first-turn; then echo second >> a.txt; {build}; echo agent > cache/state; touch repaired; else {FIX_WORK}; touch first-turn; fi"
+        ),
+    );
+    let (_, id) = ask(&r);
+    let tested = r.tmp.join("delivered");
+    assert_eq!(read(&tested), "fixed\nchecks\n");
+    answer(&r, &id, "fix", 0);
+    // The code of the fix turn, and the ignored file as it was before that turn.
+    assert_eq!(read(&tested), "fixed\nsecond\nchecks\n");
+}
+#[test]
+fn test_checks_after_a_fix_turn_rebuild_by_the_time_of_a_stamp_or_a_directory() {
+    // The time that counts is not always that of a file whose content changed.
+    let stamp = r#"mkdir -p cache/out; if [ ! -e cache/stamp ] || [ -n "$(find a.txt -newer cache/stamp)" ]; then cat a.txt > cache/out/built; touch cache/stamp; fi"#;
+    let folder = r#"mkdir -p cache/out; if [ ! -e cache/out/built ] || [ -n "$(find a.txt -newer cache/out)" ]; then rm -f cache/out/built; cp a.txt cache/out/built; fi"#;
+    for (build, turn) in [
+        (stamp, stamp),
+        (folder, folder),
+        // Only putting `built` back gives the directory a new time.
+        (folder, "echo agent > cache/out/built"),
+    ] {
+        let mut r = decision_repo(&config(&[
+            (
+                "test",
+                &format!(r#"{build}; cat cache/out/built > "$ATM_TEST_OUT"; sh a_test.sh"#),
+            ),
+            ("typecheck", UNTIL),
+        ]));
+        commit(&r, ".gitignore", "cache/\n");
+        r.set(
+            "FAKE_AGENT_WORK",
+            format!(
+                "if test -f first-turn; then echo second >> a.txt; {turn}; touch repaired; else {FIX_WORK}; touch first-turn; fi"
+            ),
+        );
+        let (_, id) = ask(&r);
+        let tested = r.tmp.join("delivered");
+        assert_eq!(read(&tested), "fixed\n");
+        answer(&r, &id, "fix", 0);
+        assert_eq!(read(&tested), "fixed\nsecond\n", "{turn}");
+    }
+}

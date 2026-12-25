@@ -6,7 +6,7 @@ use std::{
     os::unix::fs::{PermissionsExt, symlink},
     process::Stdio,
     thread,
-    time::Instant,
+    time::{Instant, SystemTime},
 };
 
 pub fn snapshot(dir: &Path) -> Res<String> {
@@ -55,8 +55,9 @@ enum Item {
     Link(PathBuf),
     Dir(u32),
 }
+// The items, and the modification time of each file and directory among them.
 #[derive(Default)]
-pub struct Tree(BTreeMap<String, Item>);
+pub struct Tree(BTreeMap<String, Item>, BTreeMap<String, SystemTime>);
 fn walk(dir: &Path, rel: &Path, tree: &mut Tree) -> Res {
     for entry in fs::read_dir(dir.join(rel)).map_err(err)? {
         let entry = entry.map_err(err)?;
@@ -77,7 +78,11 @@ fn walk(dir: &Path, rel: &Path, tree: &mut Tree) -> Res {
         } else {
             continue;
         };
-        tree.0.insert(rel.display().to_string(), item);
+        let rel = rel.display().to_string();
+        if !meta.is_symlink() {
+            tree.1.insert(rel.clone(), meta.modified().map_err(err)?);
+        }
+        tree.0.insert(rel, item);
     }
     Ok(())
 }
@@ -182,11 +187,15 @@ impl Tree {
     }
     pub fn ignored(&self, dir: &Path) -> Res {
         let now = Self::capture(dir)?;
+        // Putting a file back also changes the time of the directories above it.
         let diff = self
             .0
             .keys()
             .chain(now.0.keys())
-            .filter(|k| !Path::new(k).starts_with(".atm") && self.0.get(*k) != now.0.get(*k))
+            .filter(|k| !Path::new(k).starts_with(".atm"))
+            .filter(|k| self.0.get(*k) != now.0.get(*k) || self.1.get(*k) != now.1.get(*k))
+            .flat_map(|k| Path::new(k).ancestors())
+            .filter(|p| !p.as_os_str().is_empty())
             .collect::<BTreeSet<_>>();
         if diff.is_empty() {
             return Ok(());
@@ -202,7 +211,7 @@ impl Tree {
         let mut input = cmd.stdin.take().unwrap();
         let buf = diff
             .into_iter()
-            .map(|k| format!("{k}\0"))
+            .map(|p| format!("{}\0", p.display()))
             .collect::<String>();
         let sender = thread::spawn(move || input.write_all(buf.as_bytes()));
         let output = cmd.wait_with_output().map_err(err)?;
@@ -217,7 +226,21 @@ impl Tree {
             .split_terminator('\0')
             .map(String::from)
             .collect::<Vec<_>>();
-        self.restore(dir, Some(&paths))
+        let changed = paths
+            .iter()
+            .filter(|p| self.0.get(*p) != now.0.get(*p))
+            .cloned()
+            .collect::<Vec<_>>();
+        self.restore(dir, Some(&changed))?;
+        // Build tools compare times: a product put back must stay older than
+        // the sources the turn changed, also when its content is the same.
+        for p in &paths {
+            if let Some(time) = self.1.get(p) {
+                let file = fs::File::open(dir.join(p)).map_err(err)?;
+                file.set_modified(*time).map_err(err)?
+            }
+        }
+        Ok(())
     }
 }
 

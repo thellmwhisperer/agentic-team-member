@@ -266,7 +266,10 @@ agent starts, including contents of ignored nested repositories. Before
 including read-only cache trees and new contents within retained directories.
 It then restores changed or deleted pre-existing ignored files from the
 pre-agent snapshot, byte for byte, so package-manager state cannot claim
-that removed dependencies are still installed. This includes tracked and
+that removed dependencies are still installed. Pre-existing ignored files and
+directories also get back their modification time from that snapshot, so a build
+tool that compares times rebuilds what is older than the sources the agent
+changed. This includes tracked and
 untracked files inside pre-existing ignored nested repositories, even when
 their HEAD has not changed; restoring those files leaves their `.git` unchanged.
 A repository nested inside one of those repositories is still recorded only
