@@ -397,8 +397,8 @@ struct Shell<'a> {
     last: Folder,
     /// Each destination, and whether a link in its last name is followed.
     writes: Vec<(PathBuf, bool)>,
-    /// Where the text of each here-document that is not read as one goes.
-    texts: Vec<std::ops::Range<usize>>,
+    /// What the shell reads as text in a command the parser read only in part.
+    quoted: Vec<std::ops::Range<usize>>,
 }
 /// Collect shell destinations without executing substitutions. Handles
 /// redirections inside process substitutions separately from their outer word.
@@ -420,7 +420,11 @@ fn shell_writes(cmd: &str, folder: &mut Folder) -> Vec<(PathBuf, bool)> {
         folder: folder.take().filter(|_| !lost),
         last: None,
         writes: Vec::new(),
-        texts: Vec::new(),
+        quoted: if root.has_error() {
+            quoted(cmd)
+        } else {
+            Vec::new()
+        },
     };
     shell.visit(root);
     *folder = shell.folder.filter(|_| !lost);
@@ -560,29 +564,16 @@ impl Shell<'_> {
             next.is_named() && !known && !gap.contains('\n')
         })
     }
-    /// The text of a here-document whose mark is this node.
-    fn text(&self, mark: tree_sitter::Node<'_>) -> std::ops::Range<usize> {
-        let name = self.src[mark.byte_range()].replace(['\'', '"', '\\'], "");
-        let mut lines = self.src[mark.end_byte()..].split_inclusive('\n');
-        let start = mark.end_byte() + lines.next().map_or(0, str::len);
-        let text = lines.take_while(|l| l.trim_matches(['\t', '\n']) != name);
-        start..start + text.map(str::len).sum::<usize>()
+    fn hidden(&self, node: tree_sitter::Node<'_>) -> bool {
+        self.quoted.iter().any(|t| t.contains(&node.start_byte()))
     }
     fn visit(&mut self, node: tree_sitter::Node<'_>) {
         let kind = node.kind();
-        if self.texts.iter().any(|t| t.contains(&node.start_byte())) {
-            return;
-        }
         let before = self.folder.clone();
         let mut children = node.children(&mut node.walk()).collect::<Vec<_>>();
         // The grammar hangs from the whole of `a && b > file` the redirection
         // of `b`. Any other redirection opens before its command runs.
         let body = node.child_by_field_name("body");
-        if node.is_error() {
-            let marks = children.iter().filter(|c| c.kind() == "heredoc_start");
-            let texts = marks.map(|m| self.text(*m)).collect::<Vec<_>>();
-            self.texts.extend(texts)
-        }
         let of_last = body.is_some_and(|b| b.kind() == "list");
         if !of_last {
             children.sort_by_key(|c| c.kind() != "file_redirect")
@@ -630,7 +621,9 @@ impl Shell<'_> {
                 let op = |c: &&tree_sitter::Node<'_>| {
                     matches!(c.kind(), ">" | ">>" | ">|" | "<>" | "&>" | "&>>" | ">&")
                 };
-                if let Some(op) = children.iter().find(op) {
+                if let Some(op) = children.iter().find(op)
+                    && !self.hidden(*op)
+                {
                     let mut cursor = node.walk();
                     let to = node.children_by_field_name("destination", &mut cursor);
                     // Only the first word is the destination.
@@ -643,12 +636,17 @@ impl Shell<'_> {
                     }
                 }
             }
-            "command" => {
+            "command"
+                if !node
+                    .child_by_field_name("name")
+                    .is_some_and(|n| self.hidden(n)) =>
+            {
                 let mut cursor = node.walk();
                 let args = node.children_by_field_name("argument", &mut cursor);
                 let mut parts = args.collect::<Vec<_>>();
                 parts.extend(node.child_by_field_name("name"));
                 parts.extend(children.iter().filter(|c| c.is_error()));
+                parts.retain(|p| !self.hidden(*p));
                 parts.sort_by_key(|p| p.start_byte());
                 let mut words = words(parts.into_iter(), self.src).concat();
                 if self.cut(node) {
@@ -671,6 +669,117 @@ impl Shell<'_> {
     }
 }
 
+/// Where the shell reads no syntax: quoted and escaped text, comments and
+/// here-documents. Read from the raw text, without the parser.
+fn quoted(src: &str) -> Vec<std::ops::Range<usize>> {
+    let bytes = src.as_bytes();
+    // Where the quote that closes a text is.
+    let close = |mut i: usize, quote: u8, escapes: bool| {
+        while i < bytes.len() && bytes[i] != quote {
+            i += 1 + usize::from(escapes && bytes[i] == b'\\');
+        }
+        i.min(bytes.len())
+    };
+    let mut out = Vec::new();
+    // Each `"`, `(` and backtick still open.
+    let mut open = Vec::new();
+    // The marks of the here-documents whose text starts on the next line.
+    let mut marks = Vec::new();
+    let (mut i, mut from, mut in_word) = (0, 0, false);
+    while i < bytes.len() {
+        let (mut next, mut word) = (i + 1, true);
+        if open.last() == Some(&b'"') {
+            match &bytes[i..] {
+                [b'\\', ..] => next = i + 2,
+                [b'"', ..] => {
+                    open.pop();
+                    out.push(from..next)
+                }
+                [b'$', b'(', ..] => {
+                    out.push(from..i);
+                    open.push(b'(');
+                    (next, word) = (i + 2, false)
+                }
+                [b'`', ..] => {
+                    out.push(from..i);
+                    open.push(b'`');
+                    word = false
+                }
+                _ => {}
+            }
+        } else {
+            match &bytes[i..] {
+                [b'\\', b'\n', ..] => (next, word) = (i + 2, in_word),
+                [b'\\', ..] => {
+                    next = i + 2;
+                    out.push(i + 1..next)
+                }
+                [b'$', b'$', ..] => next = i + 2,
+                [b'$', b'\'', ..] => {
+                    let end = close(i + 2, b'\'', true);
+                    next = end + 1;
+                    out.push(i + 2..next)
+                }
+                [b'\'', ..] => {
+                    next = close(i + 1, b'\'', false) + 1;
+                    out.push(i + 1..next)
+                }
+                [b'"', ..] => {
+                    open.push(b'"');
+                    from = next
+                }
+                [b'#', ..] if !in_word => {
+                    next = close(i, b'\n', false);
+                    out.push(i..next)
+                }
+                [c @ (b'`' | b')'), ..] => {
+                    let opened = if *c == b')' { b'(' } else { b'`' };
+                    if open.last() == Some(&opened) {
+                        open.pop();
+                        from = next
+                    } else if *c == b'`' {
+                        open.push(b'`')
+                    }
+                    word = false
+                }
+                [b'(', ..] => {
+                    open.push(b'(');
+                    word = false
+                }
+                [b'<', b'<', b'<', ..] => (next, word) = (i + 3, false),
+                [b'<', b'<', ..] => {
+                    let mark = src[i + 2..].trim_start_matches(['-', ' ', '\t']);
+                    next = src.len() - mark.len();
+                    let end = mark.find([' ', '\t', '\n', ';', '&', '|', '<', '>', '(', ')']);
+                    let mark = &mark[..end.unwrap_or(mark.len())];
+                    marks.push(mark.replace(['\'', '"', '\\'], ""));
+                    next += mark.len();
+                    word = false
+                }
+                [b'\n', ..] => {
+                    for mark in marks.drain(..) {
+                        let start = next;
+                        for line in src[start..].split_inclusive('\n') {
+                            next += line.len();
+                            if line.trim_matches(['\t', '\n']) == mark {
+                                break;
+                            }
+                        }
+                        out.push(start..next)
+                    }
+                    word = false
+                }
+                [b' ' | b'\t' | b';' | b'&' | b'|' | b'<' | b'>', ..] => word = false,
+                _ => {}
+            }
+        }
+        (i, in_word) = (next, word);
+    }
+    if open.last() == Some(&b'"') {
+        out.push(from..bytes.len())
+    }
+    out
+}
 /// A character of a word, and whether the shell still reads it as syntax: it is
 /// not quoted, escaped or part of a value.
 type Letter = (char, bool);

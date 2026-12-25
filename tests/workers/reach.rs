@@ -674,6 +674,8 @@ fn test_real_run_catches_writes_in_other_command_forms() {
     let inside = [
         // Read in part. What the parser did not read is not guessed.
         r"echo x > in.txt; echo $'a\\' 'b'",
+        "echo $'a\\\\' 'b'\ngrep 'x > {away}/out.txt' a.txt || true",
+        "echo $'a\\\\' 'b'\necho 'x > {away}/out.txt'",
         "cat > doc <<'EOF'\n> {away}/out.txt\nEOF\necho $'a\\\\' 'b'",
         "cat > doc <<EOF\n\\$(x \"\n> {away}/out.txt\nEOF",
         "(cd {away} && cat note) > in.txt; echo $'a\\\\' 'b'",
@@ -689,6 +691,7 @@ fn test_real_run_catches_writes_in_other_command_forms() {
     ];
     // Calls that no shell here runs, or not to the end.
     let judged = [
+        "echo ${x!y}\n# > {away}/out.txt",
         "cp {away}/note \"${x!y}\"",
         "cp {away}/note \\\n\"${x!y}\"",
         "cp {away}/note (b)",
