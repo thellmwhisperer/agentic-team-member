@@ -1,7 +1,12 @@
 use super::archive::{Archive, fake};
 use super::install::install;
 use super::*;
-use std::os::unix::fs::{PermissionsExt, symlink};
+use std::{
+    io::{BufRead, BufReader, Write},
+    net::TcpListener,
+    os::unix::fs::{PermissionsExt, symlink},
+    thread,
+};
 const TAG: &str = "v0.2.0";
 const EDITED: &str = "sandbox:\n  write_allowed: [clone, scratch]\n";
 fn fixture(wrong: bool, texts: bool) -> Archive {
@@ -86,6 +91,43 @@ fn test_update_works_without_curl() {
         "and the latest release is v0.2.0: install it with install.sh",
     );
     assert_eq!(fs::read(&r.bin).unwrap(), original);
+}
+fn update_cannot_get(api: &str) {
+    let mut r = Repo::atm();
+    r.set("ATM_GITHUB_API", api);
+    let target = r.install("v0.1.0 (abc1234) 2026-10-13T00:00:00Z");
+    let original = fs::read(&target).unwrap();
+    let out = r.command(&target).arg("update").output().unwrap();
+    assert!(!out.status.success());
+    contains(
+        &stderr(&out),
+        &format!("Get \"{api}/repos/thellmwhisperer/agentic-team-member/releases/latest\": "),
+    );
+    assert_eq!(fs::read(&target).unwrap(), original);
+}
+#[test]
+fn test_update_reports_a_server_it_cannot_reach() {
+    let closed = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let api = format!("http://{}", closed.local_addr().unwrap());
+    drop(closed);
+    update_cannot_get(&api);
+}
+#[test]
+fn test_update_reports_a_body_cut_short() {
+    let srv = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let api = format!("http://{}", srv.local_addr().unwrap());
+    let worker = thread::spawn(move || {
+        let mut conn = srv.accept().unwrap().0;
+        for line in BufReader::new(&conn).lines() {
+            if line.unwrap().is_empty() {
+                break;
+            }
+        }
+        conn.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n{")
+            .unwrap();
+    });
+    update_cannot_get(&api);
+    worker.join().unwrap();
 }
 #[test]
 fn test_install_sh_installs_the_latest_release() {
