@@ -326,9 +326,6 @@ impl<'a> Layer<'a> {
                 }
                 (_, "ponytail") if !v.is_object() && kind != "extra" => {
                     let on = self.boolean(key, v)?;
-                    if kind == "installedPolicy" && path.starts_with("--set ") {
-                        c["ponytail_enabled"] = json!(on)
-                    }
                     if kind == "projectConfig" || kind == "Config" {
                         c["ponytail_enabled"] = json!(on)
                     }
@@ -559,24 +556,27 @@ fn load_into(
         .filter_map(Value::as_str)
     {
         let (key, value) = setting.split_once('=').unwrap_or((setting, ""));
-        let has = |v: &Value| key.split('.').try_fold(v, |a, k| a.get(k)).is_some();
-        if !has(&installed) && !has(&shipped.data) {
+        let find = |v| key.split('.').try_fold(v, |a: &Value, k| a.get(k));
+        if find(&installed).is_none() && find(&shipped.data).is_none() {
             return Err(format!("--set {key}: {defaults} has no key {key}"));
         }
-        let text = format!(
-            "{{{}: {}{}",
-            key.replace('.', ": {"),
-            value,
-            "}".repeat(key.split('.').count())
-        );
         let name = format!("--set {setting}");
-        let setting = Layer::new(&name, text.as_bytes())?;
-        setting.merge(c, "installedPolicy")?;
-        if !setting.data["ponytail"].is_null() && !setting.data["ponytail"].is_object() {
+        // The value is a document of its own, so it cannot add keys beside the one named.
+        let mut layer = Layer::new(&name, value.as_bytes())?;
+        if find(c).is_some_and(Value::is_object)
+            && layer.data.as_object().is_none_or(|v| v.is_empty())
+        {
             return Err(format!(
                 "--set {key}: {key} is an area of {defaults}: set one of its keys"
             ));
         }
+        layer.data = key.rsplit('.').fold(layer.data, |v, k| json!({(k): v}));
+        if layer.data["delivery"].get("command").is_some() {
+            return Err(format!(
+                "--set {key}: delivery.command is a project key: put it in .atm.yaml"
+            ));
+        }
+        layer.merge(c, "installedPolicy")?;
     }
     validate_limits(path, &c["limits"])?;
     validate_decisions(path, &c["decisions"])?;
