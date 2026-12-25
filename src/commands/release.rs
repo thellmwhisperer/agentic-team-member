@@ -18,28 +18,21 @@ use std::{
 type Texts = BTreeMap<PathBuf, Vec<u8>>;
 
 fn get(url: &str) -> Result<Vec<u8>, String> {
-    // curl is available on both supported systems. Disable the personal curlrc.
-    let out = Command::new("curl")
-        .args([
-            "-q",
-            "--proto",
-            "=http,https",
-            "-sSL",
-            "-w",
-            "%{http_code}",
-            "--",
-            url,
-        ])
-        .output()
-        .map_err(|e| e.to_string())?;
-    if !out.status.success() {
-        return Err(format!(
-            "Get {url:?}: {}",
-            String::from_utf8_lossy(&out.stderr).trim()
-        ));
-    }
-    let mut b = out.stdout;
-    let code = String::from_utf8_lossy(&b.split_off(b.len().saturating_sub(3))).into_owned();
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .http_status_as_error(false)
+        .build()
+        .into();
+    let mut res = agent
+        .get(url)
+        .call()
+        .map_err(|e| format!("Get {url:?}: {e}"))?;
+    let code = res.status().as_str().to_owned();
+    let b = res
+        .body_mut()
+        .with_config()
+        .limit(u64::MAX)
+        .read_to_vec()
+        .map_err(|e| format!("Get {url:?}: {e}"))?;
     if code != "200" {
         let status = match code.as_str() {
             "201" => "Created",
