@@ -1,0 +1,18 @@
+schema: 1
+id: T-PONYTAIL-20261225-153518-1
+status: accepted
+category: alien_code
+title: "Cut the error branch around `fcntl(F_SETFL, O_NONBLOCK)` on a pipe created on the line above, which no test can make fail; a plain `fcntl` call replaces it."
+created_at: 2026-12-25
+incident:
+  pattern: "Cut the error branch around `fcntl(F_SETFL, O_NONBLOCK)` on a pipe created on the line above, which no test can make fail; a plain `fcntl` call replaces it."
+  what_went_wrong: "A coding agent wrote it and the ponytail pass cut it before delivery."
+  root_cause: "The coding agent wrote more than the issue needed."
+  rule_established: "Cut by the ponytail pass; it does not come back."
+  evidence:
+    - family: speculative_hardening
+      example: "Cut the error branch around `fcntl(F_SETFL, O_NONBLOCK)` on a pipe created on the line above, which no test can make fail; a plain `fcntl` call replaces it."
+      artifact: "src/checks.rs"
+match:
+  family: speculative_hardening
+  artifact: "src/checks.rs"

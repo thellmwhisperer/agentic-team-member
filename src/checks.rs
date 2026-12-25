@@ -445,9 +445,7 @@ impl Run<'_> {
         let (reader, writer) = std::io::pipe().map_err(err)?;
         // A read that finds no output returns, so that the loop below can end
         // while a process still holds the other side.
-        (unsafe { libc::fcntl(reader.as_raw_fd(), libc::F_SETFL, libc::O_NONBLOCK) } == 0)
-            .then_some(())
-            .ok_or_else(|| err(std::io::Error::last_os_error()))?;
+        unsafe { libc::fcntl(reader.as_raw_fd(), libc::F_SETFL, libc::O_NONBLOCK) };
         let mut command = Command::new("sh");
         command
             .current_dir(&self.clone)
@@ -480,11 +478,7 @@ impl Run<'_> {
                     if stop || ended.elapsed() >= Duration::from_secs(1) {
                         agent::kill_tree(child.id(), &group);
                         cut.store(true, Ordering::Release);
-                        return if stop {
-                            (Err("interrupted".into()), false)
-                        } else {
-                            (res, true)
-                        };
+                        return (if stop { Err("interrupted".into()) } else { res }, !stop);
                     }
                     thread::sleep(Duration::from_millis(3))
                 }
