@@ -75,8 +75,8 @@ The contract, `brief.md` in the run's
 directory, tells the agent to read `AGENTS.md` if there is one, then gives the
 issue and VERIFY: the tests of each changed package, then the configured
 `typecheck` and `lint`. The configured `test` suite runs later in Checks.
-The contract also gives the style, what is forbidden and the JSON report it
-must end with. It limits reading, searching and running to the clone, with
+The contract also gives the style, a checklist to go through before reporting,
+what is forbidden and the JSON report it must end with. It limits reading, searching and running to the clone, with
 access to the worker's scratch directory for files set aside. It forbids
 network access except package-manager dependency installation, and forbids
 access to the surrounding repository, the rest of `.atm/runs/` and other clones.
