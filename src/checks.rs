@@ -6,7 +6,6 @@ use std::{
     os::unix::{
         ffi::OsStrExt,
         fs::{PermissionsExt, symlink},
-        process::ExitStatusExt,
     },
     process::{Child, ChildStdin, ChildStdout, Stdio},
     thread,
@@ -107,7 +106,7 @@ impl<'a> Disk<'a> {
         // macOS kills a git that maps a program whose content no longer matches
         // its signature. Another git reads that one file from a pipe, without
         // mapping it, and a new process answers for the files that follow.
-        if answer.is_ok() || self.git.wait().map_err(err)?.signal().is_none() {
+        if answer.is_ok() || self.git.wait().map_err(err)?.code().is_some() {
             return answer;
         }
         let id = self.id_from_pipe(path)?;
@@ -116,10 +115,8 @@ impl<'a> Disk<'a> {
     }
     fn id_from_pipe(&self, path: &Path) -> Res<String> {
         let mut file = fs::File::open(self.dir.join(path)).map_err(err)?;
-        let args = self.args.iter().map(|a| match *a {
-            "--stdin-paths" => "--stdin",
-            a => a,
-        });
+        let args = self.args.iter();
+        let args = args.map(|a| a.strip_suffix("-paths").unwrap_or(a));
         let mut git = Self::start(self.dir, &args.collect::<Vec<_>>())?;
         let sent = std::io::copy(&mut file, &mut git.stdin.take().unwrap());
         let output = git.wait_with_output().map_err(err)?;

@@ -1,0 +1,18 @@
+schema: 1
+id: T-PONYTAIL-20261225-074605-2
+status: accepted
+category: alien_code
+title: "Cut the four-line `match` that turns `--stdin-paths` into `--stdin` for the retry; `strip_suffix(\"-paths\")` from the standard library does it in two lines."
+created_at: 2026-12-25
+incident:
+  pattern: "Cut the four-line `match` that turns `--stdin-paths` into `--stdin` for the retry; `strip_suffix(\"-paths\")` from the standard library does it in two lines."
+  what_went_wrong: "A coding agent wrote it and the ponytail pass cut it before delivery."
+  root_cause: "The coding agent wrote more than the issue needed."
+  rule_established: "Cut by the ponytail pass; it does not come back."
+  evidence:
+    - family: speculative_feature
+      example: "Cut the four-line `match` that turns `--stdin-paths` into `--stdin` for the retry; `strip_suffix(\"-paths\")` from the standard library does it in two lines."
+      artifact: "src/checks.rs"
+match:
+  family: speculative_feature
+  artifact: "src/checks.rs"
