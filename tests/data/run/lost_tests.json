@@ -150,7 +150,7 @@
     "base": "",
     "issue": "",
     "name": "invalid Go",
-    "why": "count tests in b_test.go:",
+    "why": "count tests in b_test.go: 7:5: the file ends after 'func'",
     "work": "echo 'func' \u003e\u003e b_test.go"
   }
 ]

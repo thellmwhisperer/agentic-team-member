@@ -250,7 +250,7 @@ fn probe(target: &Path, tag: &str) -> Result<(), String> {
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
-        .map_err(|e| format!("(\"\", {})", io_error("fork/exec", target, e)))?;
+        .map_err(|e| format!("({})", io_error("cannot run", target, e)))?;
     let mut out = child.stdout.take().unwrap();
     let (tx, rx) = std::sync::mpsc::channel();
     thread::spawn(move || {
@@ -264,7 +264,7 @@ fn probe(target: &Path, tag: &str) -> Result<(), String> {
         if Instant::now() >= deadline {
             let _ = child.kill();
             let _ = child.wait();
-            return Err("(\"\", signal: killed)".into());
+            return Err(format!("({} gave no answer in 20 seconds)", target.display()));
         }
         thread::sleep(Duration::from_millis(5));
     };
@@ -272,12 +272,7 @@ fn probe(target: &Path, tag: &str) -> Result<(), String> {
     if status.success() && out.starts_with(&format!("atm {tag} ")) {
         return Ok(());
     }
-    let cause = if status.success() {
-        "<nil>".to_owned()
-    } else {
-        format!("exit status {}", status.code().unwrap_or(-1))
-    };
-    Err(format!("({out:?}, {cause})"))
+    Err(format!("({} answered {out:?}, {status})", target.display()))
 }
 fn swap(target: &Path, bin: &[u8], texts: Texts, tag: &str) -> Result<(), String> {
     let dir = target
@@ -289,7 +284,7 @@ fn swap(target: &Path, bin: &[u8], texts: Texts, tag: &str) -> Result<(), String
         match old.symlink_metadata() {
             Ok(_) => return Err(format!("refusing update: {} already exists", old.display())),
             Err(e) if e.kind() == io::ErrorKind::NotFound => (),
-            Err(e) => return Err(io_error("lstat", &old, e)),
+            Err(e) => return Err(io_error("cannot read", &old, e)),
         }
     }
     let path = stage_path(target);

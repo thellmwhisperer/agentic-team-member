@@ -287,7 +287,11 @@ exec "$real" "$@"
         let lock = File::create(build.join("build.lock")).unwrap();
         lock.lock().unwrap();
         let mut cargo = Command::new(env!("CARGO"));
-        let coverage = self.env.get("GOCOVERDIR").is_some_and(|s| !s.is_empty());
+        // A test that sets GOCOVERDIR decides; otherwise follow the atm under test.
+        let coverage = match self.env.get("GOCOVERDIR") {
+            Some(dir) => !dir.is_empty(),
+            None => std::env::var_os("ATM_E2E_BIN").is_some(),
+        };
         cargo.arg(if coverage { "rustc" } else { "build" }).args([
             "--offline",
             "--locked",

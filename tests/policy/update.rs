@@ -92,6 +92,79 @@ fn test_update_works_without_curl() {
     );
     assert_eq!(fs::read(&r.bin).unwrap(), original);
 }
+/// Updates to a release whose atm is `script`: the old atm and its texts come back.
+fn update_rolls_back(script: &str, reason: &str) {
+    let mut r = Repo::atm();
+    let api = Archive::new(TAG, script.as_bytes(), false, true);
+    r.set("ATM_GITHUB_API", &api.url);
+    let target = r.install("v0.1.0 (abc1234) 2026-10-13T00:00:00Z");
+    let target = target.canonicalize().unwrap();
+    let share = target.parent().unwrap().with_file_name("share/atm");
+    let original = fs::read(&target).unwrap();
+    let system = read(share.join("SYSTEM.md"));
+    let out = output(r.command(&target).arg("update"), 2);
+    assert_eq!(stdout(&out), "");
+    assert_eq!(
+        stderr(&out),
+        format!(
+            "atm: atm v0.2.0 does not answer --version ({}): the previous atm is back\n",
+            reason.replace("ATM", path(&target))
+        )
+    );
+    assert_eq!(fs::read(&target).unwrap(), original);
+    assert_eq!(read(share.join("SYSTEM.md")), system);
+    for dir in [target.parent().unwrap(), share.parent().unwrap()] {
+        assert_eq!(fs::read_dir(dir).unwrap().count(), 1);
+    }
+}
+#[test]
+fn test_update_rolls_back_a_release_it_cannot_run() {
+    update_rolls_back(
+        "#!/no/such/program\n",
+        "cannot run ATM: no such file or directory",
+    );
+}
+#[test]
+fn test_update_rolls_back_a_release_that_hangs() {
+    update_rolls_back(
+        "#!/bin/sh\nexec sleep 60\n",
+        "ATM gave no answer in 20 seconds",
+    );
+}
+#[test]
+fn test_update_rolls_back_a_release_with_another_version() {
+    update_rolls_back(
+        "#!/bin/sh\necho 'atm v0.1.9'\n",
+        r#"ATM answered "atm v0.1.9\n", exit status: 0"#,
+    );
+}
+#[test]
+fn test_update_rolls_back_a_release_that_fails() {
+    update_rolls_back("#!/bin/sh\nexit 3\n", r#"ATM answered "", exit status: 3"#);
+}
+#[test]
+fn test_update_reports_a_backup_path_it_cannot_read() {
+    let mut r = Repo::atm();
+    let api = fixture(false, true);
+    r.set("ATM_GITHUB_API", &api.url);
+    let target = r.install("v0.1.0 (abc1234) 2026-10-13T00:00:00Z");
+    let dir = target.parent().unwrap().canonicalize().unwrap();
+    // Its backup name, with .previous, passes the 255 characters a file name can have.
+    let long = dir.join("a".repeat(250));
+    fs::rename(&target, &long).unwrap();
+    let original = fs::read(&long).unwrap();
+    let out = output(r.command(&long).arg("update"), 2);
+    assert_eq!(stdout(&out), "");
+    assert_eq!(
+        stderr(&out),
+        format!(
+            "atm: cannot read {}.previous: file name too long\n",
+            path(&long)
+        )
+    );
+    assert_eq!(fs::read(&long).unwrap(), original);
+    assert_eq!(fs::read_dir(dir).unwrap().count(), 1);
+}
 fn update_cannot_get(api: &str) {
     let mut r = Repo::atm();
     r.set("ATM_GITHUB_API", api);
