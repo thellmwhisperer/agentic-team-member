@@ -31,17 +31,25 @@ tree-sitter-go = "0.25"
 tree-sitter-bash = "0.25"
 ureq = {version = "3", default-features = false, features = ["rustls"]}
 
+[features]
+# Builds the two test tools. The dev-dependency on atm itself turns it on, so
+# tests find them and `cargo install` leaves them out.
+test-tools = []
+
 [[bin]]
 name = "atm-fakeagent"
 path = "tests/support/fakeagent/main.rs"
+required-features = ["test-tools"]
 test = false
 bench = false
 
 [dev-dependencies]
+atm = {path = ".", features = ["test-tools"]}
 vt100 = "0.15"
 
 [[bin]]
 name = "atm-direct"
 path = "tests/support/direct/main.rs"
+required-features = ["test-tools"]
 test = false
 bench = false

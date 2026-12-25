@@ -268,3 +268,30 @@ fn test_version_flag_prints_build_version() {
         assert!(stderr(&out).is_empty());
     }
 }
+#[test]
+fn test_cargo_install_puts_only_atm_on_the_machine() {
+    let r = Repo::atm();
+    // Share the build directory, and its lock, with Repo::build_version.
+    let build = script_data(".scratch/test-stamps");
+    fs::create_dir_all(&build).unwrap();
+    let lock = fs::File::create(build.join("build.lock")).unwrap();
+    lock.lock().unwrap();
+    let root = r.tmp.join("cargo-root");
+    output(
+        Command::new(env!("CARGO"))
+            .args(["install", "--debug", "--offline", "--locked"])
+            .args(["--path", env!("CARGO_MANIFEST_DIR")])
+            .args(["--root", path(&root)])
+            .env("CARGO_TARGET_DIR", &build)
+            .env("ATM_BUILD_VERSION", "v1.2.3 (unknown) unknown"),
+        0,
+    );
+    let mut installed = fs::read_dir(root.join("bin"))
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect::<Vec<_>>();
+    installed.sort();
+    assert_eq!(installed, ["atm"]);
+    let out = output(r.command(root.join("bin/atm")).arg("--version"), 0);
+    assert_eq!(stdout(&out), "atm v1.2.3 (unknown) unknown\n");
+}
