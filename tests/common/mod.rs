@@ -292,14 +292,13 @@ exec "$real" "$@"
             Some(dir) => !dir.is_empty(),
             None => std::env::var_os("ATM_E2E_BIN").is_some(),
         };
-        cargo.arg(if coverage { "rustc" } else { "build" }).args([
-            "--offline",
-            "--locked",
-            "--bin",
-            "atm",
-        ]);
+        cargo.args(["build", "--offline", "--locked", "--bin", "atm"]);
         if coverage {
-            cargo.args(["--", "-C", "instrument-coverage"]);
+            // The same build as scripts/test.sh.
+            let flags = std::env::var("RUSTFLAGS").unwrap_or_default();
+            cargo
+                .env("RUSTFLAGS", format!("{flags} -C instrument-coverage"))
+                .env("LLVM_PROFILE_FILE", "/dev/null");
         }
         // Model the old launcher in its own source tree. Its server and the
         // wire format are unchanged. Only the client version probe is absent.

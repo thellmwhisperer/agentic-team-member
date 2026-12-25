@@ -1,5 +1,5 @@
 use super::*;
-pub(crate) fn resume(root: &Path, label: &str) -> Res<V> {
+pub fn resume(root: &Path, label: &str) -> Res<V> {
     if label.is_empty() {
         return Ok(V::Null);
     }
@@ -35,7 +35,7 @@ pub(crate) fn resume(root: &Path, label: &str) -> Res<V> {
     p["run"] = json!(label);
     Ok(p)
 }
-pub(crate) fn base(root: &Path, refname: &str) -> Res<Option<String>> {
+pub fn base(root: &Path, refname: &str) -> Res<Option<String>> {
     match run_cmd(root, "git", &["show", &format!("{refname}:.atm.yaml")]) {
         Ok(b) => Ok(Some(b)),
         Err(e) => {

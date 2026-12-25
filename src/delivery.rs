@@ -165,7 +165,7 @@ pub fn commit(r: &Run, message: &str) -> Res<String> {
     git(&r.clone, &args)?;
     git(&r.clone, &["rev-parse", "HEAD"])
 }
-pub(crate) fn foreign(root: &Path, clone: &Path, range: &str, rules: &V) -> Res {
+pub fn foreign(root: &Path, clone: &Path, range: &str, rules: &V) -> Res {
     let log = git(clone, &["log", "--format=%h %an <%ae>%x00%cn <%ce>", range])?;
     if !log.is_empty() {
         let ids = identity(root, rules)?

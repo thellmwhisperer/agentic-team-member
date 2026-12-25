@@ -109,7 +109,7 @@ fn asset(release: &Value, name: &str) -> Result<Vec<u8>, String> {
         crate::s(&release["tag_name"])
     ))
 }
-pub(crate) fn contents(release: &Value) -> Result<(Vec<u8>, Texts), String> {
+pub fn contents(release: &Value) -> Result<(Vec<u8>, Texts), String> {
     let os = match env::consts::OS {
         "macos" => "darwin",
         v => v,
@@ -264,7 +264,10 @@ fn probe(target: &Path, tag: &str) -> Result<(), String> {
         if Instant::now() >= deadline {
             let _ = child.kill();
             let _ = child.wait();
-            return Err(format!("({} gave no answer in 20 seconds)", target.display()));
+            return Err(format!(
+                "({} gave no answer in 20 seconds)",
+                target.display()
+            ));
         }
         thread::sleep(Duration::from_millis(5));
     };
@@ -347,7 +350,7 @@ pub(super) fn update() -> Result<(), String> {
     Ok(())
 }
 
-pub(crate) fn release(api: &str, which: &str) -> Result<Value, String> {
+pub fn release(api: &str, which: &str) -> Result<Value, String> {
     serde_json::from_slice(&get(&format!(
         "{api}/repos/thellmwhisperer/agentic-team-member/releases/{which}"
     ))?)

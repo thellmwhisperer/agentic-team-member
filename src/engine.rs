@@ -153,7 +153,10 @@ pub fn execute(server: &Server, job: &Arc<Live>, dir: &Path, req: V) -> Res {
         // An explicit skip is recorded before the first step. An empty
         // delivery command is marked skipped only when we reach that step.
         if run.report["nodes"][6]["result"] == "skipped" {
-            append(&mut run.report["clone_cleanup"], json!({"path":run.clone,"result":"kept"}));
+            append(
+                &mut run.report["clone_cleanup"],
+                json!({"path":run.clone,"result":"kept"}),
+            );
         } else if (res.is_ok() || run.report["decisions"].is_null())
             && let Err(e) = delivery::release(&run.clone, &config::github_repo())
         {
@@ -279,7 +282,7 @@ impl Run<'_> {
             .unwrap()
             .shift_remove("resumable_unit");
     }
-    pub(crate) fn node(&mut self, i: usize, f: impl FnOnce(&mut Self, &mut V) -> Res) -> Res {
+    pub fn node(&mut self, i: usize, f: impl FnOnce(&mut Self, &mut V) -> Res) -> Res {
         let name = STEPS[i];
         self.step = i;
         let n = &mut self.report["nodes"][i];
