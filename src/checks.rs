@@ -3,11 +3,13 @@ use engine::{Run, result};
 use std::{
     collections::{BTreeMap, BTreeSet},
     io::{BufRead, BufReader, Read, Write},
+    os::fd::AsRawFd,
     os::unix::{
         ffi::OsStrExt,
         fs::{PermissionsExt, symlink},
     },
     process::{Child, ChildStdin, ChildStdout, Stdio},
+    sync::atomic::{AtomicBool, Ordering},
     thread,
     time::{Instant, SystemTime},
 };
@@ -380,11 +382,12 @@ pub fn helper(dir: &Path, program: &str, args: &[&str], timeout: u64) -> Res<Str
     let res = wait(
         &mut child,
         &group,
-        interrupts,
+        &interrupts,
         timeout,
         "helper_timeout",
         None,
     );
+    drop(interrupts);
     let msg = reader.join().unwrap_or_default();
     res.map_err(|e| format!("{program} {}: {e}: {}", args.join(" "), msg.trim()))?;
     Ok(output.join().unwrap_or_default())
@@ -394,7 +397,7 @@ pub fn helper(dir: &Path, program: &str, args: &[&str], timeout: u64) -> Res<Str
 fn wait(
     child: &mut std::process::Child,
     group: &str,
-    interrupts: agent::Interrupt,
+    interrupts: &agent::Interrupt,
     timeout: u64,
     key: &str,
     job: Option<&Run>,
@@ -440,6 +443,9 @@ impl Run<'_> {
                 .unwrap_or(60) as usize
         };
         let (reader, writer) = std::io::pipe().map_err(err)?;
+        // A read that finds no output returns, so that the loop below can end
+        // while a process still holds the other side.
+        unsafe { libc::fcntl(reader.as_raw_fd(), libc::F_SETFL, libc::O_NONBLOCK) };
         let mut command = Command::new("sh");
         command
             .current_dir(&self.clone)
@@ -458,14 +464,39 @@ impl Run<'_> {
             None
         };
         let mut all = String::new();
-        let res = thread::scope(|scope| {
-            let handle =
-                scope.spawn(|| wait(&mut child, &group, interrupts, limit, key, Some(self)));
+        let closed = AtomicBool::new(false);
+        let cut = AtomicBool::new(false);
+        let (res, left) = thread::scope(|scope| {
+            let handle = scope.spawn(|| {
+                let interrupts = interrupts;
+                let res = wait(&mut child, &group, &interrupts, limit, key, Some(self));
+                let ended = Instant::now();
+                // A child can outlive the command and hold its output open. Only
+                // Delivery waits for it: its command may leave work in progress.
+                while self.step != 6 && !closed.load(Ordering::Acquire) {
+                    let stop = interrupts.received() || self.stopped();
+                    if stop || ended.elapsed() >= Duration::from_secs(1) {
+                        agent::kill_tree(child.id(), &group);
+                        cut.store(true, Ordering::Release);
+                        return (if stop { Err("interrupted".into()) } else { res }, !stop);
+                    }
+                    thread::sleep(Duration::from_millis(3))
+                }
+                (res, false)
+            });
             let mut input = BufReader::new(reader);
             let mut buf = vec![];
-            while let Ok(n) = input.read_until(b'\n', &mut buf) {
-                if n == 0 {
-                    break;
+            loop {
+                // Read before the output: what the command wrote is there by then.
+                let last = cut.load(Ordering::Acquire);
+                match input.read_until(b'\n', &mut buf) {
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock && !last => {
+                        thread::sleep(Duration::from_millis(3));
+                        continue;
+                    }
+                    // The end, once a last line with no line break is written.
+                    Ok(0) | Err(_) if buf.is_empty() => break,
+                    _ => {}
                 }
                 if let Some(f) = &mut sink {
                     let _ = f.write_all(&buf);
@@ -481,10 +512,21 @@ impl Run<'_> {
                 }
                 buf.clear();
             }
+            closed.store(true, Ordering::Release);
             handle.join().unwrap()
         });
         let lines = all.trim().split('\n').collect::<Vec<_>>();
         *tail = lines[lines.len().saturating_sub(keep)..].join("\n");
+        if left {
+            let msg = "atm: a process still held the output 1 s after the command ended; killed the processes found and went on";
+            if self.step != 1 {
+                self.live(json!({"output":msg,"check":name}))
+            }
+            if !tail.is_empty() {
+                tail.push('\n')
+            }
+            tail.push_str(msg)
+        }
         res.map_err(|mut e| {
             if !tail.is_empty() {
                 e.push('\n');

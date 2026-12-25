@@ -365,3 +365,215 @@ fi"#;
         }
     }
 }
+
+// A command that is a script, and a program for it to leave behind: it
+// writes its PID and lives until it is killed, 30 s at most.
+struct Leftover {
+    r: Repo,
+    pid: PathBuf,
+}
+impl Leftover {
+    fn new(body: &str) -> Self {
+        Self::at("test: sh a_test.sh", "test: check", body)
+    }
+    fn at(old: &str, new: &str, body: &str) -> Self {
+        let yaml = ATM_YAML.replace(old, new);
+        assert_ne!(yaml, ATM_YAML);
+        let mut r = Repo::new("local", &yaml);
+        let pid = r.tmp.join("leftover");
+        r.set("LEFTOVER_PID", &pid);
+        let program = r.script(
+            "leftover",
+            r#"#!/usr/bin/perl
+use POSIX;
+alarm 30;
+my ($file, $detach) = @ARGV;
+POSIX::setsid() if $detach;
+open(my $f, '>', "$file.new") or die;
+print $f $$;
+close $f;
+rename "$file.new", $file;
+pause() while 1;
+"#,
+        );
+        r.set("LEFTOVER", program);
+        r.script("check", body);
+        Self { r, pid }
+    }
+    fn pid(&self) -> i32 {
+        until(30, "the command left no child", || self.pid.exists());
+        read(&self.pid).parse().unwrap()
+    }
+}
+impl Drop for Leftover {
+    fn drop(&mut self) {
+        if let Ok(pid) = fs::read_to_string(&self.pid) {
+            unsafe {
+                libc::kill(pid.parse().unwrap(), libc::SIGKILL);
+            }
+        }
+    }
+}
+const STARTED: &str = r#"while ! test -s "$LEFTOVER_PID"; do :; done"#;
+const LEFT: &str = "atm: a process still held the output 1 s after the command ended; killed the processes found and went on";
+fn stopped_by_operator(r: &Repo) {
+    let rep = r.report("issue-1");
+    assert_eq!(r.last()["outcome"], "failed");
+    assert_eq!(rep["failed_node"], "checks");
+    assert_eq!(rep["reason"], "stopped by operator");
+}
+#[test]
+fn test_real_run_check_does_not_wait_for_a_child_that_holds_its_output() {
+    let l = Leftover::new(&format!(
+        "echo started\n\"$LEFTOVER\" \"$LEFTOVER_PID\" &\n{STARTED}\necho ended"
+    ));
+    let start = Instant::now();
+    pass(&l.r);
+    assert!(start.elapsed() < Duration::from_secs(15));
+    wait_dead(&[l.pid()], 0);
+    let rep = l.r.report("issue-1");
+    assert_eq!(rep["commands"][0]["result"], "passed");
+    assert_eq!(
+        rep["commands"][0]["tail"],
+        format!("started\nended\n{LEFT}")
+    );
+
+    // `atm stop` while the command goes on: it waits for a line nobody writes.
+    let mut l = Leftover::new("\"$LEFTOVER\" \"$LEFTOVER_PID\" &\nread _ < \"$NEVER\"");
+    let never = l.r.tmp.join("never");
+    fifo(&never);
+    l.r.set("NEVER", &never);
+    l.r.run(&["run", &l.r.issue(ISSUE)], 0);
+    let pid = l.pid();
+    let start = Instant::now();
+    l.r.run(&["stop", "issue-1"], 0);
+    assert!(start.elapsed() < Duration::from_secs(15));
+    stopped_by_operator(&l.r);
+    wait_dead(&[pid], 5);
+}
+#[test]
+fn test_real_stop_reaches_a_check_whose_command_ended() {
+    let mut l = Leftover::new(&format!(
+        "\"$LEFTOVER\" \"$LEFTOVER_PID\" &\n{STARTED}\necho $$ > \"$COMMAND_PID\"\nread _ < \"$GO\""
+    ));
+    let go = l.r.tmp.join("go");
+    let command = l.r.tmp.join("command");
+    fifo(&go);
+    l.r.set("GO", &go);
+    l.r.set("COMMAND_PID", &command);
+    l.r.run(&["run", &l.r.issue(ISSUE)], 0);
+    let mut pid = 0;
+    until(30, "the command did not start", || {
+        pid = fs::read_to_string(&command)
+            .ok()
+            .and_then(|p| p.trim().parse().ok())
+            .unwrap_or(0);
+        pid > 0
+    });
+    // Connected before the command ends: the stop has to arrive within 1 s.
+    let mut server = socket(&l.r);
+    write(&go, "go\n");
+    until(30, "the command did not end", || !alive(pid));
+    server
+        .write_all(b"{\"cmd\":\"stop\",\"run\":\"issue-1\"}\n")
+        .unwrap();
+    server
+        .set_read_timeout(Some(Duration::from_secs(15)))
+        .unwrap();
+    let mut reply = String::new();
+    BufReader::new(server).read_line(&mut reply).unwrap();
+    assert_eq!(parse(&reply), json!({}));
+    stopped_by_operator(&l.r);
+    wait_dead(&[l.pid()], 5);
+}
+#[test]
+fn test_real_check_keeps_the_output_and_result_of_a_command_that_leaves_a_child() {
+    // The second child starts a session, drops the mark ATM finds it by and
+    // lives on: the run goes on without it.
+    for (child, code) in [
+        ("\"$LEFTOVER\" \"$LEFTOVER_PID\"", 0),
+        ("env -i \"$LEFTOVER\" \"$LEFTOVER_PID\" detach", 0),
+        ("\"$LEFTOVER\" \"$LEFTOVER_PID\"", 3),
+    ] {
+        // More than a pipe holds, and a last line with no line break.
+        let l = Leftover::new(&format!(
+            "{child} &\n{STARTED}\nawk 'BEGIN {{ for (i = 1; i <= 10000; i++) print \"line\", i; printf \"the end\" }}'\nexit {code}"
+        ));
+        let start = Instant::now();
+        let evs = l.r.follow(&[&l.r.issue(ISSUE)], i32::from(code != 0));
+        assert!(start.elapsed() < Duration::from_secs(25));
+        let got = evs
+            .iter()
+            .filter(|e| e["check"] == "test")
+            .filter_map(|e| e["output"].as_str())
+            .collect::<Vec<_>>();
+        let mut want = (1..=10000).map(|i| format!("line {i}")).collect::<Vec<_>>();
+        want.extend(["the end".into(), LEFT.into()]);
+        // A failed test is run twice more: the rerun, and after the automatic fix.
+        let turns = got.chunks(want.len()).collect::<Vec<_>>();
+        assert_eq!(turns.len(), if code == 0 { 1 } else { 3 });
+        assert!(turns.iter().all(|t| *t == want), "{code} {child}");
+        let last = l.r.last();
+        if code == 0 {
+            assert_eq!(last["outcome"], "passed")
+        } else {
+            assert_eq!(last["outcome"], "waiting");
+            contains(s(&last["reason"]), "test: exit status 3")
+        }
+        assert_eq!(alive(l.pid()), child.starts_with("env"));
+    }
+}
+#[test]
+fn test_real_check_leaves_alone_a_child_that_closed_its_output() {
+    let l = Leftover::new(&format!(
+        "\"$LEFTOVER\" \"$LEFTOVER_PID\" >/dev/null 2>&1 &\n{STARTED}\necho ended"
+    ));
+    pass(&l.r);
+    assert!(alive(l.pid()));
+    assert_eq!(l.r.report("issue-1")["commands"][0]["tail"], "ended");
+}
+#[test]
+fn test_real_install_of_the_clone_does_not_wait_for_a_child_that_holds_its_output() {
+    let l = Leftover::at(
+        "install: \"\"",
+        "install: check",
+        &format!("\"$LEFTOVER\" \"$LEFTOVER_PID\" &\n{STARTED}\necho ended"),
+    );
+    let start = Instant::now();
+    let evs = l.r.follow(&[&l.r.issue(ISSUE)], 0);
+    assert!(start.elapsed() < Duration::from_secs(25));
+    // The clone step keeps its output in the report and off the screen.
+    let shown = |step: &str| {
+        evs.iter()
+            .filter(|e| e["step"] == step && e["check"] == "install")
+            .filter_map(|e| e["output"].as_str())
+            .collect::<Vec<_>>()
+    };
+    assert!(shown("clone").is_empty());
+    assert_eq!(shown("checks"), ["ended", LEFT]);
+    let rep = l.r.report("issue-1");
+    assert_eq!(rep["commands"][0]["name"], "install");
+    assert_eq!(rep["commands"][0]["tail"], format!("ended\n{LEFT}"));
+}
+#[test]
+fn test_real_delivery_waits_for_the_child_its_command_leaves() {
+    // The child writes 3 s after it starts, long after the command ended.
+    let l = Leftover::at(
+        "delivery: \"\"",
+        "delivery: check",
+        r#"perl -MPOSIX -e '$SIG{ALRM} = sub { print "late\n"; exit }; alarm 3; pause() while 1' &
+echo ended"#,
+    );
+    pass(&l.r);
+    assert_eq!(
+        read(l.r.dir("issue-1").join("delivery-output.txt")),
+        "ended\nlate\n"
+    );
+}
+#[test]
+fn test_real_check_with_no_output_that_leaves_a_child_reports_only_the_note() {
+    let l = Leftover::new(&format!("\"$LEFTOVER\" \"$LEFTOVER_PID\" &\n{STARTED}"));
+    pass(&l.r);
+    wait_dead(&[l.pid()], 0);
+    assert_eq!(l.r.report("issue-1")["commands"][0]["tail"], LEFT);
+}
