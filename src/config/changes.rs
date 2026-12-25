@@ -114,21 +114,19 @@ impl Inventory<'_> {
             removed: HashSet::new(),
             ..*self
         };
-        let mut before = vec![];
-        let mut after = HashMap::<_, usize>::new();
+        let mut spare = HashMap::<_, isize>::new();
         for c in all.changes(base, "")? {
-            before.extend(c.before);
-            for test in c.after.into_iter().flatten() {
-                *after.entry(test).or_default() += 1;
+            if c.before.contains(&None) {
+                return Ok(false);
+            }
+            for test in c.before {
+                *spare.entry(test).or_default() -= 1;
+            }
+            for test in c.after {
+                *spare.entry(test).or_default() += 1;
             }
         }
-        for test in before {
-            match test.and_then(|t| after.get_mut(&t)) {
-                Some(left) if *left > 0 => *left -= 1,
-                _ => return Ok(false),
-            }
-        }
-        Ok(true)
+        Ok(spare.values().all(|n| *n >= 0))
     }
     fn compare(&self, base: &str, cuts: &[String]) -> Result<(), String> {
         // An error here comes up again in the count below, which reports it.
