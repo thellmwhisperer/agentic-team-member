@@ -46,18 +46,22 @@ level=$(printf '%s\n' "$body" | awk '
   { sub(/\r$/, "") }
   !found && /^## Risk Assessment[[:space:]]*$/ { found = 1; next }
   found && /^#+[[:space:]]/ { exit }
-  found && NF { if (match($0, /[A-Za-z]+/)) print substr($0, RSTART, RLENGTH); exit }')
+  found && NF { if (match($0, /[A-Za-z]+/)) level = substr($0, RSTART, RLENGTH); exit }
+  END { if (found) print (level == "" ? "unreadable" : level) }')
 changes=$(gh pr view "$1" --repo "$GITHUB_REPOSITORY" --json headRefName,files \
   --jq '"branch \(.headRefName)", "file \(.files[].path)"')
-if ! printf '%s\n' "$changes" |
-  grep -qvxE 'branch release-please--branches--main|file (CHANGELOG\.md|\.release-please-manifest\.json)'; then
+if [ -z "$level" ] && [ "$(printf '%s\n' "$changes" | LC_ALL=C sort)" = 'branch release-please--branches--main--components--atm
+file .release-please-manifest.json
+file CHANGELOG.md
+file Cargo.lock
+file Cargo.toml' ]; then
   level=Low
 fi
 case "$level" in
   Low|Medium) ;;
   *)
     if ! has 'label risk-reviewed'; then
-      if printf '%s\n' "$changes" | grep -qx 'branch release-please--branches--main'; then
+      if printf '%s\n' "$changes" | grep -qx 'branch release-please--branches--main--components--atm'; then
         hold "$1" "risk high: waiting for risk-reviewed"
       fi
       echo "risk high: waiting for risk-reviewed"
