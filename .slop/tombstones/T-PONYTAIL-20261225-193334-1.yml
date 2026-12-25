@@ -1,0 +1,18 @@
+schema: 1
+id: T-PONYTAIL-20261225-193334-1
+status: accepted
+category: alien_code
+title: "ansi_c: merged the separate guards for a trailing byte and for a byte that is not a backslash into one let-else that pushes the byte and continues (-4 lines, same result)"
+created_at: 2026-12-25
+incident:
+  pattern: "ansi_c: merged the separate guards for a trailing byte and for a byte that is not a backslash into one let-else that pushes the byte and continues (-4 lines, same result)"
+  what_went_wrong: "A coding agent wrote it and the ponytail pass cut it before delivery."
+  root_cause: "The coding agent wrote more than the issue needed."
+  rule_established: "Cut by the ponytail pass; it does not come back."
+  evidence:
+    - family: speculative_hardening
+      example: "ansi_c: merged the separate guards for a trailing byte and for a byte that is not a backslash into one let-else that pushes the byte and continues (-4 lines, same result)\nissue_sentence: A path written with `$'...'` escapes or inside `{a,b}`."
+      artifact: "src/agent/guard.rs"
+match:
+  family: speculative_hardening
+  artifact: "src/agent/guard.rs"

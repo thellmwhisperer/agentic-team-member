@@ -570,8 +570,7 @@ impl Shell<'_> {
     }
     fn visit(&mut self, node: tree_sitter::Node<'_>) {
         let kind = node.kind();
-        let start = node.start_byte();
-        if self.texts.iter().any(|t| t.contains(&start)) {
+        if self.texts.iter().any(|t| t.contains(&node.start_byte())) {
             return;
         }
         let before = self.folder.clone();
@@ -686,19 +685,17 @@ fn words<'t>(nodes: impl Iterator<Item = tree_sitter::Node<'t>>, src: &str) -> V
     for part in parts {
         // The grammar cuts `{a,$b}` in two after the `$`, and may join two words
         // around a part it cannot read, which may start or end with spaces.
-        let range = part.byte_range();
-        let (from, to) = if part.is_error() {
+        let mut range = part.byte_range();
+        if part.is_error() {
             let text = &src[range.clone()];
-            let from = range.end - text.trim_start().len();
-            (from, from + text.trim().len())
-        } else {
-            (range.start, range.end)
-        };
-        let gap = src[end..from].replace("\\\n", "");
+            range.start = range.end - text.trim_start().len();
+            range.end = range.start + text.trim().len();
+        }
+        let gap = src[end..range.start].replace("\\\n", "");
         if words.is_empty() || !gap.is_empty() {
             words.push(Vec::new())
         }
-        end = to;
+        end = range.end;
         letters(part, src, words.last_mut().unwrap())
     }
     words.into_iter().map(expand).collect()
@@ -721,9 +718,6 @@ fn variable(name: &str) -> Vec<Letter> {
 }
 fn letters(node: tree_sitter::Node<'_>, src: &str, out: &mut Vec<Letter>) {
     let text = &src[node.byte_range()];
-    if node.is_error() {
-        return out.push(('$', false));
-    }
     match node.kind() {
         "$" => out.push(('$', true)),
         "string" => {
@@ -734,7 +728,7 @@ fn letters(node: tree_sitter::Node<'_>, src: &str, out: &mut Vec<Letter>) {
         "simple_expansion" | "expansion" => out.extend(variable(
             node.named_child(0).map_or("", |v| &src[v.byte_range()]),
         )),
-        "process_substitution" | "command_substitution" | "arithmetic_expansion" => {
+        "process_substitution" | "command_substitution" | "arithmetic_expansion" | "ERROR" => {
             out.push(('$', false))
         }
         "raw_string" => out.extend(plain(&text[1..text.len() - 1])),
@@ -761,14 +755,10 @@ fn ansi_c(text: &str) -> String {
     let mut left = text.as_bytes();
     while let [b, rest @ ..] = left {
         left = rest;
-        let [c, rest @ ..] = rest else {
-            out.push(*b);
-            break;
-        };
-        if *b != b'\\' {
+        let (b'\\', [c, rest @ ..]) = (b, rest) else {
             out.push(*b);
             continue;
-        }
+        };
         // The digits that may follow, how many, and their base.
         let (from, most, base) = match c {
             b'0'..=b'7' => (left, 3, 8),

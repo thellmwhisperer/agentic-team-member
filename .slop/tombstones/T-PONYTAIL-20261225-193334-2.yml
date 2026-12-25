@@ -1,0 +1,18 @@
+schema: 1
+id: T-PONYTAIL-20261225-193334-2
+status: accepted
+category: alien_code
+title: "letters: removed the early return for error nodes; the existing arm that pushes an unknown `$` now also matches \"ERROR\" (-3 lines, same result)"
+created_at: 2026-12-25
+incident:
+  pattern: "letters: removed the early return for error nodes; the existing arm that pushes an unknown `$` now also matches \"ERROR\" (-3 lines, same result)"
+  what_went_wrong: "A coding agent wrote it and the ponytail pass cut it before delivery."
+  root_cause: "The coding agent wrote more than the issue needed."
+  rule_established: "Cut by the ponytail pass; it does not come back."
+  evidence:
+    - family: speculative_hardening
+      example: "letters: removed the early return for error nodes; the existing arm that pushes an unknown `$` now also matches \"ERROR\" (-3 lines, same result)\nissue_sentence: A command that the shell parser reads only in part: `shell_writes` drops all of it."
+      artifact: "src/agent/guard.rs"
+match:
+  family: speculative_hardening
+  artifact: "src/agent/guard.rs"
