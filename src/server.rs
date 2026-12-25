@@ -679,7 +679,12 @@ impl Server {
                 .steer(label, s(&q["message"]))?,
             "stop" => {
                 let job = job.ok_or_else(|| format!("no run {label}"))?;
-                let d = job.data.lock().unwrap();
+                // Over in memory, and its end is not in runs.jsonl yet.
+                let unrecorded = |d: &mut Data| !active(&d.out) && !d.published;
+                let d = job
+                    .changed
+                    .wait_while(job.data.lock().unwrap(), unrecorded)
+                    .unwrap();
                 if d.out["outcome"] != "running" || d.out["step"] == "delivery" {
                     return Err(format!(
                         "run {label} is {} at {}: only a run going before its delivery stops",
@@ -688,7 +693,12 @@ impl Server {
                     ));
                 }
                 job.control.stop.store(true, Ordering::SeqCst);
-                drop(job.changed.wait_while(d, |d| active(&d.out)).unwrap())
+                // A run waiting for an answer is published too, and is not over.
+                drop(
+                    job.changed
+                        .wait_while(d, |d| active(&d.out) || !d.published)
+                        .unwrap(),
+                )
             }
             _ => return Err(format!("unknown request {cmd:?}")),
         }
@@ -816,4 +826,83 @@ pub fn serve(root: &Path) -> Res {
     }
     let _ = fs::remove_file(sock);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::ErrorKind;
+
+    fn set(job: &Live, outcome: &str, published: bool) {
+        let mut d = job.data.lock().unwrap();
+        d.out["outcome"] = json!(outcome);
+        d.published = published;
+        drop(d);
+        job.changed.notify_all();
+    }
+
+    #[test]
+    fn test_stop_answers_once_the_end_is_recorded() {
+        // The run ends after the stop arrives, or was over in memory before it.
+        for (before, reply) in [
+            ("running", "{}\n"),
+            (
+                "failed",
+                "{\"error\":\"run issue-1 is failed at checks: only a run going before its delivery stops\"}\n",
+            ),
+        ] {
+            let job = Live::new(json!({"run":"issue-1","outcome":"running","step":"checks"}));
+            set(&job, before, false);
+            let server = Arc::new(Server {
+                root: PathBuf::new(),
+                state: Mutex::new(State {
+                    jobs: vec![job.clone()],
+                    limits: json!({}),
+                    last: Instant::now(),
+                }),
+                handlers: AtomicUsize::new(0),
+            });
+            let (client, mut conn) = UnixStream::pair().unwrap();
+            thread::spawn(move || {
+                if let Err(e) = server.handle(&mut conn, json!({"cmd":"stop","run":"issue-1"})) {
+                    send(&mut conn, json!({"error":e})).unwrap();
+                }
+            });
+            let mut client = BufReader::new(client);
+            let mut silent = || {
+                client
+                    .get_ref()
+                    .set_read_timeout(Some(Duration::from_millis(300)))
+                    .unwrap();
+                let got = client.read_line(&mut String::new());
+                assert!(
+                    got.is_err_and(|e| e.kind() == ErrorKind::WouldBlock),
+                    "answered too soon"
+                );
+            };
+            if before == "running" {
+                let start = Instant::now();
+                while !job.control.stop.load(Ordering::SeqCst) {
+                    assert!(start.elapsed() < Duration::from_secs(30), "no stop arrived");
+                    thread::yield_now();
+                }
+            }
+            silent();
+            if before == "running" {
+                // A question is published while the run goes on.
+                set(&job, "waiting", true);
+                silent();
+                set(&job, "failed", false);
+                silent();
+            }
+            set(&job, "failed", true);
+            client
+                .get_ref()
+                .set_read_timeout(Some(Duration::from_secs(30)))
+                .unwrap();
+            let mut got = String::new();
+            client.read_line(&mut got).unwrap();
+            assert_eq!(got, reply);
+        }
+    }
 }

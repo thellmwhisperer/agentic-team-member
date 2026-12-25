@@ -221,9 +221,9 @@ stops a run before its delivery, as `x` pressed twice on its screen does (see
 started, as it kills a hung one, and a Checks command running then. The step
 running fails, the run asks nothing and ends failed with reason
 `stopped by operator`, in `report.json` and in `atm runs`. Every other run of
-the same `atm serve` goes on. `atm stop` returns once the run has ended. A run
-that waits for an answer, has reached Delivery or has ended is not stopped:
-`atm stop` fails with
+the same `atm serve` goes on. `atm stop` returns once the run has ended and
+its end is in `.atm/runs.jsonl`. A run that waits for an answer, has reached
+Delivery or has ended is not stopped: `atm stop` fails with
 `run <run> is <outcome> at <step>: only a run going before its delivery stops`.
 A step with no process to kill, such as the clone's, ends first; the run stops
 at its next agent or check.
