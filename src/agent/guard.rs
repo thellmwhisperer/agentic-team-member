@@ -71,8 +71,9 @@ fn drive(path: &str) -> bool {
 }
 /// The folder a command is in, or `None` when the log does not tell it.
 type Folder = Option<PathBuf>;
-fn start(call: &Call) -> Folder {
-    Some(call.clone.into())
+fn start(call: &Call, input: &Value) -> Folder {
+    let own = ["workdir", "Cwd", "workingDirectory"].map(|k| s(&input[k]));
+    place(&Some(call.clone.into()), first(&own))
 }
 /// The path a call names from its folder. `None` when that depends on a value
 /// the log does not have, which `word` leaves as `$`.
@@ -135,10 +136,11 @@ fn outside(p: &Path, follow: bool, call: &Call) -> bool {
         && !allowed(&real, &resolve(call.clone), &resolve(&call.scratch))
 }
 fn leaves(call: &Call, folder: &Folder, name: &str, path: &str) -> bool {
-    place(folder, path).is_some_and(|p| outside(&p, name != "delete", call))
+    let follow = !matches!(name, "delete" | "move");
+    place(folder, path).is_some_and(|p| outside(&p, follow, call))
 }
 fn reach(call: &Call, name: &str, cmd: &str, ps: &[&str]) -> String {
-    reach_from(call, &mut start(call), name, cmd, ps)
+    reach_from(call, &mut start(call, &Value::Null), name, cmd, ps)
 }
 fn reach_from(call: &Call, folder: &mut Folder, name: &str, cmd: &str, ps: &[&str]) -> String {
     let reason = if !cmd.is_empty() {
@@ -165,7 +167,7 @@ pub struct Kept {
 impl Kept {
     pub fn new(call: &Call) -> Self {
         Self {
-            folder: start(call),
+            folder: start(call, &Value::Null),
             calls: Vec::new(),
         }
     }
@@ -187,7 +189,7 @@ impl Kept {
     }
 }
 fn tool(call: &Call, name: &str, input: &Value) -> String {
-    tool_from(call, &mut start(call), name, input)
+    tool_from(call, &mut start(call, input), name, input)
 }
 fn tool_from(call: &Call, folder: &mut Folder, name: &str, input: &Value) -> String {
     let mut ps = Vec::new();
@@ -229,15 +231,18 @@ pub fn check(call: &Call, e: &Value, cursor: Option<(&str, &Value)>, kept: &mut 
             match s(&item["type"]) {
                 "command_execution" => reach(call, "shell", s(&item["command"]), &[]),
                 "mcp_tool_call" => tool(call, s(&item["tool"]), &item["arguments"]),
-                "file_change" => reach(
-                    call,
-                    "file_change",
-                    "",
-                    &arr(&item["changes"])
-                        .iter()
-                        .map(|v| s(&v["path"]))
-                        .collect::<Vec<_>>(),
-                ),
+                "file_change" => arr(&item["changes"])
+                    .iter()
+                    .map(|v| {
+                        let name = if v["kind"] == "delete" {
+                            "delete"
+                        } else {
+                            "file_change"
+                        };
+                        reach(call, name, "", &[s(&v["path"])])
+                    })
+                    .find(|r| !r.is_empty())
+                    .unwrap_or_default(),
                 _ => String::new(),
             }
         }
@@ -249,8 +254,9 @@ pub fn check(call: &Call, e: &Value, cursor: Option<(&str, &Value)>, kept: &mut 
             let u = &e["step_update"];
             let name = s(&u["tool_name"]);
             let target = agy_path(u);
-            reach(
+            reach_from(
                 call,
+                &mut start(call, &u["tool_info"]["parameters"]),
                 name,
                 if name == "run_command" { target } else { "" },
                 &[target],
@@ -289,7 +295,7 @@ pub fn check(call: &Call, e: &Value, cursor: Option<(&str, &Value)>, kept: &mut 
             .map(|b| {
                 let name = s(&b["name"]);
                 let input = b.get("input").unwrap_or(&b["arguments"]);
-                if call.harness == "claude" {
+                if call.harness == "claude" && e["parent_tool_use_id"].is_null() {
                     kept.tool(call, s(&b["id"]), name, input)
                 } else {
                     tool(call, name, input)
@@ -320,7 +326,7 @@ fn inside(call: &Call, u: &Value) -> bool {
     }
     paths.iter().all(|p| {
         allowed(&clean(&call.clone.join(p)), call.clone, &call.scratch)
-            && !(changes(kind) && leaves(call, &start(call), kind, p))
+            && !(changes(kind) && leaves(call, &start(call, &Value::Null), kind, p))
     }) && (!restricted
         || commands(u)
             .iter()
@@ -575,7 +581,12 @@ impl Shell<'_> {
                         | "function_definition"
                 )
             {
-                self.folder = at
+                let list = child.child_by_field_name("body");
+                self.folder = if kind == "pipeline" && list.is_some_and(|b| b.kind() == "list") {
+                    self.last.clone()
+                } else {
+                    at
+                }
             }
         }
         match kind {

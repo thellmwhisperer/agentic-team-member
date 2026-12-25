@@ -115,9 +115,10 @@ logged tool call in every harness. The check fails the step when a call writes o
 scratch directory, such as in `/tmp`, the repository around
 the clone or `$HOME`: a write or edit tool's destination, or a shell command's output
 redirection or the paths `tee`, `cp`, `mv`, `sed -i` and the like write.
-A relative path starts at the folder the command is in: the clone, or where a
-`cd` in the same command leads. Claude's shell also keeps its folder from one
-call to the next, unless the call fails or ends outside the clone. ATM follows
+A relative path starts at the folder the command is in: the clone, the working
+folder the call names, or where a `cd` in the same command leads. Claude's shell
+also keeps its folder from one call to the next, unless the call fails or ends
+outside the clone; a subagent's calls start in the clone. ATM follows
 the links that exist when it reads the call, so a destination under a link that
 leaves the clone is outside; creating, moving or removing such a link is not.
 A relative path that depends on a value the log does not show, such as
