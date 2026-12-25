@@ -581,6 +581,28 @@ fn test_real_attach_footer_keeps_navigation() {
     }
 }
 #[test]
+fn test_a_key_sent_with_a_resize_is_read() {
+    let (r, _nm) = gate_repo();
+    let mut a = attach_gate(r, 200, 40);
+    a.frame(&["a approve"]);
+    for i in 0..150u64 {
+        a.resize(if i % 2 == 0 { 120 } else { 200 }, 40);
+        // Spread the key over the moment the signal arrives.
+        let t = Instant::now();
+        while t.elapsed() < Duration::from_micros(i % 50 * 4) {}
+        a.key("x");
+        let t = Instant::now();
+        while !a.screen().contains("y abort the gate") {
+            a.read_for(Duration::from_millis(50));
+            assert!(
+                t.elapsed() < Duration::from_secs(30),
+                "key lost at round {i}"
+            );
+        }
+        a.footer("a approve", &["n"]);
+    }
+}
+#[test]
 fn test_real_attach_footer_answers_status_questions() {
     let (r, nm) = gate_repo();
     write(
