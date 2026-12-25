@@ -1,0 +1,18 @@
+schema: 1
+id: T-PONYTAIL-20261225-193334-3
+status: accepted
+category: alien_code
+title: "words: replaced the `(from, to)` tuple and its else branch, which only copied the range, with trimming the node's range in place for error nodes (-2 lines, same result)"
+created_at: 2026-12-25
+incident:
+  pattern: "words: replaced the `(from, to)` tuple and its else branch, which only copied the range, with trimming the node's range in place for error nodes (-2 lines, same result)"
+  what_went_wrong: "A coding agent wrote it and the ponytail pass cut it before delivery."
+  root_cause: "The coding agent wrote more than the issue needed."
+  rule_established: "Cut by the ponytail pass; it does not come back."
+  evidence:
+    - family: speculative_hardening
+      example: "words: replaced the `(from, to)` tuple and its else branch, which only copied the range, with trimming the node's range in place for error nodes (-2 lines, same result)\nissue_sentence: A command that the shell parser reads only in part: `shell_writes` drops all of it."
+      artifact: "src/agent/guard.rs"
+match:
+  family: speculative_hardening
+  artifact: "src/agent/guard.rs"
