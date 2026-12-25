@@ -11,6 +11,7 @@ fn writes(name: &str) -> bool {
             | "write_to_file"
             | "replace_file_content"
             | "multi_replace_file_content"
+            | "notebookedit"
     )
 }
 fn changes(name: &str) -> bool {
@@ -41,6 +42,7 @@ fn paths<'a>(input: &'a Value, writing: bool, named: bool, out: &mut Vec<&'a str
                             | "oldText"
                             | "newText"
                             | "fileText"
+                            | "new_source"
                     )
                 {
                     continue;
@@ -395,10 +397,13 @@ struct Shell<'a> {
     last: Folder,
     /// Each destination, and whether a link in its last name is followed.
     writes: Vec<(PathBuf, bool)>,
+    /// Where the text of each here-document that is not read as one goes.
+    texts: Vec<std::ops::Range<usize>>,
 }
 /// Collect shell destinations without executing substitutions. Handles
 /// redirections inside process substitutions separately from their outer word.
-/// Leaves in `folder` the one the command ends in.
+/// Leaves in `folder` the one the command ends in. Of a command the parser reads
+/// only in part, it collects what the parts it did read write.
 fn shell_writes(cmd: &str, folder: &mut Folder) -> Vec<(PathBuf, bool)> {
     let mut parser = tree_sitter::Parser::new();
     parser
@@ -408,20 +413,17 @@ fn shell_writes(cmd: &str, folder: &mut Folder) -> Vec<(PathBuf, bool)> {
         return Vec::new();
     };
     let root = tree.root_node();
-    if root.has_error() {
-        if cmd.contains("cd ") {
-            *folder = None
-        }
-        return Vec::new();
-    }
+    // The part not read may move the shell.
+    let lost = root.has_error() && cmd.contains("cd ");
     let mut shell = Shell {
         src: cmd,
-        folder: folder.take(),
+        folder: folder.take().filter(|_| !lost),
         last: None,
         writes: Vec::new(),
+        texts: Vec::new(),
     };
     shell.visit(root);
-    *folder = shell.folder;
+    *folder = shell.folder.filter(|_| !lost);
     shell.writes
 }
 
@@ -444,6 +446,13 @@ impl Shell<'_> {
                     self.writes
                         .extend(shell_writes(arg, &mut self.folder.clone()))
                 }
+            }
+            // Unlike `sh -c`, it runs in this same shell, and may move it.
+            "eval" => {
+                let args = &words[1..];
+                let args = args.strip_prefix(&["--".to_owned()]).unwrap_or(args);
+                let writes = shell_writes(&args.join(" "), &mut self.folder);
+                self.writes.extend(writes)
             }
             "tee" | "touch" | "truncate" | "mkdir" | "rm" | "rmdir" | "unlink" => {
                 let follow = matches!(exe, "tee" | "touch" | "truncate");
@@ -540,13 +549,41 @@ impl Shell<'_> {
         };
         self.folder = place(&self.folder, dir).map(|p| clean(&p));
     }
+    /// Whether the parser stopped reading a command before its end: what follows
+    /// on its line is no operator. Its last word, which `cp` and `cd` depend on,
+    /// is then not known.
+    fn cut(&self, node: tree_sitter::Node<'_>) -> bool {
+        let mut up = std::iter::successors(Some(node), |n| n.parent());
+        up.find_map(|n| n.next_sibling()).is_some_and(|next| {
+            let gap = self.src[node.end_byte()..next.start_byte()].replace("\\\n", "");
+            let known = next.kind().ends_with("_redirect") || next.kind() == "comment";
+            next.is_named() && !known && !gap.contains('\n')
+        })
+    }
+    /// The text of a here-document whose mark is this node.
+    fn text(&self, mark: tree_sitter::Node<'_>) -> std::ops::Range<usize> {
+        let name = self.src[mark.byte_range()].replace(['\'', '"', '\\'], "");
+        let mut lines = self.src[mark.end_byte()..].split_inclusive('\n');
+        let start = mark.end_byte() + lines.next().map_or(0, str::len);
+        let text = lines.take_while(|l| l.trim_matches(['\t', '\n']) != name);
+        start..start + text.map(str::len).sum::<usize>()
+    }
     fn visit(&mut self, node: tree_sitter::Node<'_>) {
         let kind = node.kind();
+        let start = node.start_byte();
+        if self.texts.iter().any(|t| t.contains(&start)) {
+            return;
+        }
         let before = self.folder.clone();
         let mut children = node.children(&mut node.walk()).collect::<Vec<_>>();
         // The grammar hangs from the whole of `a && b > file` the redirection
         // of `b`. Any other redirection opens before its command runs.
         let body = node.child_by_field_name("body");
+        if node.is_error() {
+            let marks = children.iter().filter(|c| c.kind() == "heredoc_start");
+            let texts = marks.map(|m| self.text(*m)).collect::<Vec<_>>();
+            self.texts.extend(texts)
+        }
         let of_last = body.is_some_and(|b| b.kind() == "list");
         if !of_last {
             children.sort_by_key(|c| c.kind() != "file_redirect")
@@ -594,25 +631,30 @@ impl Shell<'_> {
                 let op = |c: &&tree_sitter::Node<'_>| {
                     matches!(c.kind(), ">" | ">>" | ">|" | "<>" | "&>" | "&>>" | ">&")
                 };
-                if let Some(op) = children.iter().find(op)
-                    && let Some(path) = node.child_by_field_name("destination")
-                {
-                    let path = word(path, self.src);
-                    // `2>&1` and `2>&1-` name an open file by its number.
-                    let number = path.trim_end_matches('-');
-                    if op.kind() != ">&" || !number.bytes().all(|b| b.is_ascii_digit()) {
-                        self.write(&path, true)
+                if let Some(op) = children.iter().find(op) {
+                    let mut cursor = node.walk();
+                    let to = node.children_by_field_name("destination", &mut cursor);
+                    // Only the first word is the destination.
+                    for path in words(to, self.src).into_iter().next().unwrap_or_default() {
+                        // `2>&1` and `2>&1-` name an open file by its number.
+                        let number = path.trim_end_matches('-');
+                        if op.kind() != ">&" || !number.bytes().all(|b| b.is_ascii_digit()) {
+                            self.write(&path, true)
+                        }
                     }
                 }
             }
             "command" => {
                 let mut cursor = node.walk();
                 let args = node.children_by_field_name("argument", &mut cursor);
-                let name = node.child_by_field_name("name").into_iter();
-                let words = name
-                    .chain(args)
-                    .map(|v| word(v, self.src))
-                    .collect::<Vec<_>>();
+                let mut parts = args.collect::<Vec<_>>();
+                parts.extend(node.child_by_field_name("name"));
+                parts.extend(children.iter().filter(|c| c.is_error()));
+                parts.sort_by_key(|p| p.start_byte());
+                let mut words = words(parts.into_iter(), self.src).concat();
+                if self.cut(node) {
+                    words.push("$".into())
+                }
                 self.command(&words);
                 self.enter(&words);
             }
@@ -630,43 +672,186 @@ impl Shell<'_> {
     }
 }
 
-fn word(node: tree_sitter::Node<'_>, src: &str) -> String {
+/// A character of a word, and whether the shell still reads it as syntax: it is
+/// not quoted, escaped or part of a value.
+type Letter = (char, bool);
+/// The words these nodes stand for, each with every word its braces expand to.
+fn words<'t>(nodes: impl Iterator<Item = tree_sitter::Node<'t>>, src: &str) -> Vec<Vec<String>> {
+    let mut parts = Vec::new();
+    for node in nodes {
+        pieces(node, &mut parts)
+    }
+    let mut words: Vec<Vec<Letter>> = Vec::new();
+    let mut end = 0;
+    for part in parts {
+        // The grammar cuts `{a,$b}` in two after the `$`, and may join two words
+        // around a part it cannot read, which may start or end with spaces.
+        let range = part.byte_range();
+        let (from, to) = if part.is_error() {
+            let text = &src[range.clone()];
+            let from = range.end - text.trim_start().len();
+            (from, from + text.trim().len())
+        } else {
+            (range.start, range.end)
+        };
+        let gap = src[end..from].replace("\\\n", "");
+        if words.is_empty() || !gap.is_empty() {
+            words.push(Vec::new())
+        }
+        end = to;
+        letters(part, src, words.last_mut().unwrap())
+    }
+    words.into_iter().map(expand).collect()
+}
+fn pieces<'t>(node: tree_sitter::Node<'t>, out: &mut Vec<tree_sitter::Node<'t>>) {
+    if matches!(node.kind(), "command_name" | "concatenation") {
+        for part in node.children(&mut node.walk()) {
+            pieces(part, out)
+        }
+    } else {
+        out.push(node)
+    }
+}
+fn plain(text: &str) -> impl Iterator<Item = Letter> {
+    text.chars().map(|c| (c, false))
+}
+fn variable(name: &str) -> Vec<Letter> {
+    let home = (name == "HOME").then(|| std::env::var("HOME").unwrap_or_default());
+    plain(home.as_deref().unwrap_or("$")).collect()
+}
+fn letters(node: tree_sitter::Node<'_>, src: &str, out: &mut Vec<Letter>) {
     let text = &src[node.byte_range()];
+    if node.is_error() {
+        return out.push(('$', false));
+    }
     match node.kind() {
-        "command_name" | "string" | "concatenation" => node
-            .named_children(&mut node.walk())
-            .map(|c| word(c, src))
-            .collect(),
-        "simple_expansion" | "expansion" => {
-            if node
-                .named_child(0)
-                .is_some_and(|v| &src[v.byte_range()] == "HOME")
-            {
-                std::env::var("HOME").unwrap_or_default()
-            } else {
-                "$".into()
+        "$" => out.push(('$', true)),
+        "string" => {
+            for part in node.named_children(&mut node.walk()) {
+                letters(part, src, out)
             }
         }
-        "process_substitution" | "command_substitution" | "arithmetic_expansion" => "$".into(),
-        "raw_string" => text[1..text.len() - 1].into(),
-        "ansi_c_string" => text[2..text.len() - 1].into(),
-        _ => {
+        "simple_expansion" | "expansion" => out.extend(variable(
+            node.named_child(0).map_or("", |v| &src[v.byte_range()]),
+        )),
+        "process_substitution" | "command_substitution" | "arithmetic_expansion" => {
+            out.push(('$', false))
+        }
+        "raw_string" => out.extend(plain(&text[1..text.len() - 1])),
+        "ansi_c_string" => out.extend(plain(&ansi_c(&text[2..text.len() - 1]))),
+        kind => {
             let mut chars = text.chars();
-            let mut result = String::new();
             while let Some(ch) = chars.next() {
                 if ch == '\\'
                     && let Some(next) = chars.next()
                 {
                     if next != '\n' {
-                        result.push(next)
+                        out.push((next, false))
                     }
                 } else {
-                    result.push(ch)
+                    out.push((ch, kind != "string_content"))
                 }
             }
-            result
         }
     }
+}
+/// The text of `$'...'`, whose escapes the shell replaces.
+fn ansi_c(text: &str) -> String {
+    let mut out = Vec::new();
+    let mut left = text.as_bytes();
+    while let [b, rest @ ..] = left {
+        left = rest;
+        let [c, rest @ ..] = rest else {
+            out.push(*b);
+            break;
+        };
+        if *b != b'\\' {
+            out.push(*b);
+            continue;
+        }
+        // The digits that may follow, how many, and their base.
+        let (from, most, base) = match c {
+            b'0'..=b'7' => (left, 3, 8),
+            b'x' => (rest, 2, 16),
+            b'u' => (rest, 4, 16),
+            b'U' => (rest, 8, 16),
+            _ => (rest, 0, 16),
+        };
+        let digits = from.iter().take(most);
+        let digits = digits.map_while(|b| char::from(*b).to_digit(base));
+        let count = digits.clone().count();
+        let code = digits.fold(0, |n, d| n * base + d);
+        left = &from[count..];
+        if count > 0 {
+            if matches!(c, b'u' | b'U') {
+                let ch = char::from_u32(code).unwrap_or(char::REPLACEMENT_CHARACTER);
+                out.extend(ch.to_string().bytes())
+            } else {
+                out.push(code as u8)
+            }
+        } else if let Some(i) = b"abeEfnrtv\\'\"?".iter().position(|e| e == c) {
+            out.push(b"\x07\x08\x1b\x1b\x0c\n\r\t\x0b\\'\"?"[i])
+        } else if let (b'c', [key, rest @ ..]) = (c, rest) {
+            out.push(key & 0x1f);
+            left = rest
+        } else {
+            out.extend([b'\\', *c])
+        }
+    }
+    // The shell ends the text at a NUL.
+    let text = out.split(|b| *b == 0).next().unwrap_or_default();
+    String::from_utf8_lossy(text).into_owned()
+}
+/// The words `{a,b}` makes of one. After a thousand the rest stay as written.
+fn expand(mut word: Vec<Letter>) -> Vec<String> {
+    while let Some(i) = word.iter().position(|l| *l == ('$', true)) {
+        let name = word[i + 1..].iter().map(|l| l.0);
+        let name = name
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+            .collect::<String>();
+        word.splice(i..=i + name.len(), variable(&name));
+    }
+    let mut left = vec![word];
+    let mut out = Vec::new();
+    while let Some(word) = left.pop() {
+        let room = left.len() + out.len() < 1000;
+        if let Some(parts) = room.then(|| alternatives(&word)).flatten() {
+            left.extend(parts.into_iter().rev())
+        } else {
+            out.push(word.iter().map(|l| l.0).collect::<String>())
+        }
+    }
+    if out.len() > 1 {
+        out.retain(|w| !w.is_empty())
+    }
+    out
+}
+/// One word for each part of the first `{a,b}` to close.
+fn alternatives(word: &[Letter]) -> Option<Vec<Vec<Letter>>> {
+    // Where each open brace is, and the commas that are its own.
+    let mut open: Vec<Vec<usize>> = Vec::new();
+    for (i, letter) in word.iter().enumerate() {
+        match letter {
+            ('{', true) => open.push(vec![i]),
+            (',', true) => {
+                if let Some(cuts) = open.last_mut() {
+                    cuts.push(i)
+                }
+            }
+            ('}', true) => {
+                if let Some(mut cuts) = open.pop()
+                    && cuts.len() > 1
+                {
+                    cuts.push(i);
+                    let (head, tail) = (&word[..cuts[0]], &word[i + 1..]);
+                    let part = |w: &[usize]| [head, &word[w[0] + 1..w[1]], tail].concat();
+                    return Some(cuts.windows(2).map(part).collect());
+                }
+            }
+            _ => {}
+        }
+    }
+    None
 }
 #[cfg(test)]
 mod tests {

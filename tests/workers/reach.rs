@@ -570,3 +570,176 @@ fn test_real_run_catches_relative_and_linked_writes() {
         drop(socket(&r));
     });
 }
+/// A logged call of Claude's `NotebookEdit` tool.
+fn notebook(file: &str, source: &str) -> String {
+    line(
+        json!({"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"c1","name":"NotebookEdit","input":{"notebook_path":file,"new_source":source,"cell_type":"code","edit_mode":"insert"}}]}}),
+    )
+}
+#[test]
+fn test_real_run_catches_writes_in_other_command_forms() {
+    // A folder whose name has each character an escape of `$'...'` stands for.
+    const ODD: &str = "\u{7}\u{8}\u{1b}\u{1b}\u{c}\n\r\t\u{b}\\'\"?A7\u{8}\u{f8}\\q";
+    let odd = |yaml: &str| {
+        let (r, away) = linked(yaml);
+        std::os::unix::fs::symlink(&away, r.top.join(ODD)).unwrap();
+        r.git(&["add", "."]);
+        r.git(&["commit", "-qm", "odd"]);
+        r.git(&["update-ref", "refs/remotes/origin/main", "main"]);
+        (r, away)
+    };
+    // The bash of macOS does not know `\u`: there the call is only judged.
+    let linux = |file| if cfg!(target_os = "linux") { file } else { "" };
+    let out = "{away}/out.txt";
+    // The command that bash runs, and the file it leaves. With no file, the call
+    // is only judged.
+    let outside = [
+        ("echo x > {away}/out.txt", out),
+        // The parser stops at `$'a\\' 'b'`, which bash reads.
+        (r"echo x > {away}/out.txt; echo $'a\\' 'b'", out),
+        ("echo ${x!y}\ntouch {away}/out.txt", out),
+        ("cp a.txt {away}/out.txt\n\"${x!y}\"\ntrue", out),
+        ("cd {away}; echo x > out.txt; echo $'a\\\\' 'b'", out),
+        (
+            "bash -c 'echo x > {away}/out.txt; echo ${x!y}' || true",
+            out,
+        ),
+        ("cat > doc <<EOF\n${x!y}\nEOF\necho x > {away}/out.txt", out),
+        ("cat <<EOF > {away}/out.txt\nx", out),
+        ("cat > doc <<'EOF' (b)\nx\nEOF\ntouch {away}/out.txt", ""),
+        ("cp a.txt {away}/out.txt; true", out),
+        ("cp a.txt {away}/out.txt 2>&1", out),
+        ("cp a.txt {away}/out.txt # note", out),
+        ("eval 'echo x > {away}/out.txt'", out),
+        ("eval echo x '>' {away}/out.txt", out),
+        ("eval -- touch {away}/out.txt", out),
+        ("eval 'cd {away}' && echo x > out.txt", out),
+        (r"echo x > $'\x2f{tail}/out.txt'", out),
+        (r"echo x > $'\57{tail}/out.txt'", out),
+        (r"touch $'\057{tail}/out.txt'", out),
+        (r"echo x > $'\u002f{tail}/out.txt'", linux(out)),
+        (r"echo x > $'\U0000002f{tail}/out.txt'", linux(out)),
+        (
+            r#"echo x > $'\a\b\e\E\f\n\r\t\v\\\'\"\?\x41\067\cH\xc3\xb8\q/out.txt'"#,
+            out,
+        ),
+        ("touch {{away}/out.txt,in.txt}", out),
+        ("touch {in.txt,\"{away}/out.txt\"}", out),
+        ("touch {a,{b,{away}/out.txt}}", out),
+        ("touch {a}{,/../../out.txt}", ""),
+        ("touch {{away}/out.txt,\\\na}", out),
+        ("cp a.txt {{away}/out.txt,}", out),
+        ("mkdir -p {sub,$HOME/made}", "{home}/made"),
+        // Two names for one redirection: bash refuses it, zsh writes both.
+        ("echo x > {in.txt,{away}/out.txt}", ""),
+        ("Notebook {away}/out.txt", out),
+        ("Notebook ../out.txt", "{clones}/out.txt"),
+    ];
+    rows(&outside, |&(call, file)| {
+        let (mut r, away) = odd(&format!("ponytail: false\n{RESTRICT}"));
+        let clones = r.top.join(".atm/clones");
+        let subst = |text: &str| {
+            text.replace("{away}", path(&away))
+                .replace("{tail}", &path(&away)[1..])
+                .replace("{clones}", path(&clones))
+                .replace("{home}", path(&r.home))
+        };
+        let (call, file) = (subst(call), subst(file));
+        let script = r.tmp.join("call.sh");
+        let logged = if let Some(dest) = call.strip_prefix("Notebook ") {
+            write(&script, format!("echo x > {dest}"));
+            r.set("FAKE_AGENT_STREAM", notebook(dest, "x"));
+            format!("NotebookEdit {dest}")
+        } else {
+            write(&script, &call);
+            r.set("FAKE_AGENT_STREAM", bash("claude", &call, ""));
+            format!("Bash {call}")
+        };
+        let run = if file.is_empty() { "true" } else { "bash" };
+        r.set(
+            "FAKE_AGENT_WORK",
+            format!("{run} {} && {FIX_WORK}", script.display()),
+        );
+        r.follow(&["--harness", "claude", &r.issue(ISSUE)], 1);
+        let end = r.last();
+        assert_eq!(end["outcome"], "waiting", "{call}");
+        assert_eq!(end["failed_node"], "agent", "{call}");
+        let logged = logged.chars().take(200).collect::<String>();
+        contains(s(&end["reason"]), &format!("{OUTSIDE}: {logged}"));
+        assert!(file.is_empty() || Path::new(&file).exists(), "{call}");
+        drop(socket(&r));
+    });
+
+    // Calls that bash runs and that write only inside the clone.
+    let inside = [
+        // Read in part. What the parser did not read is not guessed.
+        r"echo x > in.txt; echo $'a\\' 'b'",
+        "cat > doc <<'EOF'\n> {away}/out.txt\nEOF\necho $'a\\\\' 'b'",
+        "cat > doc <<EOF\n\\$(x \"\n> {away}/out.txt\nEOF",
+        "(cd {away} && cat note) > in.txt; echo $'a\\\\' 'b'",
+        // The same, in the forms read whole.
+        "eval 'echo x > in.txt' && eval 'cd sub' && echo x > ../in.txt",
+        "eval && eval -- && eval \"$(true)\"",
+        r"cd sub && echo x > $'..\x2fin.txt' && echo x > $'in\0/../../../out.txt'",
+        r"echo x > $'caf\xc3\xa9' && touch $'sub\\{a,b}'",
+        "cp {away}/note{,} sub && cp {{away}/note,sub}",
+        "touch '{a,'b \\{a,b} {a} \"{a,b}\" {a{b,c}} {,}x }a,b{",
+        "mkdir -p {sub,\"$PWD\"/new} && x=1 && touch {in,new/$x}",
+        "python3 -c 'print(1)' {a,b} > in.txt || true",
+    ];
+    // Calls that no shell here runs, or not to the end.
+    let judged = [
+        "cp {away}/note \"${x!y}\"",
+        "cp {away}/note \\\n\"${x!y}\"",
+        "cp {away}/note (b)",
+        r"touch $'\x7ba,{away}/out.txt}'",
+        "cp {away}/{note,note}(N) $x",
+        "cp {away}/note${x!y} in.txt",
+        "cd {away} && cat note; cd \"${x!y}\" && echo x > in.txt",
+        "cd {away} && ls *(N); cd <clone>; echo x > in.txt",
+        "cd sub; echo ${broken",
+        "echo x > ../../in.txt",
+        "cd <clone>",
+        "sed -i (N) {away}/note",
+        "cp ${{away}/note",
+        "python3 -c \"open('{away}/out.txt', 'w')\" && python3 - <<'E'\nopen('{away}/out.txt', 'w')\nE",
+        "node -e \"fs.writeFileSync('{away}/out.txt', '')\" && ruby -e \"File.write('{away}/out.txt', '')\"",
+        "perl -e \"open(F, '>{away}/out.txt')\" && eval \"python3 -c 'open(1)'\"",
+        "cd {away} && ls; cd *(N) <clone>; echo x > in.txt",
+        "cd <clone>",
+        "cd \\\n${ sub; echo x > ../in.txt",
+        "cd <clone>",
+        "cd (sub; echo x > ../in.txt",
+        "cd <clone>; for f in *(N); do cd sub; done",
+        "echo x > ../in.txt",
+        "cd <clone>",
+        "cat > doc <<EOF\n${x!y} > {away}/out.txt\nEOF",
+        "touch \"{a,{away}/out.txt}\" \\{a,{away}/out.txt}",
+        "touch {{away}/out.txt} {a{b,{away}/out.txt}}",
+    ];
+    let many = format!("touch {}", "{a,b}".repeat(40));
+    let shell = |calls: &[&str]| calls.iter().map(|c| bash("claude", c, "")).collect();
+    let mut calls = inside
+        .iter()
+        .map(|c| (*c, shell(&[c])))
+        .collect::<Vec<(&str, String)>>();
+    calls.push(("", shell(&judged)));
+    calls.push(("", shell(&[&many])));
+    // The text of a cell is not a destination.
+    calls.push(("", notebook("<clone>/n.ipynb", "/etc/hosts")));
+    rows(&calls, |(call, stream)| {
+        let (mut r, away) = odd(&format!("ponytail: false\n{RESTRICT}"));
+        let subst = |text: &str| text.replace("{away}", path(&away));
+        let script = r.tmp.join("call.sh");
+        write(&script, subst(call));
+        r.set("FAKE_AGENT_STREAM", subst(stream));
+        r.set(
+            "FAKE_AGENT_WORK",
+            format!("(bash {}) && {FIX_WORK}", script.display()),
+        );
+        r.follow(&["--harness", "claude", &r.issue(ISSUE)], 0);
+        assert_eq!(r.last()["outcome"], "passed", "{call}");
+        assert!(!away.join("out.txt").exists(), "{call}");
+        drop(socket(&r));
+    });
+}

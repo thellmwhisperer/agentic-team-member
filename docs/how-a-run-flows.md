@@ -123,8 +123,10 @@ the links that exist when it reads the call, so a destination under a link that
 leaves the clone is outside; creating, moving or removing such a link is not.
 A relative path that depends on a value the log does not show, such as
 `$TMPDIR`, or on which part of a command ran, is not judged. The check reads
-the logged calls. It is not an operating system sandbox: it stops no write, and
-it does not see what a program or script writes by itself. A worker call gets a scratch directory under the run's directory, outside the
+the logged calls. Of a command its parser reads only in part, it judges the
+parts read, and the part not read does not fail the step. It is not an
+operating system sandbox: it stops no write, and it does not see a write done
+by a program or a script, such as `python3 -c`. A worker call gets a scratch directory under the run's directory, outside the
 clone. The brief names it and ATM sets it as `TMPDIR`. ATM empties it before a
 new worker turn when `limits.scratch_per_call` is true. Logs, outputs and
 files the worker sets aside go there, including on a turn after an e2e
