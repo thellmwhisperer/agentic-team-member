@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.39.0](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.38.0...v1.39.0) (2026-12-25)
+
+
+### Features
+
+* add a pre-report checklist to the worker brief ([#834](https://github.com/thellmwhisperer/agentic-team-member/issues/834)) ([032a6e7](https://github.com/thellmwhisperer/agentic-team-member/commit/032a6e79e615dfb30eed9540113b28dbee84bb6c))
+
+
+### Bug Fixes
+
+* **checks:** keep git-ignored file contents out of atm serve memory ([#846](https://github.com/thellmwhisperer/agentic-team-member/issues/846)) ([314e522](https://github.com/thellmwhisperer/agentic-team-member/commit/314e522bf04a155ed2fae611aa2f9e58042ec8c2))
+* **checks:** keep ignored file times so checks rebuild after a fix turn ([#843](https://github.com/thellmwhisperer/agentic-team-member/issues/843)) ([7fbad10](https://github.com/thellmwhisperer/agentic-team-member/commit/7fbad1087e75e7b9dc97954232a2cd7621c40095))
+* download atm update in process, without curl ([#841](https://github.com/thellmwhisperer/agentic-team-member/issues/841)) ([3ba180b](https://github.com/thellmwhisperer/agentic-team-member/commit/3ba180b5aa25498a0801df3c5ccbc4abcce3ab1a))
+* install only atm with cargo install, not the test tools ([#852](https://github.com/thellmwhisperer/agentic-team-member/issues/852)) ([ba6db5d](https://github.com/thellmwhisperer/agentic-team-member/commit/ba6db5df72e13c689890661ba4943f376d6b34ff))
+* preserve Go tests moved between changed files ([#844](https://github.com/thellmwhisperer/agentic-team-member/issues/844)) ([a5d8e53](https://github.com/thellmwhisperer/agentic-team-member/commit/a5d8e536e46a9643caf28abad148926a9e1230ce))
+* read a key pressed while the terminal resizes ([#848](https://github.com/thellmwhisperer/agentic-team-member/issues/848)) ([d32fb7b](https://github.com/thellmwhisperer/agentic-team-member/commit/d32fb7b76b00cfd3a85b5d14d3d495ec70b8cc75))
+* recover Checks when macOS kills Git hashing a signed program ([#853](https://github.com/thellmwhisperer/agentic-team-member/issues/853)) ([8aa29c1](https://github.com/thellmwhisperer/agentic-team-member/commit/8aa29c1ccf70b570fe4c0567808cde1b3ec19e18))
+* replace Go-style error messages with plain language ([#849](https://github.com/thellmwhisperer/agentic-team-member/issues/849)) ([6984570](https://github.com/thellmwhisperer/agentic-team-member/commit/6984570db682a8ad2d9dca2acbd935ad994ff789))
+
 ## [1.38.0](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.37.4...v1.38.0) (2026-12-13)
 
 
