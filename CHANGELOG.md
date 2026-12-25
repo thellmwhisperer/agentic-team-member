@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.39.2](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.39.1...v1.39.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* **server:** handle silent connections and recover from accept errors ([#866](https://github.com/thellmwhisperer/agentic-team-member/issues/866)) ([d91eac8](https://github.com/thellmwhisperer/agentic-team-member/commit/d91eac8a44dc8a7733ad474a41df159c9b786723))
+
 ## [1.39.1](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.39.0...v1.39.1) (2026-12-25)
 
 
