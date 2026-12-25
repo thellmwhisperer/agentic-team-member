@@ -439,3 +439,80 @@ fn test_idle_main_server_hands_off_to_release_at_another_path() {
         }
     }
 }
+
+#[test]
+fn test_real_serve_survives_silent_connections() {
+    use std::{
+        io::{BufRead, BufReader, ErrorKind, Read},
+        os::unix::net::UnixStream,
+    };
+    let connect = |r: &Repo| {
+        let c = UnixStream::connect(r.top.join(".atm/atm.sock")).unwrap();
+        c.set_read_timeout(Some(Duration::from_secs(8))).unwrap();
+        c
+    };
+    let mut r = Repo::atm();
+    hold(&mut r);
+    let mut server = r.serve();
+    let id = start(&r, &[&r.issue(ISSUE)]);
+    held(&r, 1);
+    let mut attached = connect(&r);
+    writeln!(attached, "{}", json!({"cmd":"attach","run":id})).unwrap();
+    let mut attached = BufReader::new(attached);
+    let mut silent = connect(&r);
+    // The attached client stays until 8 s pass with nothing new to read.
+    let quiet = loop {
+        let mut frame = String::new();
+        match attached.read_line(&mut frame) {
+            Ok(n) => assert!(n > 0, "the attached client lost its connection"),
+            Err(e) => break e,
+        }
+    };
+    assert_eq!(quiet.kind(), ErrorKind::WouldBlock, "{quiet}");
+    // In that time the limit ran out for the connection that sent nothing.
+    assert_eq!(silent.read(&mut [0]).unwrap(), 0);
+    release(&r);
+    attached
+        .get_ref()
+        .set_read_timeout(Some(Duration::from_secs(90)))
+        .unwrap();
+    let end = attached
+        .lines()
+        .map(|l| serde_json::from_str::<V>(&l.unwrap()).unwrap())
+        .find(|f| f.get("run").is_some())
+        .expect("the attached client lost its connection");
+    assert_eq!(end["run"]["outcome"], "passed", "{end}");
+
+    let _silent = connect(&r);
+    // The server has taken the silent connection once it answers a later one.
+    assert_eq!(runs(&r).len(), 1);
+    fs::remove_file(r.top.join(".atm/atm.sock")).unwrap();
+    let removed = Instant::now();
+    until("server exit with a silent connection", || {
+        server.try_wait().unwrap().is_some()
+    });
+    assert!(removed.elapsed() < Duration::from_secs(20));
+    assert!(server.wait().unwrap().success());
+
+    let mut r = Repo::atm();
+    let atm = r.bin.clone();
+    r.bin = r.script(
+        "limited-atm",
+        &format!("ulimit -n 40\nexec '{}' \"$@\"", atm.display()),
+    );
+    let mut server = r.serve();
+    r.bin = atm;
+    let mut silent = (0..60).map(|_| connect(&r)).collect::<Vec<_>>();
+    until("no more open files", || {
+        log(&r).contains("Too many open files")
+    });
+    // Until the first connection reaches its limit no file is free. The server
+    // waits between its attempts, so it writes few lines in those seconds.
+    assert_eq!(silent[0].read(&mut [0]).unwrap(), 0);
+    let attempts = log(&r).matches("Too many open files").count();
+    assert!(attempts < 20, "{attempts} attempts");
+    drop(silent);
+    contains(&stdout(&r.run(&["runs"], 0)), &["no run yet"]);
+    assert!(server.try_wait().unwrap().is_none(), "{}", log(&r));
+    shutdown(&r, server)
+}
