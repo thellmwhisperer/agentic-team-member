@@ -52,7 +52,9 @@ pub fn home() -> Result<PathBuf, String> {
 pub fn share_dir() -> Result<PathBuf, String> {
     let arg = PathBuf::from(env::args_os().next().unwrap_or_default());
     let exe = env::current_exe().map_err(|e| io_error("cannot find", &arg, e))?;
-    let path = exe.canonicalize().map_err(|e| io_error("cannot read", &exe, e))?;
+    let path = exe
+        .canonicalize()
+        .map_err(|e| io_error("cannot read", &exe, e))?;
     Ok(path
         .parent()
         .and_then(Path::parent)

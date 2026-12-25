@@ -450,11 +450,22 @@ fn test_checks_fail_when_a_test_file_loses_tests() {
 
 #[test]
 fn test_global_test_timeout_is_thirty_minutes() {
-    let root=Path::new(env!("CARGO_MANIFEST_DIR"));
-    let make=fs::read_to_string(root.join("Makefile")).unwrap();
-    assert!(make.split("test:\n").nth(1).unwrap().split("\n\n").next().unwrap().contains("scripts/test.sh"));
-    let script=fs::read_to_string(root.join("scripts/test.sh")).unwrap();
-    let re=regex::Regex::new(r"(?m)^\s*exec timeout (\S+) cargo test --locked").unwrap();
-    assert_eq!(duration(&re.captures(&script).unwrap()[1]), Some(30 * 60 * 1_000_000_000));
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let make = fs::read_to_string(root.join("Makefile")).unwrap();
+    assert!(
+        make.split("test:\n")
+            .nth(1)
+            .unwrap()
+            .split("\n\n")
+            .next()
+            .unwrap()
+            .contains("scripts/test.sh")
+    );
+    let script = fs::read_to_string(root.join("scripts/test.sh")).unwrap();
+    let re = regex::Regex::new(r"(?m)^\s*exec timeout (\S+) cargo test --locked").unwrap();
+    assert_eq!(
+        duration(&re.captures(&script).unwrap()[1]),
+        Some(30 * 60 * 1_000_000_000)
+    );
     assert!(script.contains("alarm 30 * 60"));
 }

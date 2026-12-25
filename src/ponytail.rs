@@ -7,12 +7,12 @@ use std::{collections::BTreeMap, time::Instant};
 
 type Rejections = BTreeMap<String, String>;
 
-pub(crate) struct Review {
+pub struct Review {
     base: String,
     unit: String,
     files: Vec<String>,
     test: String,
-    pub(crate) proof: Vec<u8>,
+    pub proof: Vec<u8>,
 }
 
 fn state(ok: bool) -> &'static str {
@@ -29,7 +29,7 @@ fn moved(dir: &Path, expected: &str, who: &str) -> Res {
     Ok(())
 }
 
-pub(crate) fn review(r: &mut Run) -> Res<(Review, String)> {
+pub fn review(r: &mut Run) -> Res<(Review, String)> {
     let base = git(&r.clone, &["rev-parse", "HEAD"])?;
     let unit = checks::snapshot(&r.clone)?;
     let diff = git(&r.clone, &["diff", &r.base, &unit])?;
@@ -134,7 +134,10 @@ fn changed(r: &Run, before: &str, after: &str) -> Res<Vec<(String, String)>> {
     )?;
     let fields = diff.split_terminator('\0').collect::<Vec<_>>();
     let (pairs, _) = fields.as_chunks::<2>();
-    Ok(pairs.iter().map(|&[status, path]| (status.to_owned(), path.to_owned())).collect())
+    Ok(pairs
+        .iter()
+        .map(|&[status, path]| (status.to_owned(), path.to_owned()))
+        .collect())
 }
 fn net_added(r: &Run, tree: &str) -> Res<i64> {
     let output = git(&r.clone, &["diff", "--numstat", &r.base, tree])?;
@@ -285,7 +288,7 @@ fn sweep(r: &Run) -> Res {
     Ok(())
 }
 
-pub(crate) fn reprove(r: &mut Run, ev: &mut V, review: &Review, attempt: usize) -> (String, u64) {
+pub fn reprove(r: &mut Run, ev: &mut V, review: &Review, attempt: usize) -> (String, u64) {
     let check = format!("checks run {attempt}");
     r.live(json!({"check":check,"state":"started","note":format!("run {attempt}")}));
     let start = Instant::now();
@@ -429,7 +432,7 @@ fn local_stamp() -> (String, String) {
         local.date().to_string(),
     )
 }
-pub(crate) fn tombstones(r: &Run, tree: &str, found: &[V], ev: &mut V) -> Res {
+pub fn tombstones(r: &Run, tree: &str, found: &[V], ev: &mut V) -> Res {
     let (stamp, day) = local_stamp();
     let dir = Path::new(s(&r.cfg["ponytail"]["tombstones_dir"]));
     if dir.components().any(|c| {
@@ -536,7 +539,7 @@ pub fn run(r: &mut Run, ev: &mut V) -> Res {
     apply(r, ev, review, &text)
 }
 
-pub(crate) fn apply(r: &mut Run, ev: &mut V, review: Review, text: &str) -> Res {
+pub fn apply(r: &mut Run, ev: &mut V, review: Review, text: &str) -> Res {
     let reported = cutter(r, ev, text)?;
     moved(&r.clone, &review.base, "the ponytail agent")?;
     let mut found = reported.clone();

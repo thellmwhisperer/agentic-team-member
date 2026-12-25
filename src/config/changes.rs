@@ -299,9 +299,7 @@ fn identity<'a>(node: Node<'a>, src: &str) -> Option<(Option<String>, Node<'a>)>
                 return None;
             }
             let name = match literal.kind() {
-                "interpreted_string_literal" => {
-                    serde_json::from_str::<String>(text(literal)).ok()
-                }
+                "interpreted_string_literal" => serde_json::from_str::<String>(text(literal)).ok(),
                 "raw_string_literal" => Some(text(literal).trim_matches(char::from(96)).to_owned()),
                 _ => None,
             };

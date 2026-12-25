@@ -9,7 +9,7 @@ use std::{
 };
 
 mod plan;
-pub(crate) mod release;
+pub mod release;
 
 const SKILL: &str = "skills/atm/SKILL.md";
 

@@ -271,7 +271,7 @@ fn help_topic(args: &[String]) {
     }
 }
 
-pub(crate) fn failure_code(o: &V) -> i32 {
+pub fn failure_code(o: &V) -> i32 {
     match s(&o["failed_node"]) {
         "agent" | "checks" => 1,
         "delivery" => 4,

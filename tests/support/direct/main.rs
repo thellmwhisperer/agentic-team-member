@@ -1,10 +1,20 @@
-//! Driver for internal run.Run tests. Use the same modules as the binary,
+//! Driver for internal run.Run tests. Use the same library as the binary,
 //! with a foreground job (there is no operator to answer questions).
-#![allow(dead_code)]
-include!("../../../src/app.rs");
+use atm::*;
+use serde_json::{Value as V, json};
+use std::{
+    env, fs,
+    path::{Path, PathBuf},
+    time::Duration,
+};
 mod server {
     pub mod recorded;
-    include!("../../../src/server.rs");
+    use super::*;
+    pub use atm::server::*;
+    use std::{
+        sync::{Arc, Mutex, atomic::AtomicUsize},
+        time::Instant,
+    };
     pub fn empty(root: PathBuf) -> (Server, Arc<Live>) {
         (
             Server {

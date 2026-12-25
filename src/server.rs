@@ -20,7 +20,7 @@ use std::{
     thread,
     time::Instant,
 };
-const ZERO: &str = "0001-01-01T00:00:00Z";
+pub const ZERO: &str = "0001-01-01T00:00:00Z";
 fn socket(root: &Path) -> PathBuf {
     let p = root.join(".atm/atm.sock");
     // Unix socket paths have a small, platform-specific length limit.
@@ -287,20 +287,20 @@ pub fn runs(root: &Path) -> Res<Vec<V>> {
     })?;
     Ok(v)
 }
-struct Data {
-    published: bool,
-    out: V,
-    frames: Vec<V>,
+pub struct Data {
+    pub published: bool,
+    pub out: V,
+    pub frames: Vec<V>,
     answer: Option<(String, String)>,
     allowed: Vec<String>,
 }
 pub struct Live {
-    data: Mutex<Data>,
-    changed: Condvar,
+    pub data: Mutex<Data>,
+    pub changed: Condvar,
     pub control: agent::Control,
 }
 impl Live {
-    fn new(out: V) -> Arc<Self> {
+    pub fn new(out: V) -> Arc<Self> {
         Arc::new(Self {
             data: Mutex::new(Data {
                 published: !active(&out),
@@ -357,20 +357,20 @@ impl Live {
         }
     }
 }
-struct State {
-    jobs: Vec<Arc<Live>>,
-    limits: V,
-    last: Instant,
+pub struct State {
+    pub jobs: Vec<Arc<Live>>,
+    pub limits: V,
+    pub last: Instant,
 }
 pub struct Server {
     pub root: PathBuf,
-    state: Mutex<State>,
-    handlers: AtomicUsize,
+    pub state: Mutex<State>,
+    pub handlers: AtomicUsize,
 }
 fn active(o: &V) -> bool {
     matches!(s(&o["outcome"]), "running" | "waiting")
 }
-fn history(root: &Path) -> Res<Vec<Arc<Live>>> {
+pub fn history(root: &Path) -> Res<Vec<Arc<Live>>> {
     let path = root.join(".atm/runs.jsonl");
     let time = fs::metadata(&path)
         .and_then(|v| v.modified())
@@ -419,7 +419,7 @@ fn send(c: &mut UnixStream, v: V) -> Res {
     writeln!(c, "{}", line(&v)).map_err(err)
 }
 impl Server {
-    fn save(&self, st: &mut State) {
+    pub fn save(&self, st: &mut State) {
         let mut remove = st
             .jobs
             .len()
@@ -501,7 +501,7 @@ impl Server {
         job.data.lock().unwrap().published = state == "waiting";
         job.changed.notify_all()
     }
-    fn start(self: &Arc<Self>, req: V) -> Res<V> {
+    pub fn start(self: &Arc<Self>, req: V) -> Res<V> {
         let args = strings(&req["args"]);
         let issue = args.last().copied().unwrap_or("");
         let mut st = self.state.lock().unwrap();
