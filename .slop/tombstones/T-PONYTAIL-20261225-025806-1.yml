@@ -1,0 +1,18 @@
+schema: 1
+id: T-PONYTAIL-20261225-025806-1
+status: accepted
+category: alien_code
+title: "In Inventory::kept, cut the separate list of base tests and the second loop that matched each one against the work's counts; one signed count per name replaces them, still returning false when a base name cannot be read"
+created_at: 2026-12-25
+incident:
+  pattern: "In Inventory::kept, cut the separate list of base tests and the second loop that matched each one against the work's counts; one signed count per name replaces them, still returning false when a base name cannot be read"
+  what_went_wrong: "A coding agent wrote it and the ponytail pass cut it before delivery."
+  root_cause: "The coding agent wrote more than the issue needed."
+  rule_established: "Cut by the ponytail pass; it does not come back."
+  evidence:
+    - family: speculative_hardening
+      example: "In Inventory::kept, cut the separate list of base tests and the second loop that matched each one against the work's counts; one signed count per name replaces them, still returning false when a base name cannot be read\nissue_sentence: Repeats count. This is part of the rule, not a detail: a name that is twice in the base must be twice in the work."
+      artifact: "src/config/changes.rs"
+match:
+  family: speculative_hardening
+  artifact: "src/config/changes.rs"

@@ -66,6 +66,75 @@ fn test_run_fails_checks_when_a_test_file_loses_tests() {
         );
     }
 }
+#[test]
+fn test_run_follows_tests_moved_between_files() {
+    for c in list(&data("test_moves")) {
+        let mut r = with_tests(ATM_YAML, ORIGIN, text(&c["base"]));
+        base(&r, &c["files"]);
+        r.set(
+            "FAKE_AGENT_WORK",
+            format!("{FIX_WORK}; {}", text(&c["work"])),
+        );
+        let why = text(&c["why"]);
+        followed(&r, &[&r.issue(ISSUE)], i32::from(!why.is_empty()));
+        assert_eq!(
+            r.last()["outcome"],
+            if why.is_empty() { "passed" } else { "failed" },
+            "{}",
+            text(&c["name"])
+        );
+        if !why.is_empty() {
+            check_reason(&last_report(&r), why)
+        }
+    }
+}
+#[test]
+fn test_run_moved_subtests_keep_their_full_names() {
+    let subtests = "package b\nfunc TestB(t *testing.T) {}\nfunc TestA(t *testing.T) {\n\tt.Run(\"\", func(t *testing.T) {})\n\tt.Run(`raw`, func(t *testing.T) {})\n\tt.Run(\"twice\", func(t *testing.T) {})\n\tt.Run(\"twice\", func(t *testing.T) {})\n}\n";
+    let moved = "{ echo 'package b'; sed '1,2d' b_test.go; } > c_test.go; sed '3,$d' b_test.go > b; mv b b_test.go";
+    change(subtests, moved, ISSUE, "");
+    change(
+        subtests,
+        &format!(
+            "{moved}; sed 's/\"twice\"/\"once\"/' c_test.go | sed '6s/once/twice/' > b; mv b c_test.go"
+        ),
+        ISSUE,
+        "the test file b_test.go loses tests: 6 before, 1 after",
+    );
+    for (body, work) in [
+        // A subtest under another test.
+        (
+            "package b\nfunc TestA(t *testing.T) { t.Run(\"case\", func(t *testing.T) {}) }\nfunc TestB(t *testing.T) {}\n",
+            "printf 'package b\nfunc TestA(t *testing.T) {}\n' > b_test.go; printf 'package b\nfunc TestB(t *testing.T) { t.Run(\"case\", func(t *testing.T) {}) }\n' > c_test.go",
+        ),
+        // A helper's subtest with the name of a deleted function.
+        (
+            "package b\nfunc TestA(t *testing.T) {}\nfunc TestB(t *testing.T) {}\nfunc TestC(t *testing.T) {}\n",
+            "printf 'package b\nfunc TestB(t *testing.T) {}\n' > b_test.go; printf 'package b\nfunc TestC(t *testing.T) {}\nfunc helper(t *testing.T) { t.Run(\"TestA\", func(t *testing.T) {}) }\n' > c_test.go",
+        ),
+        // A subtest under a computed name.
+        (
+            "package b\nfunc TestA(t *testing.T) {}\nfunc TestB(t *testing.T) { t.Run(\"/x\", func(t *testing.T) {}) }\n",
+            "printf 'package b\nfunc TestA(t *testing.T) {}\n' > b_test.go; printf 'package b\nfunc TestB(t *testing.T) { t.Run(name, func(t *testing.T) { t.Run(\"x\", func(t *testing.T) {}) }) }\n' > c_test.go",
+        ),
+    ] {
+        change(
+            body,
+            work,
+            ISSUE,
+            "the test file b_test.go loses tests: 3 before, 1 after",
+        )
+    }
+}
+#[test]
+fn test_run_moved_test_and_a_named_removal_still_stop() {
+    change(
+        "package b\nfunc TestA(t *testing.T) {}\nfunc TestB(t *testing.T) {}\nfunc TestC(t *testing.T) {}\n",
+        "printf 'package b\nfunc TestC(t *testing.T) {}\n' > b_test.go; printf 'package b\nfunc TestB(t *testing.T) {}\n' > c_test.go",
+        "# Retry\nType: fix\nRemove TestA.\n",
+        "the test file b_test.go loses tests: 2 before, 1 after",
+    )
+}
 fn delivery_question(r: &Repo) -> (PathBuf, String) {
     question(
         r,
@@ -173,7 +242,7 @@ fn test_run_helper_cut_after_rename_preserves_test_requirement() {
 #[test]
 fn test_run_accepted_test_cuts_survive_repair_and_resume() {
     let cases = data("accepted_test_cuts");
-    assert_eq!(list(&cases).len(), 9);
+    assert_eq!(list(&cases).len(), 12);
     for c in list(&cases) {
         let initial = text(&c["initial"]);
         let repair = text(&c["repair"]);
@@ -198,6 +267,7 @@ fn test_run_accepted_test_cuts_survive_repair_and_resume() {
             "local",
             text(&data("inventory")["accepted"]),
         );
+        base(&r, &c["files"]);
         let ready = r.tmp.join("ready");
         let delivered = r.tmp.join("delivered");
         r.set("ATM_TEST_READY", &ready);

@@ -79,5 +79,8 @@
     "repair": "sed '/survivor/d' b_test.go \u003e b; mv b b_test.go",
     "resume": true,
     "why": "4 before, 3 after"
-  }
+  },
+  {"cut": "", "delivery": "", "files": {"b_test.go": "package b\nfunc TestA(t *testing.T) {}\nfunc TestB(t *testing.T) {}\n// cut me\n"}, "initial": "printf 'package b\\nfunc TestA(t *testing.T) {}\\n' > c_test.go; sed '/TestA/d' b_test.go > b; mv b b_test.go", "name": "moved test and a cut without tests, repaired", "repair": "", "resume": false, "why": ""},
+  {"cut": "", "delivery": "", "files": {"b_test.go": "package b\nfunc TestA(t *testing.T) {}\nfunc TestB(t *testing.T) {}\n// cut me\n"}, "initial": "printf 'package b\\nfunc TestA(t *testing.T) {}\\n' > c_test.go; sed '/TestA/d' b_test.go > b; mv b b_test.go", "name": "moved test and a cut without tests, resumed", "repair": "", "resume": true, "why": ""},
+  {"cut": "", "delivery": "", "files": {"b_test.go": "package b\nfunc TestA(t *testing.T) {}\nfunc TestB(t *testing.T) {}\n// cut me\n"}, "initial": "printf 'package b\\nfunc TestA(t *testing.T) {}\\n' > c_test.go; sed '/TestA/d' b_test.go > b; mv b b_test.go", "name": "moved test deleted after an accepted cut", "repair": "rm c_test.go", "resume": true, "why": "2 before, 1 after"}
 ]

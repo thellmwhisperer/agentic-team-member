@@ -53,7 +53,7 @@ Delivery failure waits for the launcher's answer; see [Checks](#checks).
 | Clone | Clones the repository at the commit checked by preflight, or the saved base commit on resume into `.atm/clones/`, runs `install` | The ref, the clone or `install` fails |
 | Contract | Writes `brief.md`, the agent's contract | The brief cannot be written |
 | Agent | Runs the coding agent in the clone on the brief | It fails to complete successfully, times out or writes to a destination disallowed by `sandbox.write_allowed`. A missing or invalid report does not fail it: see [Rejected reports](#rejected-reports) |
-| Checks | Prepares the clone, rejects work with no changes, validates the reported test file, then runs install, test, optional e2e, typecheck and lint; see [Checks](#checks) | Cleanup fails, there are no changes from the base commit, a changed Go test file loses tests, the reported test file is invalid, a command fails, or HEAD moves |
+| Checks | Prepares the clone, rejects work with no changes, validates the reported test file, then runs install, test, optional e2e, typecheck and lint; see [Checks](#checks) | Cleanup fails, there are no changes from the base commit, the [lost-test guard](#checks) fails, the reported test file is invalid, a command fails, or HEAD moves |
 | Slop detector | Lets a model cut the diff; keeps the cut only if every check still passes | Its agent fails, fails [report validation](#rejected-reports), or anything commits |
 | Delivery | Commits the work on a branch and runs the `delivery` command | The branch or the command fails. Skipped when `delivery` is empty or `atm run --skip delivery` is used |
 
@@ -304,7 +304,13 @@ turn asks the launcher. Other rows ask at once.
 Before `install`, Checks track changed Go test files matching
 `test_patterns` from the run's original base commit through the current work,
 including file renames. They count `func Test...` declarations and `t.Run`
-subtests, including nested subtests. If the count falls, Checks fails and names
+subtests, including nested subtests. A test moved to another changed test file
+is not lost: when every test name the changed files had in the base commit is
+still in one of them, this check passes, whatever file holds each test.
+Repeats count: a name that is twice in the base must be twice in the work. A
+subtest's name includes the tests around it. If a name is missing, or a name of
+the base cannot be read because it is computed or has an escape ATM cannot
+decode, each file's count decides. If the count falls, Checks fails and names
 the original file and its required and current counts in the reason. A test or
 subtest that the issue explicitly names for removal is exempt, along with its
 nested subtests. Other mentions of a test do not authorize its removal.
