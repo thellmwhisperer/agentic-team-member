@@ -336,8 +336,9 @@ fn test_native_writes_keep_paths_with_spaces() {
                 json!({"type":"tool_execution_start","toolName":"edit","args":{"path":path}}),
             ),
         ] {
+            let mut kept = guard::Kept::new(&call(&cfg(h), root));
             assert_eq!(
-                !guard::check(&call(&cfg(h), root), &ev, None).is_empty(),
+                !guard::check(&call(&cfg(h), root), &ev, None, &mut kept).is_empty(),
                 external,
                 "{h} {path}"
             )
@@ -349,6 +350,7 @@ fn shell_writes(cmd: &str) -> String {
         &call(&cfg("codex"), "/workspace/clone with spaces"),
         &json!({"item":{"type":"command_execution","command":cmd}}),
         None,
+        &mut Default::default(),
     )
 }
 #[test]
@@ -359,6 +361,98 @@ fn test_shell_writes_keep_escaped_clone_path() {
     ] {
         assert_eq!(shell_writes(cmd), "")
     }
+}
+#[test]
+fn test_relative_shell_writes_start_where_the_command_is() {
+    // The clone has one folder above it before the root.
+    for (cmd, leaves) in [
+        ("echo x > ../out", true),
+        ("echo x > sub/../../out", true),
+        ("cd sub && echo x > ../out", false),
+        ("cd sub && echo x > ../../out", true),
+        ("cd sub/deep && cd .. && echo x > ../../out", true),
+        ("command cd .. && echo x > out", true),
+        ("cd -P -- .. && echo x > out", true),
+        ("pushd .. && popd && echo x > out", false),
+        ("cd - && echo x > ../out", false),
+        ("cd sub/$name && echo x > ../../../out", false),
+        // A redirection opens before its own command moves the shell.
+        ("cd sub > ../out", true),
+        ("{ cd sub; make; } > ../out", true),
+        ("cd sub && cat <<X > ../out\nx\nX", false),
+        ("cat > a <<X && cd sub\nx\nX\necho x > ../out", false),
+        ("cd sub && cd .. > ../out", false),
+        ("cd sub && cd .. > log; echo x > ../out", true),
+        ("cd sub; cd .. && false || echo x > ../out", false),
+        // These do not move the shell that goes on.
+        ("(cd sub); echo x > ../out", true),
+        ("make $(cd sub); echo x > ../out", true),
+        ("cat <(cd sub); echo x > ../out", true),
+        ("cd sub | cat; echo x > ../out", true),
+        ("cd sub & echo x > ../out", true),
+        ("bash -c 'cd sub'; echo x > ../out", true),
+        ("go() { cd sub; }; echo x > ../out", true),
+        ("cd sub || cd /; echo x > ../out", false),
+        ("bash -c 'cd sub && echo x > ../out'", false),
+        ("cd sub && bash -c 'echo x > ../../out'", true),
+        // A descriptor is a number, a file may be named like one.
+        ("cd / && make 2>&1", false),
+        ("cd / && make 3>&1-", false),
+        ("cd / && make > 1", true),
+        ("cd / && make >& log", true),
+        // Options and their values are not paths.
+        ("cd / && touch -t 202601010000 $PWD/a", false),
+        ("cd / && truncate -s 0 $PWD/a", false),
+        ("cd / && mkdir -m 700 $PWD/a", false),
+        ("rm -- ../out", true),
+        ("cd / && rm -- -x", true),
+        ("tee -a ../out", true),
+        // The destination and the names a command takes away.
+        ("cp -r ../in sub", false),
+        ("cp -t sub ../in", false),
+        ("cp in ../out -v", true),
+        ("mv ../in sub", true),
+        ("mv -t ../out in", true),
+        ("mv -t sub ../in", true),
+        ("ln -s ../in", false),
+        ("ln -s ../in ../out", true),
+        ("rsync -t ../in/ sub/", false),
+        ("curl -o ../out file:in", true),
+        ("sed -i s/a/b/ ../out", true),
+        ("sed -n s/a/b/ ../in", false),
+        ("perl -pi -e s/a/b/ ../out", true),
+        ("perl -Ilib -ne print ../in", false),
+    ] {
+        assert_eq!(!shell_writes(cmd).is_empty(), leaves, "{cmd}")
+    }
+    // Two calls in one message: only Claude's second one starts in `sub/deep`.
+    for (h, leaves) in [("claude", false), ("pi", true)] {
+        let calls = ["cd sub/deep", "echo x > ../out"].map(
+            |cmd| json!({"type":"toolCall","id":"c1","name":"bash","arguments":{"command":cmd}}),
+        );
+        let ev = json!({"type":"message_end","message":{"role":"assistant","content":calls}});
+        let cfg = cfg(h);
+        let c = call(&cfg, "/workspace/clone");
+        let why = guard::check(&c, &ev, None, &mut guard::Kept::new(&c));
+        assert_eq!(!why.is_empty(), leaves, "{h}")
+    }
+}
+#[test]
+fn test_a_clone_under_a_link_is_the_folder_it_names() {
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join(".scratch")
+        .join(process::marker());
+    fs::create_dir_all(dir.join("real")).unwrap();
+    std::os::unix::fs::symlink("real", dir.join("clone")).unwrap();
+    let cfg = cfg("codex");
+    for (path, leaves) in [("clone/a", false), ("real/a", false), ("other/a", true)] {
+        let ev = json!({"item":{"type":"file_change","changes":[{"path":dir.join(path)}]}});
+        let clone = dir.join("clone");
+        let c = call(&cfg, clone.to_str().unwrap());
+        let why = guard::check(&c, &ev, None, &mut Default::default());
+        assert_eq!(!why.is_empty(), leaves, "{path}")
+    }
+    fs::remove_dir_all(dir).unwrap();
 }
 #[test]
 fn test_shell_writes_concurrent() {

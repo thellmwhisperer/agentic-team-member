@@ -284,6 +284,7 @@ With `harnesses.acp_permissions: by_path` and `sandbox.write_allowed: [clone, sc
 first `allow_once` option when every location and raw-input path is inside
 the clone or the worker's scratch directory and commands write only there.
 Path values are taken whole. Relative values resolve against the clone.
+An edit through a link that leaves the clone is outside; a read is not.
 With `any`, file edits may name any location and command output destinations
 are unrestricted. Other requested paths still have to be in the clone or scratch.
 When the policy rejects a request, ATM selects the first `reject_once` option.

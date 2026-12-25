@@ -16,12 +16,14 @@ fn writes(name: &str) -> bool {
 fn changes(name: &str) -> bool {
     writes(name) || matches!(name, "file_change" | "delete" | "move")
 }
-fn paths<'a>(input: &'a Value, writing: bool, out: &mut Vec<&'a str>) {
+/// A string whose key names no path is a note or a piece of text. It only
+/// counts when it cannot be read as relative to a folder.
+fn paths<'a>(input: &'a Value, writing: bool, named: bool, out: &mut Vec<&'a str>) {
     match input {
-        Value::String(v) => out.push(v),
+        Value::String(v) if named || v.starts_with(['/', '~']) || drive(v) => out.push(v),
         Value::Array(a) => {
             for v in a {
-                paths(v, writing, out)
+                paths(v, writing, named, out)
             }
         }
         Value::Object(o) => {
@@ -43,7 +45,8 @@ fn paths<'a>(input: &'a Value, writing: bool, out: &mut Vec<&'a str>) {
                 {
                     continue;
                 }
-                paths(&o[k], writing, out)
+                let named = k.to_ascii_lowercase().contains("path");
+                paths(&o[k], writing, named, out)
             }
         }
         _ => {}
@@ -60,47 +63,135 @@ fn clean(p: &Path) -> PathBuf {
     }
     clean
 }
-fn allowed(p: &Path, call: &Call) -> bool {
-    p.starts_with(call.clone)
-        || !call.scratch.as_os_str().is_empty() && p.starts_with(&call.scratch)
+fn allowed(p: &Path, clone: &Path, scratch: &Path) -> bool {
+    p.starts_with(clone) || !scratch.as_os_str().is_empty() && p.starts_with(scratch)
 }
-fn outside(path: &str, call: &Call) -> bool {
-    if path.as_bytes().get(1..3) == Some(b":/") && path.as_bytes()[0].is_ascii_alphabetic() {
-        return true;
+fn drive(path: &str) -> bool {
+    path.as_bytes().get(1..3) == Some(b":/") && path.as_bytes()[0].is_ascii_alphabetic()
+}
+/// The folder a command is in, or `None` when the log does not tell it.
+type Folder = Option<PathBuf>;
+fn start(call: &Call) -> Folder {
+    Some(call.clone.into())
+}
+/// The path a call names from its folder. `None` when that depends on a value
+/// the log does not have, which `word` leaves as `$`.
+fn place(folder: &Folder, path: &str) -> Folder {
+    if drive(path) {
+        return Some(Path::new("/").join(path));
     }
-    let home;
-    let path = if path == "~" || path.starts_with("~/") {
-        let Ok(root) = std::env::var("HOME") else {
-            return true;
-        };
-        if root.is_empty() {
-            return true;
-        }
-        home = format!("{}{}", root, &path[1..]);
-        &home
-    } else {
-        path
+    if path == "~" || path.starts_with("~/") {
+        let home = std::env::var("HOME").unwrap_or_default();
+        return Some(format!("{home}/{}", &path[1..]).into());
+    }
+    if path.starts_with('/') {
+        return Some(path.into());
+    }
+    let whole = folder.as_ref()?.join(path);
+    let unknown = path.starts_with('$')
+        || whole
+            .components()
+            .skip_while(|c| !c.as_os_str().to_string_lossy().contains('$'))
+            .any(|c| c == std::path::Component::ParentDir);
+    (!unknown).then_some(whole)
+}
+/// Follow every link of the part of a path that exists. Names that do not
+/// exist yet stay as written.
+fn resolve(path: &Path) -> PathBuf {
+    let names = |p: &Path| {
+        let names = p.components().rev().map(|c| c.as_os_str().to_owned());
+        names.filter(|c| c != ".").collect::<Vec<_>>()
     };
-    let p = clean(Path::new(path));
-    p.is_absolute()
-        && !matches!(shown(&p), "/dev/null" | "/dev/stdout" | "/dev/stderr")
-        && !allowed(&p, call)
+    let mut left = names(path);
+    let mut real = PathBuf::new();
+    let mut links = 0;
+    while let Some(name) = left.pop() {
+        if name == ".." {
+            real.pop();
+            continue;
+        }
+        real.push(name);
+        // A loop of links has no end: stop where Linux does.
+        if links < 40
+            && let Ok(target) = real.read_link()
+        {
+            links += 1;
+            real.pop();
+            left.extend(names(&target));
+        }
+    }
+    real
+}
+/// `follow` is false for a call that changes the last name itself, such as
+/// `rm` of a link, and not what it points to.
+fn outside(p: &Path, follow: bool, call: &Call) -> bool {
+    let real = match (p.parent(), p.file_name()) {
+        (Some(parent), Some(name)) if !follow => resolve(parent).join(name),
+        _ => resolve(p),
+    };
+    let device = |p: &Path| matches!(shown(p), "/dev/null" | "/dev/stdout" | "/dev/stderr");
+    !device(&clean(p))
+        && !device(&real)
+        && !allowed(&real, &resolve(call.clone), &resolve(&call.scratch))
+}
+fn leaves(call: &Call, folder: &Folder, name: &str, path: &str) -> bool {
+    place(folder, path).is_some_and(|p| outside(&p, name != "delete", call))
 }
 fn reach(call: &Call, name: &str, cmd: &str, ps: &[&str]) -> String {
+    reach_from(call, &mut start(call), name, cmd, ps)
+}
+fn reach_from(call: &Call, folder: &mut Folder, name: &str, cmd: &str, ps: &[&str]) -> String {
     let reason = if !cmd.is_empty() {
-        if !shell_writes(cmd).iter().any(|d| outside(d, call)) {
+        let writes = shell_writes(cmd, folder);
+        if !writes.iter().any(|(p, follow)| outside(p, *follow, call)) {
             return String::new();
         }
         cmd.to_owned()
     } else {
-        if !changes(name) || !ps.iter().any(|d| outside(d, call)) {
+        if !changes(name) || !ps.iter().any(|d| leaves(call, folder, name, d)) {
             return String::new();
         }
         ps.join(" ")
     };
     format!("{name} {}", reason.chars().take(200).collect::<String>())
 }
+/// Claude's shell keeps its folder from one call to the next, unless the call
+/// fails or ends outside the clone.
+#[derive(Default)]
+pub struct Kept {
+    folder: Folder,
+    calls: Vec<(String, Folder)>,
+}
+impl Kept {
+    pub fn new(call: &Call) -> Self {
+        Self {
+            folder: start(call),
+            calls: Vec::new(),
+        }
+    }
+    fn tool(&mut self, call: &Call, id: &str, name: &str, input: &Value) -> String {
+        self.calls.push((id.into(), self.folder.clone()));
+        let reason = tool_from(call, &mut self.folder, name, input);
+        if let Some(folder) = &self.folder {
+            let real = resolve(folder);
+            self.folder = if real.starts_with(resolve(call.clone)) {
+                Some(real)
+            } else {
+                start(call)
+            };
+        }
+        reason
+    }
+    fn failed(&mut self, id: &str) {
+        if let Some(i) = self.calls.iter().position(|c| c.0 == id) {
+            self.folder = self.calls.drain(i..).next().unwrap().1
+        }
+    }
+}
 fn tool(call: &Call, name: &str, input: &Value) -> String {
+    tool_from(call, &mut start(call), name, input)
+}
+fn tool_from(call: &Call, folder: &mut Folder, name: &str, input: &Value) -> String {
     let mut ps = Vec::new();
     let command = if name.eq_ignore_ascii_case("bash") || name.eq_ignore_ascii_case("shell") {
         s(&input["command"])
@@ -108,9 +199,9 @@ fn tool(call: &Call, name: &str, input: &Value) -> String {
         ""
     };
     if changes(name) {
-        paths(input, writes(name), &mut ps)
+        paths(input, writes(name), false, &mut ps)
     }
-    reach(call, name, command, &ps)
+    reach_from(call, folder, name, command, &ps)
 }
 fn commands(u: &Value) -> Vec<&str> {
     let mut list = arr(&u["content"])
@@ -130,7 +221,7 @@ pub fn agy_path(u: &Value) -> &str {
     }
     first(&[s(&p["Path"]), s(&p["TargetFile"]), s(&p["AbsolutePath"])])
 }
-pub fn check(call: &Call, e: &Value, cursor: Option<(&str, &Value)>) -> String {
+pub fn check(call: &Call, e: &Value, cursor: Option<(&str, &Value)>, kept: &mut Kept) -> String {
     match (call.harness, s(&e["type"])) {
         ("cursor", "tool_call") => {
             cursor.map_or_else(String::new, |(name, v)| tool(call, name, &v["args"]))
@@ -186,15 +277,25 @@ pub fn check(call: &Call, e: &Value, cursor: Option<(&str, &Value)>) -> String {
                 .find(|r| !r.is_empty())
                 .unwrap_or_default()
         }
+        ("claude", "user") => {
+            for b in arr(&e["message"]["content"]) {
+                if b["is_error"] == true {
+                    kept.failed(s(&b["tool_use_id"]))
+                }
+            }
+            String::new()
+        }
         (_, "assistant" | "message_end") => arr(&e["message"]["content"])
             .iter()
             .filter(|b| matches!(s(&b["type"]), "tool_use" | "toolCall"))
             .map(|b| {
-                tool(
-                    call,
-                    s(&b["name"]),
-                    b.get("input").unwrap_or(&b["arguments"]),
-                )
+                let name = s(&b["name"]);
+                let input = b.get("input").unwrap_or(&b["arguments"]);
+                if call.harness == "claude" {
+                    kept.tool(call, s(&b["id"]), name, input)
+                } else {
+                    tool(call, name, input)
+                }
             })
             .find(|r| !r.is_empty())
             .unwrap_or_default(),
@@ -203,7 +304,8 @@ pub fn check(call: &Call, e: &Value, cursor: Option<(&str, &Value)>) -> String {
 }
 fn inside(call: &Call, u: &Value) -> bool {
     let restricted = call.cfg["sandbox"]["write_allowed"].is_array();
-    if !restricted && changes(s(&u["kind"])) {
+    let kind = s(&u["kind"]);
+    if !restricted && changes(kind) {
         return true;
     }
     let mut paths = arr(&u["locations"])
@@ -218,13 +320,13 @@ fn inside(call: &Call, u: &Value) -> bool {
             }
         }
     }
-    paths
-        .iter()
-        .all(|p| allowed(&clean(&call.clone.join(p)), call))
-        && (!restricted
-            || commands(u)
-                .iter()
-                .all(|cmd| reach(call, "", cmd, &[]).is_empty()))
+    paths.iter().all(|p| {
+        allowed(&clean(&call.clone.join(p)), call.clone, &call.scratch)
+            && !(changes(kind) && leaves(call, &start(call), kind, p))
+    }) && (!restricted
+        || commands(u)
+            .iter()
+            .all(|cmd| reach(call, "", cmd, &[]).is_empty()))
 }
 pub fn permit(call: &Call, params: &Value) -> Value {
     let mut kind = s(&call.cfg["harnesses"]["acp_permissions"]);
@@ -256,60 +358,44 @@ fn flagged(words: &[String], flags: &[&str], dest: &mut Vec<String>) {
         }
     }
 }
-fn command(words: &[String], dest: &mut Vec<String>) {
-    let Some(exe) = words.first() else { return };
-    match exe.rsplit('/').next().unwrap() {
-        "command" | "exec" | "env" => {
-            for i in 1..words.len() {
-                command(&words[i..], dest)
-            }
+/// The words of a command that name files: neither options nor their values.
+fn operands(exe: &str, words: &[String]) -> Vec<String> {
+    let mut names = Vec::new();
+    let mut words = words.iter();
+    while let Some(w) = words.next() {
+        if w == "--" {
+            names.extend(words.by_ref().cloned())
+        } else if !w.starts_with('-') {
+            names.push(w.clone())
+        } else if matches!(
+            (exe, w.as_str()),
+            ("touch", "-d" | "-r" | "-t")
+                | ("truncate", "-r" | "-s")
+                | ("mkdir" | "install", "-m")
+                | (
+                    "cp" | "install" | "ln" | "mv",
+                    "-S" | "-t" | "--target-directory"
+                )
+        ) {
+            words.next();
         }
-        "sh" | "bash" | "zsh" => {
-            for arg in &words[1..] {
-                dest.extend(shell_writes(arg))
-            }
-        }
-        "tee" | "touch" | "mkdir" | "rm" | "rmdir" | "mv" | "truncate" | "unlink" => {
-            dest.extend_from_slice(&words[1..])
-        }
-        "cp" | "ln" | "install" | "rsync" => {
-            if !exe.ends_with("rsync") {
-                flagged(words, &["-t", "--target-directory"], dest)
-            }
-            dest.push(words.last().unwrap().clone());
-        }
-        "curl" | "wget" => flagged(words, &["-o", "-O"], dest),
-        "sed" | "perl" => {
-            let mut operands = Vec::new();
-            let mut inplace = false;
-            let mut script = false;
-            let mut args = words[1..].iter();
-            while let Some(w) = args.next() {
-                if let Some(flag) = ["-e", "-f", "--expression", "--file"]
-                    .iter()
-                    .find(|f| w.starts_with(**f))
-                {
-                    script = true;
-                    if w == flag {
-                        args.next();
-                    }
-                } else if w.starts_with('-') {
-                    inplace |=
-                        w.starts_with("--in-place") || (!w.starts_with("--") && w.contains('i'));
-                } else if !w.is_empty() {
-                    operands.push(w.clone())
-                }
-            }
-            if inplace {
-                dest.extend(operands.into_iter().skip(usize::from(!script)))
-            }
-        }
-        _ => {}
     }
+    names
+}
+
+/// Reads a command as its shell would, to know in which folder each part runs.
+struct Shell<'a> {
+    src: &'a str,
+    folder: Folder,
+    /// The folder where the last command of the last `a && b` read started.
+    last: Folder,
+    /// Each destination, and whether a link in its last name is followed.
+    writes: Vec<(PathBuf, bool)>,
 }
 /// Collect shell destinations without executing substitutions. Handles
 /// redirections inside process substitutions separately from their outer word.
-fn shell_writes(cmd: &str) -> Vec<String> {
+/// Leaves in `folder` the one the command ends in.
+fn shell_writes(cmd: &str, folder: &mut Folder) -> Vec<(PathBuf, bool)> {
     let mut parser = tree_sitter::Parser::new();
     parser
         .set_language(&tree_sitter_bash::LANGUAGE.into())
@@ -319,40 +405,219 @@ fn shell_writes(cmd: &str) -> Vec<String> {
     };
     let root = tree.root_node();
     if root.has_error() {
+        if cmd.contains("cd ") {
+            *folder = None
+        }
         return Vec::new();
     }
-    let mut dest = Vec::new();
-    visit(root, cmd, &mut dest);
-    dest
+    let mut shell = Shell {
+        src: cmd,
+        folder: folder.take(),
+        last: None,
+        writes: Vec::new(),
+    };
+    shell.visit(root);
+    *folder = shell.folder;
+    shell.writes
 }
 
-fn visit(node: tree_sitter::Node<'_>, src: &str, dest: &mut Vec<String>) {
-    let mut cursor = node.walk();
-    match node.kind() {
-        "file_redirect" => {
-            if node
-                .children(&mut cursor)
-                .any(|c| matches!(c.kind(), ">" | ">>" | ">|" | "<>" | "&>" | "&>>" | ">&"))
-                && let Some(path) = node.child_by_field_name("destination")
-            {
-                dest.push(word(path, src))
-            }
-        }
-        "command" => {
-            let mut words = Vec::new();
-            if let Some(name) = node.child_by_field_name("name") {
-                words.push(word(name, src))
-            }
-            words.extend(
-                node.children_by_field_name("argument", &mut cursor)
-                    .map(|v| word(v, src)),
-            );
-            command(&words, dest);
-        }
-        _ => {}
+impl Shell<'_> {
+    fn write(&mut self, path: &str, follow: bool) {
+        self.writes
+            .extend(place(&self.folder, path).map(|p| (p, follow)))
     }
-    for child in node.named_children(&mut cursor) {
-        visit(child, src, dest)
+    fn command(&mut self, words: &[String]) {
+        let Some(exe) = words.first() else { return };
+        let exe = exe.rsplit('/').next().unwrap();
+        match exe {
+            "command" | "exec" | "env" => {
+                for i in 1..words.len() {
+                    self.command(&words[i..])
+                }
+            }
+            "sh" | "bash" | "zsh" => {
+                for arg in &words[1..] {
+                    self.writes
+                        .extend(shell_writes(arg, &mut self.folder.clone()))
+                }
+            }
+            "tee" | "touch" | "truncate" | "mkdir" | "rm" | "rmdir" | "unlink" => {
+                let follow = matches!(exe, "tee" | "touch" | "truncate");
+                for name in operands(exe, &words[1..]) {
+                    self.write(&name, follow)
+                }
+            }
+            "cp" | "ln" | "install" | "rsync" | "mv" => {
+                let mut into = Vec::new();
+                if exe != "rsync" {
+                    flagged(words, &["-t", "--target-directory"], &mut into)
+                }
+                let mut names = operands(exe, &words[1..]);
+                if into.is_empty()
+                    && let Some(last) = names.pop()
+                {
+                    // `ln` with one name puts the link in the folder it runs in.
+                    let alone = exe == "ln" && names.is_empty();
+                    let last = match Path::new(&last).file_name() {
+                        Some(name) if alone => name.to_string_lossy().into_owned(),
+                        _ => last,
+                    };
+                    let follow = match exe {
+                        "ln" => false,
+                        "mv" => place(&self.folder, &last).is_some_and(|p| p.is_dir()),
+                        _ => true,
+                    };
+                    self.write(&last, follow)
+                }
+                for dir in into {
+                    self.write(&dir, true)
+                }
+                if exe == "mv" {
+                    for name in names {
+                        self.write(&name, false)
+                    }
+                }
+            }
+            "curl" | "wget" => {
+                let mut files = Vec::new();
+                flagged(words, &["-o", "-O"], &mut files);
+                for file in files.iter().filter(|f| *f != "-") {
+                    self.write(file, true)
+                }
+            }
+            "sed" | "perl" => {
+                let mut operands = Vec::new();
+                let mut inplace = false;
+                let mut script = false;
+                let mut args = words[1..].iter();
+                while let Some(w) = args.next() {
+                    if let Some(flag) = ["-e", "-f", "--expression", "--file"]
+                        .iter()
+                        .find(|f| w.starts_with(**f))
+                    {
+                        script = true;
+                        if w == flag {
+                            args.next();
+                        }
+                    } else if w.starts_with('-') {
+                        // The letters after Perl's -I, -M and -m are a name.
+                        let named = ["-I", "-M", "-m"].iter().any(|f| w.starts_with(f));
+                        inplace |= w.starts_with("--in-place")
+                            || (!w.starts_with("--") && !named && w.contains('i'));
+                    } else if !w.is_empty() {
+                        operands.push(w.clone())
+                    }
+                }
+                if inplace {
+                    // Both write a new file in place of the old name.
+                    for name in operands.iter().skip(usize::from(!script)) {
+                        self.write(name, false)
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    /// Follow a command that moves the shell to another folder.
+    fn enter(&mut self, words: &[String]) {
+        let words = &words[usize::from(words.first().is_some_and(|w| w == "command"))..];
+        let Some(exe) = words.first() else { return };
+        if !matches!(exe.as_str(), "cd" | "pushd" | "popd") {
+            return;
+        }
+        let mut args = words[1..]
+            .iter()
+            .skip_while(|w| w.starts_with('-') && *w != "-");
+        let dir = match (exe.as_str(), args.next().map(String::as_str)) {
+            ("cd", None) => "~",
+            // The folder they return to is not in the command.
+            ("popd", _) | (_, None | Some("-")) => "$",
+            (_, Some(dir)) => dir,
+        };
+        self.folder = place(&self.folder, dir).map(|p| clean(&p));
+    }
+    fn visit(&mut self, node: tree_sitter::Node<'_>) {
+        let kind = node.kind();
+        let before = self.folder.clone();
+        let mut children = node.children(&mut node.walk()).collect::<Vec<_>>();
+        // The grammar hangs from the whole of `a && b > file` the redirection
+        // of `b`. Any other redirection opens before its command runs.
+        let body = node.child_by_field_name("body");
+        let of_last = body.is_some_and(|b| b.kind() == "list");
+        if !of_last {
+            children.sort_by_key(|c| c.kind() != "file_redirect")
+        }
+        for (i, child) in children.iter().enumerate() {
+            let at = self.folder.clone();
+            let part = child.kind();
+            let or = i > 0 && children[i - 1].kind() == "||";
+            // What ran before one of these decides whether it runs at all.
+            let branch = or || matches!(part, "elif_clause" | "else_clause" | "case_item");
+            if part == "function_definition" || branch && at != before {
+                self.folder = None
+            }
+            let from = self.folder.clone();
+            if of_last && part == "file_redirect" {
+                self.folder = self.last.clone()
+            }
+            self.visit(*child);
+            if kind == "list" {
+                self.last = from
+            }
+            // These run in a shell of their own, later, or not at all.
+            if or
+                || of_last && part == "file_redirect"
+                || kind == "pipeline"
+                || children.get(i + 1).is_some_and(|n| n.kind() == "&")
+                || matches!(
+                    part,
+                    "subshell"
+                        | "command_substitution"
+                        | "process_substitution"
+                        | "function_definition"
+                )
+            {
+                self.folder = at
+            }
+        }
+        match kind {
+            "file_redirect" => {
+                let op = |c: &&tree_sitter::Node<'_>| {
+                    matches!(c.kind(), ">" | ">>" | ">|" | "<>" | "&>" | "&>>" | ">&")
+                };
+                if let Some(op) = children.iter().find(op)
+                    && let Some(path) = node.child_by_field_name("destination")
+                {
+                    let path = word(path, self.src);
+                    // `2>&1` and `2>&1-` name an open file by its number.
+                    let number = path.trim_end_matches('-');
+                    if op.kind() != ">&" || !number.bytes().all(|b| b.is_ascii_digit()) {
+                        self.write(&path, true)
+                    }
+                }
+            }
+            "command" => {
+                let mut cursor = node.walk();
+                let args = node.children_by_field_name("argument", &mut cursor);
+                let name = node.child_by_field_name("name").into_iter();
+                let words = name
+                    .chain(args)
+                    .map(|v| word(v, self.src))
+                    .collect::<Vec<_>>();
+                self.command(&words);
+                self.enter(&words);
+            }
+            "if_statement"
+            | "while_statement"
+            | "for_statement"
+            | "c_style_for_statement"
+            | "case_statement"
+                if self.folder != before =>
+            {
+                self.folder = None
+            }
+            _ => {}
+        }
     }
 }
 
@@ -422,9 +687,9 @@ mod tests {
             "env LANG=C bash -lc 'touch /elsewhere'",
         ] {
             assert!(
-                shell_writes(command)
+                shell_writes(command, &mut Some(PathBuf::new()))
                     .iter()
-                    .any(|p| p.starts_with("/elsewhere")),
+                    .any(|(p, _)| p.starts_with("/elsewhere")),
                 "{command}"
             )
         }
@@ -440,7 +705,9 @@ mod tests {
             "sed -i -e 's/a/b/' -f /elsewhere x",
         ] {
             assert!(
-                !shell_writes(command).iter().any(|p| p.starts_with('/')),
+                !shell_writes(command, &mut Some(PathBuf::new()))
+                    .iter()
+                    .any(|(p, _)| p.starts_with("/")),
                 "{command}"
             )
         }
