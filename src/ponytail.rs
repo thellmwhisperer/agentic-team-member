@@ -460,8 +460,9 @@ pub(crate) fn tombstones(r: &Run, tree: &str, found: &[V], ev: &mut V) -> Res {
                 example += &format!("\nDeleted {path}:\n{content}");
                 artifact = rel.display().to_string();
             }
-            Err(e) => return Err(config::io_error("lstat", &r.clone.join(path), e)),
-            Ok(_) => (),
+            other => {
+                other.map_err(|e| config::io_error("cannot read", &r.clone.join(path), e))?;
+            }
         }
         let finding = &f["finding"];
         let family = s(&f["family"]);

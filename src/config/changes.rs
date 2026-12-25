@@ -244,7 +244,7 @@ fn find_tests(src: &str, removed: &HashSet<String>) -> Result<Vec<Test>, String>
     if root.has_error() {
         if src.ends_with("\nfunc") {
             return Err(format!(
-                "{}:5: expected 'IDENT', found 'EOF'",
+                "{}:5: the file ends after 'func'",
                 src.lines().count()
             ));
         }

@@ -50,11 +50,9 @@ pub fn home() -> Result<PathBuf, String> {
         .ok_or_else(|| "$HOME is not defined".to_string())
 }
 pub fn share_dir() -> Result<PathBuf, String> {
-    let exe = env::current_exe().map_err(|e| {
-        let path = env::args_os().next().unwrap_or_default();
-        io_error("lstat", Path::new(&path), e)
-    })?;
-    let path = exe.canonicalize().map_err(|e| io_error("lstat", &exe, e))?;
+    let arg = PathBuf::from(env::args_os().next().unwrap_or_default());
+    let exe = env::current_exe().map_err(|e| io_error("cannot find", &arg, e))?;
+    let path = exe.canonicalize().map_err(|e| io_error("cannot read", &exe, e))?;
     Ok(path
         .parent()
         .and_then(Path::parent)
