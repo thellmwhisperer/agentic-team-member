@@ -61,6 +61,33 @@ fn test_update_refuses_while_a_run_goes() {
     });
 }
 #[test]
+fn test_update_works_without_curl() {
+    let mut r = Repo::atm();
+    let api = fixture(false, true);
+    r.set("ATM_GITHUB_API", &api.url);
+    let target = r.install("v0.1.0 (abc1234) 2026-10-13T00:00:00Z");
+    let empty = r.tmp.join("no-curl");
+    fs::create_dir_all(&empty).unwrap();
+    let out = output(r.command(&target).arg("update").env("PATH", &empty), 0);
+    assert_eq!(stdout(&out), "atm v0.1.0 -> v0.2.0\n");
+    version(&r, &target);
+    release_texts(&target.parent().unwrap().with_file_name("share/atm"), "");
+    // The atm under test, a build and not a release, also reads the release without curl.
+    let original = fs::read(&r.bin).unwrap();
+    let out = r
+        .command(&r.bin)
+        .arg("update")
+        .env("PATH", &empty)
+        .output()
+        .unwrap();
+    assert!(!out.status.success());
+    contains(
+        &stderr(&out),
+        "and the latest release is v0.2.0: install it with install.sh",
+    );
+    assert_eq!(fs::read(&r.bin).unwrap(), original);
+}
+#[test]
 fn test_install_sh_installs_the_latest_release() {
     let r = Repo::atm();
     let api = fixture(false, true);
