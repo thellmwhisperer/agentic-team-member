@@ -335,7 +335,7 @@ fn names(failure: &str, path: &str) -> bool {
 // First put back the files named by the failure. If there are none, try
 // removing one file at a time, always restoring that file before the next try.
 fn undo(r: &mut Run, ev: &mut V, review: &Review, undone: &mut Rejections) -> Res<String> {
-    let cut = checks::Tree::capture(&r.clone)?;
+    let cut = checks::Tree::capture(&r.clone, true)?;
     let mut left = r.before.changed(&cut);
     let limit = (r.cfg["ponytail"]["max_rechecks"].as_u64().unwrap_or(2) as usize)
         .saturating_mul(left.len())
@@ -571,7 +571,7 @@ pub(crate) fn apply(r: &mut Run, ev: &mut V, review: Review, text: &str) -> Res 
         result?;
     } else {
         ev["reason"] = json!(why);
-        let current = checks::Tree::capture(&r.clone)?;
+        let current = checks::Tree::capture(&r.clone, false)?;
         for path in r.before.changed(&current) {
             rejected.entry(path).or_insert_with(|| why.clone());
         }

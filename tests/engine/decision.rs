@@ -1014,3 +1014,142 @@ fn test_checks_after_a_fix_turn_rebuild_by_the_time_of_a_stamp_or_a_directory() 
         assert_eq!(read(&tested), "fixed\nsecond\n", "{turn}");
     }
 }
+// The issue gives this test word for word, with a borrow Clippy finds needless.
+#[allow(clippy::needless_borrows_for_generic_args)]
+#[cfg(target_os = "linux")]
+#[test]
+fn test_serve_does_not_hold_the_ignored_files_in_memory() {
+    let mut r = decision_repo(&config(&[
+        ("test", r#"sh "$FILL"; sh a_test.sh"#),
+        ("typecheck", UNTIL),
+        ("delivery", r#"sh "$PEAK""#),
+    ]));
+    commit(&r, ".gitignore", "cache/\n");
+    let fill = r.tmp.join("fill.sh");
+    fs::write(&fill, "mkdir -p cache; for i in $(seq 200); do test -e cache/$i || head -c 1000000 /dev/zero > cache/$i; done\n").unwrap();
+    r.set("FILL", &fill);
+    // Delivery writes the peak memory of its own `atm serve`, found among its parents.
+    let peak = r.tmp.join("peak.sh");
+    fs::write(
+        &peak,
+        r#"p=$$
+until tr '\0' ' ' < /proc/$p/cmdline | grep -q ' serve'; do
+  p=$(awk '/^PPid/{print $2}' /proc/$p/status)
+  test "$p" -gt 1 || exit 1
+done
+awk '/^VmHWM/{print $2}' /proc/$p/status > "$ATM_TEST_OUT"
+"#,
+    )
+    .unwrap();
+    r.set("PEAK", &peak);
+    // The fix turn changes one ignored file, so Checks has something to put back.
+    r.set(
+        "FAKE_AGENT_WORK",
+        format!("test ! -f first-turn || echo agent > cache/1; {}", turns()),
+    );
+    let (_, id) = ask(&r);
+    answer(&r, &id, "fix", 0);
+    let kb: u64 = read(&r.tmp.join("delivered")).trim().parse().unwrap();
+    assert!(
+        kb < 100_000,
+        "atm serve peaked at {kb} kB with 200 MB of ignored files"
+    );
+}
+#[cfg(target_os = "linux")]
+#[test]
+fn test_serve_does_not_hold_the_ignored_files_in_memory_in_ponytail() {
+    // `atm serve` starts the delivery shell itself, so it is that shell's parent.
+    let mut r = decision_repo(&config(&[
+        (
+            "test",
+            r#"mkdir -p cache; for i in $(seq 200); do test -e cache/$i || truncate -s 1000000 cache/$i; done; sh a_test.sh && ! grep broken b.txt"#,
+        ),
+        (
+            "delivery",
+            r#"{ cat a.txt b.txt; wc -c < cache/1; grep VmHWM /proc/$PPID/status; } > "$ATM_TEST_OUT""#,
+        ),
+    ]));
+    commit(&r, ".gitignore", "cache/\n");
+    let work = cut_work(&mut r, true, false);
+    r.set("FAKE_AGENT_WORK", format!("{work}; echo b > b.txt"));
+    // Neither file passes alone, so `undo` puts each one back and cuts it again.
+    r.set(
+        "FAKE_PONYTAIL_WORK",
+        "echo broken > a.txt; echo broken > b.txt; echo agent > cache/1",
+    );
+    r.follow(&[&r.issue(ISSUE)], 0);
+    let rep = last_report(&r);
+    let pony = node(&rep, "ponytail");
+    assert_eq!(pony["kept"], false);
+    contains(text(&pony["reason"]), &["test: exit status 1"]);
+    let out = read(r.tmp.join("delivered"));
+    let (files, peak) = out.split_once("VmHWM:").unwrap();
+    assert_eq!(files, "fixed\nextra\nmore\nb\n1000000\n");
+    let kb: u64 = peak.trim().trim_end_matches(" kB").parse().unwrap();
+    assert!(
+        kb < 100_000,
+        "atm serve peaked at {kb} kB with 200 MB of ignored files"
+    );
+}
+const OLD_CACHE: &str = r#"test ! -e cache || exit 0
+mkdir cache && cd cache
+echo same > same; chmod 640 same
+printf '$Id: old$\r\n\000' > ident
+echo odd > "$(printf 'line\nbreak "quoted" \\ back')"
+git init -q nested; echo file > nested/file; chmod 644 nested/file; head -c 2000000 /dev/urandom > nested/big
+git init -q nested/inner; echo deep > nested/inner/deep
+for d in nested/inner nested; do git -C $d add . && git -C $d commit -qm x; done
+find . -name .git -prune -o -type f -exec touch -t 202001010000 {} +
+cp -Rp . "$ATM_TEST_RUNS"
+"#;
+fn old_cache(delivery: &str, turn: &str) -> (Repo, String) {
+    let mut r = decision_repo(&config(&[
+        ("test", r#"sh "$OLD_CACHE"; sh a_test.sh"#),
+        ("typecheck", UNTIL),
+        ("delivery", delivery),
+    ]));
+    commit(&r, ".gitignore", "cache/\n");
+    let old = r.tmp.join("old.sh");
+    write(&old, OLD_CACHE);
+    r.set("OLD_CACHE", &old);
+    // The user's git may rewrite the content it adds, such as `$Id: old$`.
+    let attributes = r.tmp.join("attributes");
+    write(&attributes, "* ident\n");
+    r.set("GIT_CONFIG_COUNT", "1");
+    r.set("GIT_CONFIG_KEY_0", "core.attributesFile");
+    r.set("GIT_CONFIG_VALUE_0", &attributes);
+    // ATM reads each answer of git as it comes, whatever this says.
+    r.set("GIT_FLUSH", "0");
+    r.set(
+        "FAKE_AGENT_WORK",
+        format!("if test -f first-turn; then {turn}; fi; {}", turns()),
+    );
+    let (_, id) = ask(&r);
+    (r, id)
+}
+#[test]
+fn test_checks_put_back_ignored_files_from_the_copy_on_disk() {
+    // Same content, mode and time as before the turn, and nested content stored once.
+    let (r, id) = old_cache(
+        r#"diff -r -x .git "$ATM_TEST_RUNS" cache && ! find cache -name .git -prune -o -type f -newer "$ATM_TEST_RUNS/same" -print | grep . && test -n "$(find cache/same -perm 640)" && test -n "$(find cache/nested/file -perm 644)" && test "$(du -sk .git/atm-files | cut -f1)" -lt 1000 && echo as before > "$ATM_TEST_OUT""#,
+        "echo SAME > cache/same; touch -t 202001010000 cache/same; rm cache/line*; echo agent > cache/ident; chmod 600 cache/nested/file; echo agent > cache/nested/big; echo agent > cache/nested/inner/deep; echo agent > cache/new",
+    );
+    answer(&r, &id, "fix", 0);
+    assert_eq!(read(r.tmp.join("delivered")), "as before\n");
+}
+#[test]
+fn test_checks_stop_when_the_copy_on_disk_is_gone() {
+    for (lost, why) in [
+        (
+            ".git/atm-files",
+            "copy of the clone's files: fatal: not a git repository: '.git/atm-files'",
+        ),
+        (".git/atm-files/objects/*", "cache/same: copy of the file: "),
+    ] {
+        let (r, id) = old_cache("", &format!("echo agent > cache/same; rm -rf {lost}"));
+        answer(&r, &id, "fix", 1);
+        let rep = r.report(&id);
+        assert_eq!(rep["failed_node"], "checks");
+        contains(text(&rep["reason"]), &[why]);
+    }
+}

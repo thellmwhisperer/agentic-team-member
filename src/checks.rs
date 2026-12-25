@@ -2,9 +2,12 @@ use super::*;
 use engine::{Run, result};
 use std::{
     collections::{BTreeMap, BTreeSet},
-    io::{BufRead, BufReader, Write},
-    os::unix::fs::{PermissionsExt, symlink},
-    process::Stdio,
+    io::{BufRead, BufReader, Read, Write},
+    os::unix::{
+        ffi::OsStrExt,
+        fs::{PermissionsExt, symlink},
+    },
+    process::{Child, ChildStdin, ChildStdout, Stdio},
     thread,
     time::{Instant, SystemTime},
 };
@@ -49,16 +52,77 @@ pub fn read_test(dir: &Path, test: &str) -> Res<Vec<u8>> {
         )
     })
 }
+// A git process on the copy on disk, `.git/atm-files`: `hash-object` names the
+// content of a file and `cat-file` gives it back, one file at a time.
+struct Disk {
+    git: Child,
+    input: ChildStdin,
+    output: BufReader<ChildStdout>,
+}
+impl Disk {
+    fn open(dir: &Path, args: &[&str]) -> Res<Self> {
+        let mut git = Command::new("git")
+            .arg("--git-dir=.git/atm-files")
+            .args(args)
+            .current_dir(dir)
+            // Each answer has to arrive before the next question.
+            .env("GIT_FLUSH", "1")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(err)?;
+        let input = git.stdin.take().unwrap();
+        let output = BufReader::new(git.stdout.take().unwrap());
+        Ok(Self { git, input, output })
+    }
+    fn ask(&mut self, question: &str) -> Res<String> {
+        // When git has ended, the empty answer below reports why.
+        let _ = writeln!(self.input, "{question}");
+        let mut answer = String::new();
+        self.output.read_line(&mut answer).map_err(err)?;
+        if answer.is_empty() {
+            let why = std::io::read_to_string(self.git.stderr.take().unwrap()).map_err(err)?;
+            return Err(format!("copy of the clone's files: {}", why.trim()));
+        }
+        Ok(answer.trim_end().into())
+    }
+    fn id(&mut self, path: &Path) -> Res<String> {
+        // Quoted as git reads it, in octal, for the names with a quote or a line break.
+        let bytes = path.as_os_str().as_bytes().iter();
+        let name = bytes.map(|b| format!("\\{b:03o}")).collect::<String>();
+        self.ask(&format!("\"{name}\""))
+    }
+    fn write(&mut self, id: &str, path: &Path) -> Res {
+        let head = self.ask(id)?;
+        let size = head
+            .strip_prefix(&format!("{id} blob "))
+            .and_then(|v| v.parse().ok())
+            .ok_or_else(|| format!("{}: copy of the file: {head}", path.display()))?;
+        let mut file = fs::File::create(path).map_err(err)?;
+        std::io::copy(&mut (&mut self.output).take(size), &mut file).map_err(err)?;
+        // The line break after the content, missing if the content was cut short.
+        self.output.read_exact(&mut [0]).map_err(err)
+    }
+}
+impl Drop for Disk {
+    fn drop(&mut self) {
+        let _ = self.git.kill();
+        let _ = self.git.wait();
+    }
+}
+// A file is the name git gives its content, never the content itself: the
+// clone can hold several GB of ignored files.
 #[derive(PartialEq)]
 enum Item {
-    File(Vec<u8>, u32),
+    File(String, u32),
     Link(PathBuf),
     Dir(u32),
 }
 // The items, and the modification time of each file and directory among them.
 #[derive(Default)]
 pub struct Tree(BTreeMap<String, Item>, BTreeMap<String, SystemTime>);
-fn walk(dir: &Path, rel: &Path, tree: &mut Tree) -> Res {
+fn walk(dir: &Path, rel: &Path, tree: &mut Tree, disk: &mut Disk) -> Res {
     for entry in fs::read_dir(dir.join(rel)).map_err(err)? {
         let entry = entry.map_err(err)?;
         if entry.file_name() == ".git" {
@@ -71,10 +135,10 @@ fn walk(dir: &Path, rel: &Path, tree: &mut Tree) -> Res {
         let item = if meta.is_symlink() {
             Item::Link(fs::read_link(&path).map_err(err)?)
         } else if meta.is_dir() {
-            walk(dir, &rel, tree)?;
+            walk(dir, &rel, tree, disk)?;
             Item::Dir(mode)
         } else if meta.is_file() {
-            Item::File(fs::read(&path).map_err(err)?, mode)
+            Item::File(disk.id(&rel)?, mode)
         } else {
             continue;
         };
@@ -105,9 +169,15 @@ impl Tree {
     pub fn contains(&self, path: &str) -> bool {
         self.0.contains_key(path)
     }
-    pub fn capture(dir: &Path) -> Res<Self> {
+    // Files can be put back only from a tree captured with `keep`, which adds to
+    // the copy on disk the contents it lacks.
+    pub fn capture(dir: &Path, keep: bool) -> Res<Self> {
+        let mut args = vec!["hash-object", "--no-filters", "--stdin-paths"];
+        if keep {
+            args.push("-w")
+        }
         let mut tree = Self::default();
-        walk(dir, Path::new(""), &mut tree)?;
+        walk(dir, Path::new(""), &mut tree, &mut Disk::open(dir, &args)?)?;
         Ok(tree)
     }
     pub fn changed(&self, other: &Self) -> Vec<String> {
@@ -127,7 +197,10 @@ impl Tree {
             .collect()
     }
     pub fn restore(&self, dir: &Path, only: Option<&[String]>) -> Res {
-        let current = Tree::capture(dir)?;
+        self.replace(dir, only, &Tree::capture(dir, false)?)
+    }
+    fn replace(&self, dir: &Path, only: Option<&[String]>, current: &Self) -> Res {
+        let mut disk = Disk::open(dir, &["cat-file", "--batch"])?;
         let wanted = |p: &str| {
             only.is_none_or(|list| list.iter().any(|v| v == p || Path::new(p).starts_with(v)))
         };
@@ -172,8 +245,8 @@ impl Tree {
                     modes.push((path, *mode))
                 }
                 Item::Link(dest) => symlink(dest, path).map_err(err)?,
-                Item::File(b, mode) => {
-                    fs::write(&path, b).map_err(err)?;
+                Item::File(id, mode) => {
+                    disk.write(id, &path)?;
                     fs::set_permissions(&path, fs::Permissions::from_mode(*mode)).map_err(err)?
                 }
             }
@@ -186,7 +259,7 @@ impl Tree {
         Ok(())
     }
     pub fn ignored(&self, dir: &Path) -> Res {
-        let now = Self::capture(dir)?;
+        let now = Self::capture(dir, false)?;
         // Putting a file back also changes the time of the directories above it.
         let diff = self
             .0
@@ -231,7 +304,7 @@ impl Tree {
             .filter(|p| self.0.get(*p) != now.0.get(*p))
             .cloned()
             .collect::<Vec<_>>();
-        self.restore(dir, Some(&changed))?;
+        self.replace(dir, Some(&changed), &now)?;
         // Build tools compare times: a product put back must stay older than
         // the sources the turn changed, also when its content is the same.
         for p in &paths {
@@ -507,8 +580,8 @@ impl Run<'_> {
     }
 }
 
-// Keep the Git snapshot usable by other ATM processes, in addition to the
-// in-memory tree used for byte-for-byte restoration of ignored files.
+// Keep the contents on disk, in a Git snapshot usable by other ATM processes.
+// The tree names them for byte-for-byte restoration of ignored files.
 pub fn before(dir: &Path) -> Res<Tree> {
     use std::os::unix::fs::OpenOptionsExt;
     let store = |name: &str, data: &str| {
@@ -521,7 +594,6 @@ pub fn before(dir: &Path) -> Res<Tree> {
             .and_then(|mut f| f.write_all(data.as_bytes()))
             .map_err(err)
     };
-    let tree = Tree::capture(dir)?;
     git(dir, &["init", "-q", "--bare", ".git/atm-files"])?;
     fs::create_dir_all(dir.join(".git/atm-files/info")).map_err(err)?;
     store(".git/atm-files/info/attributes", "* -text\n")?;
@@ -573,6 +645,11 @@ pub fn before(dir: &Path) -> Res<Tree> {
         git(dir, &["init", "-q", "--bare", ".git/atm-nested"])?;
         fs::create_dir_all(dir.join(".git/atm-nested/info")).map_err(err)?;
         store(".git/atm-nested/info/attributes", "* -text\n")?;
+        // The copy finds these contents there instead of adding them again.
+        store(
+            ".git/atm-files/objects/info/alternates",
+            "../../atm-nested/objects\n",
+        )?;
         let nested = |sub: &str, args: &[&str]| {
             let root = format!("--work-tree={sub}");
             let mut a = vec![
@@ -619,5 +696,6 @@ pub fn before(dir: &Path) -> Res<Tree> {
     let mut paths = vec![String::from(".")];
     list(dir, Path::new(""), &mut paths)?;
     store(".git/atm-before", &paths.join("\0"))?;
-    Ok(tree)
+    // Last, when the snapshot already holds nearly every content.
+    Tree::capture(dir, true)
 }
