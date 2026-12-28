@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.39.4](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.39.3...v1.39.4) (2026-12-28)
+
+
+### Bug Fixes
+
+* **ponytail:** bound the slop detector's check rounds and stop on atm stop ([#874](https://github.com/thellmwhisperer/agentic-team-member/issues/874)) ([cbd88af](https://github.com/thellmwhisperer/agentic-team-member/commit/cbd88af944e15739f3234225a2af1ebd4d511e32))
+
 ## [1.39.3](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.39.2...v1.39.3) (2026-12-25)
 
 
