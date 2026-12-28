@@ -531,6 +531,11 @@ files put back carry the whole-cut rejection reason. See
 `atm run` hands the run to the repository's background process, one per
 repository, started by the first command that needs it and ended after
 10 min without a run. Closing the terminal does not stop the run.
+The commands of a run, such as its agent, its checks and its delivery, get the
+environment of the `atm run` that launched it, not of the command that started
+the background process. A resumed run gets that of its `atm run --resume`. For
+the agent, the harness policy and `--env` win over it. ATM keeps that
+environment in memory and never writes it under `.atm`.
 While reading the first request line, the process closes a connection after
 5 s without incoming data. A client that has sent its request can wait for as
 long as the run lasts. When the process cannot accept a connection, for example

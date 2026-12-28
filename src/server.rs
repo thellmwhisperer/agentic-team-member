@@ -501,7 +501,12 @@ impl Server {
         job.data.lock().unwrap().published = state == "waiting";
         job.changed.notify_all()
     }
-    pub fn start(self: &Arc<Self>, req: V) -> Res<V> {
+    pub fn start(self: &Arc<Self>, mut req: V) -> Res<V> {
+        // Taken out of the request: nothing that gets it can write it down.
+        let sent = req
+            .as_object_mut()
+            .and_then(|r| r.shift_remove("launch_env"));
+        let launch = sent.as_ref().map(launch::parse).transpose()?;
         let args = strings(&req["args"]);
         let issue = args.last().copied().unwrap_or("");
         let mut st = self.state.lock().unwrap();
@@ -553,6 +558,7 @@ impl Server {
         let retention = st.limits["scratch_retention"].as_u64().unwrap_or_default();
         let server = self.clone();
         thread::spawn(move || {
+            launch::enter(launch);
             let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 agent::sweep(&dir, &old, retention);
                 engine::execute(&server, &job, &run_dir, req)

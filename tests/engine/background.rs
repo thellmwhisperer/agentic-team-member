@@ -516,3 +516,330 @@ fn test_real_serve_survives_silent_connections() {
     assert!(server.try_wait().unwrap().is_none(), "{}", log(&r));
     shutdown(&r, server)
 }
+
+/// The real `atm axi status` starts the background process, with `vars` on top
+/// of the environment of the case.
+fn first_command(r: &Repo, vars: &[(&str, &str)]) {
+    let o = r
+        .cmd(&["axi", "status"])
+        .envs(vars.iter().copied())
+        .output()
+        .unwrap();
+    assert!(o.status.success(), "{}", stderr(&o));
+    contains(&log(r), &["atm serve pid: "]);
+}
+fn launched(r: &Repo, vars: &[(&str, &str)], args: &[&str], code: i32) -> Vec<V> {
+    let o = r
+        .cmd(&[&["run", "--follow"][..], args].concat())
+        .envs(vars.iter().copied())
+        .output()
+        .unwrap();
+    assert_eq!(o.status.code(), Some(code), "{}{}", stdout(&o), stderr(&o));
+    events(&o)
+}
+fn files_under(dir: &Path, out: &mut Vec<PathBuf>) {
+    for entry in fs::read_dir(dir).unwrap().flatten() {
+        let kind = entry.file_type().unwrap();
+        if kind.is_dir() {
+            files_under(&entry.path(), out)
+        } else if kind.is_file() {
+            out.push(entry.path())
+        }
+    }
+}
+#[test]
+fn test_a_run_gets_the_environment_of_its_launch() {
+    use std::os::unix::ffi::OsStrExt;
+    const SECRET: &str = "launch-secret-5150";
+    // Neither UTF-8 nor one line, as an environment can be.
+    const RAW: &[u8] = b"\xff\xc3\xa9\n<&\"=\\";
+    let probe = Repo::atm();
+    let out = probe.tmp.join("seen");
+    fs::create_dir(&out).unwrap();
+    let show = |who: &str| {
+        let file = out.join(who).display().to_string();
+        format!(
+            r#"printf "%s," "$WHO" "$ONLY_STATUS" "$POLICY" "$TOKEN" > {file}; printf %s "$RAW" > {file}.raw"#
+        )
+    };
+    let yaml = ATM_YAML
+        .replace("lint: \"\"", &format!("lint: {}", json!(show("check"))))
+        .replace(
+            "delivery: \"\"",
+            &format!("delivery: {}", json!(show("delivery"))),
+        );
+    let mut r = Repo::new(ORIGIN, &yaml);
+    r.set("FAKE_AGENT_WORK", format!("{FIX_WORK}; {}", show("agent")));
+    first_command(
+        &r,
+        &[
+            ("WHO", "status"),
+            ("ONLY_STATUS", "leaked"),
+            ("POLICY", "status"),
+        ],
+    );
+    let launch = |args: &[&str]| {
+        let o = r
+            .cmd(&[&["run", "--follow"][..], args].concat())
+            .env("WHO", "run")
+            .env("POLICY", "run")
+            .env("TOKEN", SECRET)
+            // A name can start with `=`.
+            .env("=ODD", "run")
+            .env("RAW", std::ffi::OsStr::from_bytes(RAW))
+            .output()
+            .unwrap();
+        assert!(o.status.success(), "{}{}", stdout(&o), stderr(&o));
+        for who in ["agent", "check", "delivery"] {
+            assert_eq!(fs::read(out.join(format!("{who}.raw"))).unwrap(), RAW);
+        }
+        ["agent", "check", "delivery"].map(|who| read(out.join(who)))
+    };
+    let own = "run,,run,launch-secret-5150,";
+    assert_eq!(launch(&[&r.issue(ISSUE)]), [own; 3]);
+    // The variables of the policy file and `--env` still win, for the agent only.
+    write(
+        r.home.join(".config/atm/config.yaml"),
+        "harnesses:\n  claude:\n    env: [WHO=policy, POLICY=policy]\n",
+    );
+    assert_eq!(
+        launch(&["--env", "WHO=flag", &r.issue(ISSUE)]),
+        ["flag,,policy,launch-secret-5150,", own, own]
+    );
+    assert_eq!(log(&r).matches("atm serve pid: ").count(), 1);
+    let mut files = vec![];
+    files_under(&r.top.join(".atm"), &mut files);
+    for p in [
+        history(&r),
+        r.dir("issue-1").join("report.json"),
+        r.dir("issue-2").join("report.json"),
+    ] {
+        assert!(files.contains(&p), "{}", p.display())
+    }
+    for p in files {
+        let data = fs::read(&p).unwrap();
+        assert!(
+            !data.windows(SECRET.len()).any(|w| w == SECRET.as_bytes()),
+            "the environment is in {}",
+            p.display()
+        )
+    }
+}
+#[test]
+fn test_a_resumed_run_gets_the_environment_of_its_own_launch() {
+    let probe = Repo::atm();
+    let seen = probe.tmp.join("who").display().to_string();
+    let r = Repo::new(
+        ORIGIN,
+        &ATM_YAML.replace(
+            "lint: \"\"",
+            &format!("lint: 'echo $WHO > {seen}; test $WHO = resume'"),
+        ),
+    );
+    first_command(&r, &[("WHO", "status")]);
+    let secret = ("TOKEN", "launch-secret-5150");
+    let evs = launched(&r, &[("WHO", "run"), secret], &[&r.issue(ISSUE)], 1);
+    let id = label(&r);
+    if evs.iter().any(|e| e["state"] == "waiting") {
+        answer(&r, &id, "stop", 1)
+    }
+    assert_eq!(read(&seen), "run\n");
+    excludes(
+        &read(r.dir(&id).join("resume/resume.json")),
+        &["launch-secret-5150"],
+    );
+    launched(&r, &[("WHO", "resume")], &["--resume", &id], 0);
+    assert_eq!(read(seen), "resume\n");
+}
+#[test]
+fn test_the_git_and_gh_of_a_run_get_the_environment_of_its_launch() {
+    let yaml = ATM_YAML.replace("delivery: \"\"", "delivery: 'git log -1 --format=%an,%cn'");
+    // Only the launch has the rule that turns this origin into one on GitHub.
+    let r = Repo::new("hub:owner/repo.git", &yaml);
+    let calls = r.tmp.join("calls");
+    fs::rename(r.tools.join("git"), r.tools.join("git-mapped")).unwrap();
+    r.script(
+        "git",
+        &format!(
+            "echo \"$WHO: git $*\" >> {}\nexec git-mapped \"$@\"",
+            calls.display()
+        ),
+    );
+    r.script(
+        "gh",
+        &format!(
+            r#"echo "$WHO: gh $*" >> {}
+case $1 in
+run) echo '[{{"workflowName":"CI","conclusion":"success"}}]' ;;
+issue) test "$GH_TOKEN" = good && echo '{{"title":"Retry","body":"Retry once."}}' ;;
+*) exit 1 ;;
+esac"#,
+            calls.display()
+        ),
+    );
+    first_command(
+        &r,
+        &[
+            ("WHO", "status"),
+            ("GH_TOKEN", "bad"),
+            ("GIT_AUTHOR_NAME", "status"),
+        ],
+    );
+    contains(&read(&calls), &["status: git "]);
+    fs::remove_file(&calls).unwrap();
+    let evs = launched(
+        &r,
+        &[
+            ("WHO", "run"),
+            ("GH_TOKEN", "good"),
+            ("GIT_AUTHOR_NAME", "launcher"),
+            ("GIT_CONFIG_COUNT", "1"),
+            ("GIT_CONFIG_KEY_0", "url.git@github.com:.insteadOf"),
+            ("GIT_CONFIG_VALUE_0", "hub:"),
+        ],
+        &["7"],
+        0,
+    );
+    assert!(
+        evs.iter()
+            .any(|e| e["check"] == "delivery" && e["output"] == "launcher,atm"),
+        "{evs:?}"
+    );
+    let calls = read(calls);
+    contains(
+        &calls,
+        &[
+            "run: gh issue view 7 --repo owner/repo",
+            "run: git clone ",
+            "run: git ls-files -- ",
+            "run: git --git-dir=.git/atm-files hash-object",
+            "run: git check-ignore",
+        ],
+    );
+    for line in calls.lines() {
+        assert!(line.starts_with("run: "), "{line}")
+    }
+}
+#[test]
+fn test_the_context_window_comes_from_the_environment_of_the_launch() {
+    let pi = "{\"type\":\"message_end\",\"message\":{\"role\":\"assistant\",\"content\":[],\"provider\":\"llama-cpp\",\"model\":\"M\",\"usage\":{\"input\":10,\"output\":5,\"cacheRead\":0,\"cacheWrite\":0}}}\n";
+    let claude = "{\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"model\":\"m\",\"content\":[],\"usage\":{\"input_tokens\":10,\"output_tokens\":5}}}\n";
+    let opencode = "{\"type\":\"step_finish\",\"part\":{\"tokens\":{\"input\":10,\"output\":5}}}\n";
+    let probe = Repo::atm();
+    write(
+        probe.tmp.join("model.default.json"),
+        r#"{"data":{"limit":{"context":4000}}}"#,
+    );
+    let dir = probe.tmp.to_str().unwrap();
+    write(
+        probe.tmp.join("models.json"),
+        r#"{"providers":{"llama-cpp":{"models":[{"id":"own","contextWindow":5000}]}}}"#,
+    );
+    let own = pi.replace("\"M\"", "\"own\"");
+    let listed = pi.replace("\"M\"", "\"listed\"");
+    for (harness, stream, launches) in [
+        // The slop detector of each run asks with nothing else that differs.
+        (
+            "claude",
+            claude,
+            &[
+                ("FAKE_CLAUDE_WINDOW", "2000", 2000),
+                ("FAKE_CLAUDE_WINDOW", "3000", 3000),
+            ][..],
+        ),
+        ("opencode", opencode, &[("FAKE_OPENCODE_API", dir, 4000)]),
+        ("pi", &own, &[("PI_CODING_AGENT_DIR", dir, 5000)]),
+        (
+            "pi",
+            &listed,
+            &[("FAKE_PI_MODELS", "llama-cpp listed 6K\n", 6000)],
+        ),
+    ] {
+        let mut r = Repo::atm();
+        r.set("FAKE_AGENT_STREAM", stream);
+        first_command(&r, &[]);
+        for (key, value, window) in launches {
+            let evs = launched(
+                &r,
+                &[(key, value)],
+                &["--harness", harness, &r.issue(ISSUE)],
+                0,
+            );
+            for step in ["agent", "ponytail"] {
+                let shown = evs
+                    .iter()
+                    .filter(|e| e["step"] == step && e["context"].is_object())
+                    .map(|e| &e["context"]["window"])
+                    .collect::<Vec<_>>();
+                assert!(!shown.is_empty(), "{harness} {step}: {evs:?}");
+                assert!(
+                    shown.iter().all(|w| *w == window),
+                    "{harness} {step}: {shown:?}"
+                )
+            }
+        }
+    }
+}
+#[test]
+fn test_the_write_check_reads_the_home_of_the_launch() {
+    for path in ["~/<clone>/new.txt", "$HOME/<clone>/new.txt"] {
+        let mut r = Repo::new(
+            ORIGIN,
+            &(ATM_YAML.to_string() + "sandbox:\n  write_allowed: [clone, scratch]\n"),
+        );
+        let call = json!({"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"c1","name":"Bash","input":{"command":format!("echo x > {path}")}}]}});
+        r.set("FAKE_AGENT_STREAM", format!("{call}\n"));
+        first_command(&r, &[]);
+        // From `/` the path is in the clone; from the first home it is outside.
+        launched(&r, &[("HOME", "/")], &[&r.issue(ISSUE)], 0);
+    }
+}
+#[test]
+fn test_a_run_request_with_a_bad_environment_is_rejected() {
+    let r = Repo::atm();
+    let server = r.serve();
+    let entry = "launch_env has an entry that is not KEY=VALUE";
+    for (env, why) in [
+        (json!(null), "launch_env is not a list"),
+        (json!({"WHO":"hidden"}), "launch_env is not a list"),
+        (json!([7]), entry),
+        (json!([""]), entry),
+        (json!(["WHO"]), entry),
+        (json!(["=hidden"]), entry),
+        (json!(["WHO=hidden\u{0}"]), entry),
+        (json!(["W\u{0}O=hidden"]), entry),
+        (json!(["WHO=hidden\u{20ac}"]), entry),
+        (json!(["WHO=run", "WHO=hidden"]), "launch_env repeats WHO"),
+    ] {
+        let reply = socket(
+            &r,
+            &json!({"cmd":"run","args":[r.issue(ISSUE)],"launch_env":env}),
+        );
+        assert_eq!(reply, [json!({"error":why})], "{env}");
+    }
+    assert!(runs(&r).is_empty());
+    shutdown(&r, server)
+}
+#[test]
+fn test_a_run_request_without_an_environment_uses_that_of_the_background_process() {
+    let mut r = Repo::atm();
+    write(
+        r.tmp.join("pi/models.json"),
+        r#"{"providers":{"llama-cpp":{"models":[{"id":"own","contextWindow":5000}]}}}"#,
+    );
+    r.set("PI_CODING_AGENT_DIR", r.tmp.join("pi"));
+    r.set(
+        "FAKE_AGENT_STREAM",
+        "{\"type\":\"message_end\",\"message\":{\"role\":\"assistant\",\"content\":[],\"provider\":\"llama-cpp\",\"model\":\"own\",\"usage\":{\"input\":10,\"output\":5,\"cacheRead\":0,\"cacheWrite\":0}}}\n",
+    );
+    let server = r.serve();
+    let sha = r.git(&["rev-parse", "main"]);
+    let args = ["--harness", "pi", &r.issue(ISSUE)];
+    socket(&r, &json!({"cmd":"run","args":args,"base_sha":sha}));
+    pass(&r, "issue-1");
+    assert_eq!(
+        node(&r.report("issue-1"), "agent")["context"],
+        json!({"used":15,"window":5000,"compactions":0})
+    );
+    shutdown(&r, server)
+}

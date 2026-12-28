@@ -459,7 +459,7 @@ pub(super) fn execute(
         call.system_environment()?
     }
     let mut stream = Stream::new(&args, call, &stdin);
-    let mut cmd = Command::new(&args[0]);
+    let mut cmd = crate::launch::command(&args[0]);
     cmd.args(&args[1..])
         .current_dir(call.clone)
         .env_remove("CLAUDE_CODE_CHILD_SESSION")

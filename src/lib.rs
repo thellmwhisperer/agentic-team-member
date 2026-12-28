@@ -14,6 +14,7 @@ pub mod commands;
 pub mod config;
 pub mod delivery;
 pub mod engine;
+mod launch;
 pub mod ponytail;
 pub mod preflight;
 pub mod server;
@@ -110,7 +111,7 @@ fn open(path: &Path) -> Res<String> {
     fs::read_to_string(path).map_err(|e| format!("open {}: {}", path.display(), ioerr(e)))
 }
 pub fn run_cmd(dir: &Path, name: &str, args: &[&str]) -> Res<String> {
-    let p = Command::new(name)
+    let p = launch::command(name)
         .args(args)
         .current_dir(dir)
         .output()

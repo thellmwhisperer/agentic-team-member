@@ -5,7 +5,6 @@ use serde_json::{Value, json};
 use std::{
     env, fs, io,
     path::{Path, PathBuf},
-    process::Command,
     sync::LazyLock,
 };
 
@@ -90,7 +89,7 @@ fn optional(path: &Path) -> Result<Option<Vec<u8>>, String> {
     }
 }
 fn origin(root: &Path, pattern: &str) -> String {
-    Command::new("git")
+    crate::launch::command("git")
         .current_dir(root)
         .args(["remote", "get-url", "origin"])
         .output()

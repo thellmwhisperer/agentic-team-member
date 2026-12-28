@@ -84,7 +84,7 @@ fn place(folder: &Folder, path: &str) -> Folder {
         return Some(Path::new("/").join(path));
     }
     if path == "~" || path.starts_with("~/") {
-        let home = std::env::var("HOME").unwrap_or_default();
+        let home = crate::launch::variable("HOME").unwrap_or_default();
         return Some(format!("{home}/{}", &path[1..]).into());
     }
     if path.starts_with('/') {
@@ -822,7 +822,7 @@ fn plain(text: &str) -> impl Iterator<Item = Letter> {
     text.chars().map(|c| (c, false))
 }
 fn variable(name: &str) -> Vec<Letter> {
-    let home = (name == "HOME").then(|| std::env::var("HOME").unwrap_or_default());
+    let home = (name == "HOME").then(|| crate::launch::variable("HOME").unwrap_or_default());
     plain(home.as_deref().unwrap_or("$")).collect()
 }
 fn letters(node: tree_sitter::Node<'_>, src: &str, out: &mut Vec<Letter>) {

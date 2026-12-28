@@ -361,7 +361,7 @@ impl Run<'_> {
             if repo.is_empty() {
                 return Err(format!("issue {n}: origin is not a GitHub repository"));
             }
-            let output = Command::new("gh")
+            let output = launch::command("gh")
                 .args([
                     "issue",
                     "view",
