@@ -1,0 +1,18 @@
+schema: 1
+id: T-PONYTAIL-20261228-221514-1
+status: accepted
+category: alien_code
+title: "In `parse`, the two separate NUL checks and the two-way `OsString::from_vec` tuple are replaced by one `owned` closure used for the name and the value; the `OsStringExt` import goes too. The same entries are accepted and rejected, with the same errors."
+created_at: 2026-12-28
+incident:
+  pattern: "In `parse`, the two separate NUL checks and the two-way `OsString::from_vec` tuple are replaced by one `owned` closure used for the name and the value; the `OsStringExt` import goes too. The same entries are accepted and rejected, with the same errors."
+  what_went_wrong: "A coding agent wrote it and the ponytail pass cut it before delivery."
+  root_cause: "The coding agent wrote more than the issue needed."
+  rule_established: "Cut by the ponytail pass; it does not come back."
+  evidence:
+    - family: speculative_hardening
+      example: "In `parse`, the two separate NUL checks and the two-way `OsString::from_vec` tuple are replaced by one `owned` closure used for the name and the value; the `OsStringExt` import goes too. The same entries are accepted and rejected, with the same errors."
+      artifact: "src/launch.rs"
+match:
+  family: speculative_hardening
+  artifact: "src/launch.rs"

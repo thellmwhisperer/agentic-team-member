@@ -231,7 +231,7 @@ impl<'a> Call<'a> {
         self.env
             .get(key)
             .cloned()
-            .or_else(|| std::env::var(key).ok())
+            .or_else(|| crate::launch::variable(key))
             .unwrap_or_default()
     }
     fn argv(&self, brief: &str, session: &str) -> (Vec<String>, String) {
@@ -390,7 +390,7 @@ pub fn place_skill(clone: &Path, harness: &str, skill: &str, text: &str) -> Resu
     if skill.is_empty() {
         for name in ["ponytail", "ponytail-review"] {
             let rel = format!("{base}/{name}");
-            let files = Command::new("git")
+            let files = crate::launch::command("git")
                 .args(["ls-files", "--", &rel])
                 .current_dir(clone)
                 .output()

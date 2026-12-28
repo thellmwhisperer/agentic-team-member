@@ -65,7 +65,7 @@ struct Disk<'a> {
 }
 impl<'a> Disk<'a> {
     fn start(dir: &Path, args: &[&str]) -> Res<Child> {
-        Command::new("git")
+        launch::command("git")
             .arg("--git-dir=.git/atm-files")
             .args(args)
             .current_dir(dir)
@@ -313,7 +313,7 @@ impl Tree {
         if diff.is_empty() {
             return Ok(());
         }
-        let mut cmd = Command::new("git")
+        let mut cmd = launch::command("git")
             .args(["check-ignore", "-z", "--stdin"])
             .current_dir(dir)
             .stdin(Stdio::piped())
@@ -446,7 +446,7 @@ impl Run<'_> {
         // A read that finds no output returns, so that the loop below can end
         // while a process still holds the other side.
         unsafe { libc::fcntl(reader.as_raw_fd(), libc::F_SETFL, libc::O_NONBLOCK) };
-        let mut command = Command::new("sh");
+        let mut command = launch::command("sh");
         command
             .current_dir(&self.clone)
             .args(["-c", cmd])

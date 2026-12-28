@@ -125,11 +125,7 @@ fn claude(call: &Call, model: &str, background: bool) -> u64 {
     if model.is_empty() {
         return 0;
     }
-    let cache = cached(format!("claude\0{model}\0{:?}", call.env));
-    if let Some(&n) = cache.get() {
-        return n;
-    }
-    let mut cmd = Command::new("claude");
+    let mut cmd = crate::launch::command("claude");
     cmd.args([
         "-p",
         "--output-format",
@@ -145,6 +141,9 @@ fn claude(call: &Call, model: &str, background: bool) -> u64 {
     ])
     .env_remove("CLAUDE_CODE_CHILD_SESSION")
     .envs(&call.env);
+    // Runs with different environments can get different windows.
+    let vars = cmd.get_envs().collect::<Vec<_>>();
+    let cache = cached(format!("claude\0{model}\0{vars:?}"));
     let model = model.to_string();
     let ask = move || {
         let Ok(dir) = tempdir("window") else { return 0 };
@@ -205,7 +204,7 @@ impl Context {
             self.extensions
         );
         *cached(key).get_or_init(|| {
-            let mut cmd = Command::new("pi");
+            let mut cmd = crate::launch::command("pi");
             cmd.args(["--offline", "--no-extensions"])
                 .args(&self.extensions)
                 .args(["--list-models", model])
@@ -232,7 +231,7 @@ impl Context {
     fn opencode(&self, call: &Call) -> u64 {
         let key = format!("opencode\0{}\0{}", call.clone.display(), self.model);
         *cached(key).get_or_init(|| {
-            let mut cmd = Command::new("opencode");
+            let mut cmd = crate::launch::command("opencode");
             let default = self.model.is_empty();
             cmd.args([
                 "api",

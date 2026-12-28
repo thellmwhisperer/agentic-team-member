@@ -323,7 +323,7 @@ pub fn prepare(root: &Path, mut flags: V, mut pos: Vec<String>) -> Res<V> {
         pos[0] = absolute(&pos[0])?.display().to_string()
     }
     Ok(
-        json!({"cmd":"run","args":pos,"flags":flags,"from_run":from,"base_sha":pin,"limits":c["limits"],"config":c}),
+        json!({"cmd":"run","args":pos,"flags":flags,"from_run":from,"base_sha":pin,"limits":c["limits"],"config":c,"launch_env":launch::request()}),
     )
 }
 

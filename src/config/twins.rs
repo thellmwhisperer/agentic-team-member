@@ -2,6 +2,7 @@
 //! and the selected Git tree. Exercise it in a subprocess to isolate HOME and stderr.
 use super::*;
 use crate::git;
+use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 const COMPLETE: &str = r#"install: npm ci
