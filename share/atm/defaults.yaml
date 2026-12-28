@@ -26,7 +26,7 @@ ponytail:
     - speculative_hardening
     - subprocess_foreign_interpreter
     - test_weakening
-  max_rechecks: 2
+  max_rechecks: 4
   tombstones_dir: .slop/tombstones
   commit_message: "ponytail: {n} cuts"
 decisions:

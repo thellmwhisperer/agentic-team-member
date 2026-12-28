@@ -526,7 +526,7 @@ fn test_run_ponytail_backtracks_a_deleted_test() {
     );
     assert_eq!(
         read(trace),
-        "present good\nabsent broken\npresent broken\nabsent good\n"
+        "present good\nabsent broken\npresent good\npresent broken\nabsent good\n"
     )
 }
 

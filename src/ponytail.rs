@@ -335,16 +335,28 @@ fn names(failure: &str, path: &str) -> bool {
     Regex::new(&pattern).is_ok_and(|re| re.is_match(&failure.replace('\\', "/")))
 }
 
-// First put back the files named by the failure. If there are none, try
-// removing one file at a time, always restoring that file before the next try.
+fn halt(r: &Run) -> Res {
+    if r.stopped() {
+        return Err("interrupted".into());
+    }
+    Ok(())
+}
+
+// First put back the files named by the failure. If there are none, one round
+// without the cuts tells whether they are the cause. If they are, try removing
+// one file at a time, always restoring that file before the next try.
 fn undo(r: &mut Run, ev: &mut V, review: &Review, undone: &mut Rejections) -> Res<String> {
     let cut = checks::Tree::capture(&r.clone, true)?;
-    let mut left = r.before.changed(&cut);
-    let limit = (r.cfg["ponytail"]["max_rechecks"].as_u64().unwrap_or(2) as usize)
-        .saturating_mul(left.len())
-        .saturating_add(1);
+    // Git's own list leaves out the ignored files, which the checks change.
+    let mut left = changed(r, &review.unit, &checks::snapshot(&r.clone)?)?
+        .into_iter()
+        .map(|(_, path)| path)
+        .collect::<Vec<_>>();
+    let limit =
+        (r.cfg["ponytail"]["max_rechecks"].as_u64().unwrap_or(4) as usize).saturating_add(1);
     let mut attempt = 0;
     loop {
+        halt(r)?;
         attempt += 1;
         let (reason, ms) = reprove(r, ev, review, attempt);
         if reason.is_empty() || attempt >= limit {
@@ -373,9 +385,17 @@ fn undo(r: &mut Run, ev: &mut V, review: &Review, undone: &mut Rejections) -> Re
         if left.len() < 2 {
             return Ok(reason);
         }
+        r.before.restore(&r.clone, Some(&left))?;
+        halt(r)?;
+        attempt += 1;
+        if !reprove(r, &mut json!({}), review, attempt).0.is_empty() {
+            return Ok(format!("the checks also fail without the cuts: {reason}"));
+        }
+        cut.restore(&r.clone, Some(&left))?;
         for path in left.iter().take(limit - attempt) {
             let only = Some(std::slice::from_ref(path));
             r.before.restore(&r.clone, only)?;
+            halt(r)?;
             attempt += 1;
             let mut trial = json!({});
             if reprove(r, &mut trial, review, attempt).0.is_empty() {
@@ -398,6 +418,7 @@ fn hold(
 ) -> Res<String> {
     let mut undone = Rejections::new();
     let mut why = undo(r, ev, review, &mut undone)?;
+    halt(r)?;
     if !undone.is_empty() {
         if why.is_empty() {
             found.retain(|f| !undone.contains_key(s(&f["file"])));

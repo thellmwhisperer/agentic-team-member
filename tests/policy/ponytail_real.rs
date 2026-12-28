@@ -350,7 +350,7 @@ fn test_ponytail_rules_come_from_config() {
     ];
     assert_eq!(
         policy["ponytail"],
-        json!({"require_shorter_diff":true,"require_finding":true,"may_add_files":false,"may_delete_files":false,"families":families,"max_rechecks":2,"tombstones_dir":".slop/tombstones","commit_message":"ponytail: {n} cuts"})
+        json!({"require_shorter_diff":true,"require_finding":true,"may_add_files":false,"may_delete_files":false,"families":families,"max_rechecks":4,"tombstones_dir":".slop/tombstones","commit_message":"ponytail: {n} cuts"})
     );
     let more = format!(
         "ponytail:\n    families: [{}, invented_abstraction]\n",
@@ -483,6 +483,127 @@ fn test_ponytail_rules_come_from_config() {
         }
         args.push(&issue);
         contains(&stderr(&r.run(&args, 2)), want);
+    }
+}
+
+fn rounds(evs: &[V]) -> usize {
+    evs.iter()
+        .filter(|e| s(&e["check"]).starts_with("checks run ") && e["state"] == "started")
+        .count()
+}
+
+#[test]
+fn test_ponytail_bounds_its_check_rounds() {
+    let many = (1..=12).map(|i| format!("f{i:02}.txt")).collect::<Vec<_>>();
+    let many = many.iter().map(String::as_str).collect::<Vec<_>>();
+    // The slop detector's agent and every round of the checks write the 20 ignored files.
+    let ignored = "mkdir -p cache; for i in $(seq 20); do echo $$ > cache/$i; done";
+    let seed = |files: &[&str]| {
+        format!(
+            "{WORK}{FIX_TEST}; {ignored}; for f in {}; do printf 'v1\\nextra\\n' > $f; done",
+            files.join(" ")
+        )
+    };
+    let cut = |files: &[&str], to: &str| {
+        format!(
+            "{ignored}; for f in {}; do echo {to} > $f; done",
+            files.join(" ")
+        )
+    };
+    let repo = |lint: &str, files: &[&str], work: &str| {
+        let cfg = config(ATM_YAML, "lint", &format!("{ignored}; {lint}"));
+        let mut r = Repo::new(PROJECT, &cfg);
+        amend(&r, &[(".gitignore", "cache/\n")]);
+        record_delivery(&mut r, work, &dependent(files));
+        r.set("FAKE_AGENT_WORK", seed(files));
+        r
+    };
+    let broken = "! grep -q broken *.txt || { echo a line is broken; exit 1; }";
+    let two = ["b.txt", "z.txt"];
+    for (name, lint, files, work, most, kept, reason) in [
+        (
+            "not from the cuts",
+            r#"! test -e "$ATM_TEST_OUT.red" || { echo no base; exit 1; }"#,
+            &many[..],
+            format!(r#"{}; echo > "$ATM_TEST_OUT.red""#, cut(&many, "v2")),
+            2,
+            false,
+            "the checks also fail without the cuts: lint: exit status 1\nno base",
+        ),
+        (
+            "12 guilty files",
+            broken,
+            &many[..],
+            cut(&many, "broken"),
+            5,
+            false,
+            "lint: exit status 1\na line is broken",
+        ),
+        (
+            "one guilty file among ignored ones",
+            broken,
+            &two[..],
+            format!("{}; echo v2 > b.txt", cut(&two, "broken")),
+            4,
+            true,
+            "",
+        ),
+        (
+            "one cut file",
+            broken,
+            &two[1..],
+            cut(&two[1..], "broken"),
+            1,
+            false,
+            "lint: exit status 1\na line is broken",
+        ),
+    ] {
+        let r = repo(lint, files, &work);
+        let evs = r.follow(&[&r.issue(ISSUE)], 0);
+        assert_eq!(rounds(&evs), most, "{name}");
+        let rep = r.report(&last(&r, "passed"));
+        let n = node(&rep, "ponytail");
+        assert_eq!(n["kept"], kept, "{name}: {n}");
+        assert_eq!(n["reason"], reason, "{name}");
+        if kept {
+            assert_eq!(
+                n["rejected_files"],
+                json!([{"path":"z.txt","reason":"lint: exit status 1\na line is broken"}])
+            );
+        }
+    }
+    // The checks before the slop detector are the first line of the count. The
+    // round to stop says it is ready and waits for a line that never comes.
+    // What it says before may name a cut file.
+    for (set, round, says) in [
+        ("ponytail.max_rechecks=4", 1, "ready"),
+        ("ponytail.max_rechecks=4", 1, "f01.txt:1: broken"),
+        ("ponytail.max_rechecks=4", 2, "ready"),
+        ("ponytail.max_rechecks=4", 3, "ready"),
+        ("ponytail.max_rechecks=0", 1, "ready"),
+    ] {
+        let hold = format!(
+            r#"echo >> "$ATM_TEST_OUT.n"; if test $(wc -l < "$ATM_TEST_OUT.n") = {}; then mkfifo "$ATM_TEST_OUT.go"; echo {says}; echo > "$ATM_TEST_OUT.ready"; read _ < "$ATM_TEST_OUT.go"; fi; {broken}"#,
+            round + 1
+        );
+        let r = repo(&hold, &many, &cut(&many, "broken"));
+        let run = r
+            .cmd(&["run", "--follow", "--set", set, &r.issue(ISSUE)])
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let ready = r.tmp.join("delivered.ready");
+        within(Duration::from_secs(60), "the round to stop", || {
+            ready.exists()
+        });
+        r.run(&["stop", "issue-1"], 0);
+        let out = run.wait_with_output().unwrap();
+        assert_eq!(out.status.code(), Some(2), "{set} {round}: {out:?}");
+        assert_eq!(rounds(&events(&out)), round, "{set}");
+        let rep = r.report("issue-1");
+        assert_eq!(rep["failed_node"], "ponytail", "{set} {round}");
+        assert_eq!(rep["reason"], "stopped by operator");
     }
 }
 

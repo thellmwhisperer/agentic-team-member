@@ -351,7 +351,7 @@ enable or disable ponytail.
 | `may_add_files` | `false` | A cut may add a file, even outside the run's diff |
 | `may_delete_files` | `false` | A cut may delete a file of the run's diff. A test file may always be deleted |
 | `families` | the 12 slopslint families | The families a finding may name. The list replaces the default one; the ponytail brief offers it |
-| `max_rechecks` | `2` | After the cut's first check fails, how many more times per cut file the checks run while files are put back. `0` rejects a cut whose first check fails |
+| `max_rechecks` | `4` | After the cut's first check fails, how many more times the checks run in the whole step, whatever the number of cut files. `0` rejects a cut whose first check fails |
 | `tombstones_dir` | `.slop/tombstones` | Where, relative to the repository, the tombstone of each kept finding goes |
 | `commit_message` | `ponytail: {n} cuts` | The title of the cut's commit, `{n}` its number of findings. Delivery recognises the cut's commits, and their tombstones, by it |
 

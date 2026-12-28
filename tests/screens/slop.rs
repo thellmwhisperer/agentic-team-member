@@ -384,13 +384,14 @@ fn test_real_screen_keeps_every_slop_check_attempt() {
         a.frame(&["command", "running"]);
         a.key("\x1b[H");
         let mut s = a.frame(&["✓ Issue"]);
-        let attempts = if named { 2 } else { 3 };
+        let attempts = if named { 2 } else { 4 };
         let mut seen = HashSet::new();
         for _ in 0..40 {
             let panel = cut(&s, 2, 36);
             let flat = flattened(&panel);
             for i in 1..=attempts {
-                let (state, note) = if i == attempts {
+                // Without the cuts, the second round of a failure that names no file passes.
+                let (state, note) = if i == attempts || !named && i == 2 {
                     ("passed", format!("run {i} ok"))
                 } else if named {
                     ("failed", format!("run {i} failed: b.txt"))
@@ -403,7 +404,7 @@ fn test_real_screen_keeps_every_slop_check_attempt() {
                 ));
                 if let Some(m) = p.captures(&flat) {
                     let secs = m[1].parse::<f64>().unwrap();
-                    assert!(i == attempts || secs >= 0.1, "{flat}");
+                    assert!(state == "passed" || secs >= 0.1, "{flat}");
                     seen.insert(i);
                 }
             }

@@ -220,7 +220,8 @@ atm stop <run>
 
 stops a run before its delivery, as `x` pressed twice on its screen does (see
 [The screen](#the-screen)). ATM kills its working agent with every process it
-started, as it kills a hung one, and a Checks command running then. The step
+started, as it kills a hung one, and a Checks command running then; the slop
+detector starts no other round of the checks. The step
 running fails, the run asks nothing and ends failed with reason
 `stopped by operator`, in `report.json` and in `atm runs`. Every other run of
 the same `atm serve` goes on. `atm stop` returns once the run has ended and
@@ -382,10 +383,13 @@ checks on the completed cut. When those fail,
 ATM puts back every cut
 file whose full repo path the failure names, as compiler and test output name a file,
 and checks again, while the failure names one. A failure that names none, with at least two files left:
+ATM first runs the checks once without the cuts. If they fail too, the cuts are not
+the cause: ATM looks no further and discards the cut. If they pass,
 ATM puts back each remaining file alone, once, and keeps the first remainder
-that passes. The kept remainder must still report a finding and lower the net
-added lines. The checks run again at most `ponytail.max_rechecks` times per cut
-file, twice by default; with none left, the cut is discarded. If any of these
+that passes. Files git ignores are not cut files. The kept remainder must still report a finding and lower the net
+added lines. After the first round, the checks run again at most
+`ponytail.max_rechecks` times in the whole step, four by default, whatever the
+number of cut files; with none left, the cut is discarded. If any of these
 requirements fails, ATM restores the files from before the cut and discards
 the entire cut. This also applies when the agent reports no findings.
 Restoring ignored content follows the same [cleanup rules as Checks](#checks),
