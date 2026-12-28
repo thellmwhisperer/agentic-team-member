@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.39.5](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.39.4...v1.39.5) (2026-12-28)
+
+
+### Bug Fixes
+
+* give a run the environment of its launch, not of the first atm command ([#876](https://github.com/thellmwhisperer/agentic-team-member/issues/876)) ([43f00f4](https://github.com/thellmwhisperer/agentic-team-member/commit/43f00f44dcdb94b3b84c34303d6a97e7a3e9bf1b))
+
 ## [1.39.4](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.39.3...v1.39.4) (2026-12-28)
 
 
