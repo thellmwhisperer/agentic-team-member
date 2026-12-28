@@ -5,7 +5,7 @@ use std::{
     cell::RefCell,
     collections::BTreeMap,
     ffi::{OsStr, OsString},
-    os::unix::ffi::{OsStrExt, OsStringExt},
+    os::unix::ffi::OsStrExt,
 };
 
 pub type Environment = BTreeMap<OsString, OsString>;
@@ -33,12 +33,8 @@ pub fn parse(list: &V) -> Res<Environment> {
         let mut key = bytes.collect::<Option<Vec<_>>>()?;
         // A name can start with `=`, as the standard library reads it.
         let value = key.split_off(1 + key.iter().skip(1).position(|&b| b == b'=')?);
-        (!value.contains(&0) && !key.contains(&0)).then(|| {
-            (
-                OsString::from_vec(key),
-                OsString::from_vec(value[1..].into()),
-            )
-        })
+        let owned = |b: &[u8]| (!b.contains(&0)).then(|| OsStr::from_bytes(b).to_owned());
+        Some((owned(&key)?, owned(&value[1..])?))
     };
     let mut out = Environment::new();
     for v in list.as_array().ok_or("launch_env is not a list")? {
