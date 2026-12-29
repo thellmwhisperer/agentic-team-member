@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.40.1](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.40.0...v1.40.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* resume runs from the latest remote base head ([#887](https://github.com/thellmwhisperer/agentic-team-member/issues/887)) ([7c5812e](https://github.com/thellmwhisperer/agentic-team-member/commit/7c5812e50c3f9da73d2552ca75a497489777adbd))
+
 ## [1.40.0](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.39.6...v1.40.0) (2026-12-29)
 
 
