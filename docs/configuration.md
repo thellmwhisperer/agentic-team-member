@@ -588,12 +588,8 @@ and `work.bundle` stay as they are. Retired fields in a first unit's
 
 `atm run --resume <label>` starts a new run of the same issue under its own
 label. It uses the saved original issue for its brief; it never
-re-reads the live issue. Like any run, it starts from the last commit of its
-base ref on `origin`: it reads `.atm.yaml` from that commit, clones it and puts
-the work back on it. When the base ref has moved since and the work conflicts
-with it, `atm run --resume` fails before cloning, naming the files, and
-`<label>` can still be resumed; see
-[Before the run](how-a-run-flows.md#before-the-run).
+re-reads the live issue. The base commit and saved work are prepared as
+described in [Before the run](how-a-run-flows.md#before-the-run).
 Its Agent row reads `resumed from <label>`, also as `resumed_from` on its unit
 in `report.json`. If the failed row was `e2e` and the saved harness can resume
 the saved session, ATM gives that agent exactly one turn in the restored

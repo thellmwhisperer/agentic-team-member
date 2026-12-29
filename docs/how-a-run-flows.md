@@ -46,11 +46,21 @@ run's [base branch](configuration.md#atmyaml) from `origin` itself, stops if fet
 | Check | Passes when |
 |-------|-------------|
 | `config` | `.atm.yaml` as the base ref has it, is complete. The run uses that file, never the working tree's; a working tree's `.atm.yaml` that differs gets one warning line. A base ref without `.atm.yaml` uses the machine's [`repository_overrides`](configuration.md#configatmconfigyaml) entry instead. Each [`--set`](configuration.md#one-key-for-one-run) override is valid |
-| `saved work` | Only on resume, and only when the base ref has moved since the resumed run started: its saved commits and uncommitted work apply, with `git cherry-pick` in a scratch clone that is removed after, on the resolved base commit. A conflict fails and names the files; the resumed run stays as it was and can be resumed again |
+| `saved work` | Only on resume, and only when the resolved base commit differs from the saved base: the saved work can be replayed on it under the rules below. Conflicts name the files; an unsupported merge names its commit and any affected files. Either failure leaves the saved run as it was, available to resume again |
 | `base green` | The latest completed CI run of each workflow on the base ref's head, or of each one [`checks.base_green_workflows`](configuration.md#check-rules) names, passed or was skipped, as one `gh run list --commit` call says. No completed run, or a `gh` that does not answer, fails. A repository whose origin is not on GitHub skips it with one line saying so |
 | `worker files` | `--settings` and `--skill` accept either a separate value or `=<value>`. Absolute paths are readable on disk; relative paths exist in the resolved base commit, relative to the clone root. Only `--settings` values starting with `{` are inline JSON. A [`--system-prompt`](configuration.md#layers) file is readable and no harness of the run is hermes or antigravity. Each [text override](configuration.md#text-overrides) file is readable and names a text the run sends. Every [installed text](configuration.md#installed-texts) a run reads is readable |
 | `delivery` | Unless the run uses `atm run --skip delivery`, the first word of `delivery` is a command `sh` finds, as `command -v` says: on `PATH`, or one of `sh`'s own, as `if` or `cd`. An empty `delivery` passes |
 | `compile` | The optional `compile` command of `.atm.yaml` exits 0 when `sh` runs it, on this machine, in a scratch copy of the resolved base commit that is removed after. Its output, on either stream, is the reason it fails. No key or an empty one passes |
+
+When the base moves, `saved work` replays the saved first-parent history,
+including the snapshot of uncommitted work, in order in a scratch clone that
+is removed afterwards. Commits already in the new base's history are excluded.
+Ordinary commits use `git cherry-pick`. A merge is retained as an empty commit
+only if it has two parents, no merge-specific edits or conflict resolutions,
+and either its tree matches both parents or its second parent is already in
+the new base's history. Otherwise ATM refuses it with `cannot replay merge`.
+This avoids replaying remote changes that the base branch has since reverted.
+If the base has not moved, ATM restores the saved work without replaying it.
 
 ## The steps
 
