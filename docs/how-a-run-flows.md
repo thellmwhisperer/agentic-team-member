@@ -64,7 +64,14 @@ delivery command, see [Delivery](#delivery).
 ## Issue, clone and contract
 
 `.atm.yaml` is read before the issue, so a bad configuration fails before
-anything else. The clone is detached at the base commit, has `/.atm/` excluded,
+anything else. ATM replaces the clone's `origin/*` remote-tracking branch refs
+with those stored in the launching repository, pruning refs inherited from
+local branches that have no corresponding remote-tracking ref. Preflight
+refreshes the base branch's remote-tracking ref, so checks using `origin/main`
+see the fetched remote main when `main` is the base branch. Other branches
+reflect the refs already stored in the launching repository.
+
+The clone is detached at the base commit, has `/.atm/` excluded,
 and gets its `install` run once. Before `install`, ATM copies the repository's
 `.tmp/slopslint/` into the clone at the same path, preserving file bytes and
 modes so a cached executable can run without a download. No other `.tmp/`
