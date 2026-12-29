@@ -95,6 +95,10 @@ pub fn clone(r: &mut Run, ev: &mut V) -> Res {
         &r.root,
         &["clone", "-q", "--local", "--no-checkout", root, dir],
     )?;
+    // The clone took the repository's local branches as origin's: replace them with
+    // the remote's, which the repository has fetched.
+    let refs = "+refs/remotes/origin/*:refs/remotes/origin/*";
+    git(&r.root, &["-C", dir, "fetch", "-q", "--prune", root, refs])?;
     git(&r.root, &["-C", dir, "fetch", "-q", root, &r.base])?;
     git(&r.root, &["-C", dir, "checkout", "-q", "--detach", &r.base])?;
     copy_cache(

@@ -323,6 +323,47 @@ fn test_run_clones_base_detached_and_installs() {
     }
 }
 #[test]
+fn test_the_clone_of_a_run_has_the_remote_branches() {
+    // `work` was never pushed and blocks the name `work/a`; `A-topic` was,
+    // and has a commit more here.
+    for current in ["work", "A-topic"] {
+        let mut r = Repo::new(
+            "local",
+            &config(&[(
+                "typecheck",
+                r#"{ git rev-parse HEAD origin/main; git for-each-ref --format="%(refname) %(objectname)" refs/remotes/origin | grep -v /HEAD; } > "$ATM_TEST_OUT""#,
+            )]),
+        );
+        let seen = r.tmp.join("seen");
+        r.set("ATM_TEST_OUT", &seen);
+        let remote = r.tmp.join("remote");
+        let remote = path(&remote);
+        let old = r.git(&["rev-parse", "main"]);
+        r.git(&["clone", "-q", path(&r.top), remote]);
+        r.git(&["-C", remote, "branch", "A-topic"]);
+        r.git(&["-C", remote, "branch", "work/a"]);
+        r.git(&["remote", "set-url", "origin", remote]);
+        r.git(&["fetch", "-q", "origin"]);
+        r.git(&["remote", "set-head", "origin", "main"]);
+        for message in ["one", "two"] {
+            r.git(&["-C", remote, "commit", "-q", "--allow-empty", "-m", message]);
+        }
+        let head = r.git(&["-C", remote, "rev-parse", "main"]);
+        r.git(&["checkout", "-q", "--no-track", "-b", current]);
+        r.git(&["commit", "-q", "--allow-empty", "-m", "unpushed"]);
+        r.follow(&[&r.issue(ISSUE)], 0);
+        assert_eq!(r.git(&["rev-parse", "main"]), old);
+        assert_ne!(head, old);
+        assert_eq!(
+            read(&seen),
+            format!(
+                "{head}\n{head}\nrefs/remotes/origin/A-topic {old}\nrefs/remotes/origin/main {head}\nrefs/remotes/origin/work/a {old}\n"
+            ),
+            "launched from {current}"
+        );
+    }
+}
+#[test]
 fn test_run_dies_when_clone_fails() {
     for (line, why) in [
         ("", r#"base ref "nope""#),
