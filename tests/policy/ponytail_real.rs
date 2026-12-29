@@ -607,6 +607,189 @@ fn test_ponytail_bounds_its_check_rounds() {
     }
 }
 
+fn status(r: &Repo) -> V {
+    let v: V = serde_json::from_str(&stdout(&r.run(&["axi", "status", "--json"], 0))).unwrap();
+    assert_eq!(arr(&v["runs"]).len(), 1, "{v}");
+    v["runs"][0].clone()
+}
+fn time_of(v: &V) -> time::OffsetDateTime {
+    time::OffsetDateTime::parse(s(v), &time::format_description::well_known::Rfc3339)
+        .unwrap_or_else(|e| panic!("{v}: {e}"))
+}
+/// Shell that says it is at `point` and waits there for `go_on`.
+fn hold(point: &str) -> String {
+    format!(
+        r#"mkfifo "$ATM_TEST_OUT.go{point}"; echo > "$ATM_TEST_OUT.at{point}"; read _ < "$ATM_TEST_OUT.go{point}""#
+    )
+}
+fn held(r: &Repo, point: &str) {
+    let ready = r.tmp.join(format!("delivered.at{point}"));
+    within(Duration::from_secs(60), point, || ready.exists());
+}
+fn go_on(r: &Repo, point: &str) {
+    write(r.tmp.join(format!("delivered.go{point}")), "\n");
+}
+fn started(evs: &[V], step: &str) -> V {
+    let ev = evs
+        .iter()
+        .find(|e| e["step"] == step && e["state"] == "started" && e["check"].is_null());
+    ev.unwrap_or_else(|| panic!("{step} never started: {evs:?}"))["ts"].clone()
+}
+
+#[test]
+fn test_status_tells_the_rounds_and_the_time_of_a_step() {
+    // The checks start once in Checks and 4 times in the slop detector. Each
+    // time they say it, and the first and the last one wait.
+    let lint = format!(
+        r#"echo >> "$ATM_TEST_OUT.n"; n=$(($(wc -l < "$ATM_TEST_OUT.n"))); echo round $n; case $n in 1|5) {};; esac; ! grep -q broken *.txt"#,
+        hold("$n")
+    );
+    let files = ["f1.txt", "f2.txt", "f3.txt", "f4.txt"];
+    let mut r = Repo::new(PROJECT, &config(ATM_YAML, "lint", &lint));
+    record_delivery(
+        &mut r,
+        "for f in f1 f2 f3 f4; do echo broken > $f.txt; done",
+        &dependent(&files),
+    );
+    r.set(
+        "FAKE_AGENT_WORK",
+        format!("{WORK}{FIX_TEST}; for f in f1 f2 f3 f4; do printf 'v1\\nextra\\n' > $f.txt; done"),
+    );
+    let issue = r.issue(ISSUE);
+    let mut run = r
+        .cmd(&["run", "--follow", &issue])
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut lines = BufReader::new(run.stdout.take().unwrap())
+        .lines()
+        .map(|l| serde_json::from_str::<V>(&l.unwrap()).unwrap());
+    let mut evs = vec![];
+    for (rounds, step) in [(1, "checks"), (5, "ponytail")] {
+        let says = format!("round {rounds}");
+        loop {
+            evs.push(lines.next().expect("the run ended"));
+            if evs.last().unwrap()["output"] == says {
+                break;
+            }
+        }
+        held(&r, &rounds.to_string());
+        let got = status(&r);
+        let keys = got.as_object().unwrap().keys().collect::<Vec<_>>();
+        assert_eq!(
+            keys,
+            [
+                "run",
+                "issue",
+                "step",
+                "duration",
+                "agent",
+                "check_rounds",
+                "step_started",
+                "last_activity"
+            ]
+        );
+        assert_eq!(got["run"], "issue-1");
+        assert_eq!(got["issue"], issue);
+        assert_eq!(got["step"], step);
+        assert!(s(&got["duration"]).ends_with(" s"), "{got}");
+        assert_eq!(got["agent"], "claude default");
+        assert_eq!(got["check_rounds"], rounds);
+        assert_eq!(got["step_started"], started(&evs, step), "{step}");
+        // The run is silent now, so its last activity is the line it said.
+        assert!(time_of(&got["last_activity"]) >= time_of(&evs.last().unwrap()["ts"]));
+        assert_eq!(status(&r)["last_activity"], got["last_activity"]);
+        let text = stdout(&r.run(&["axi", "status"], 0));
+        let want = format!(
+            r"^runs\[1\]\{{run,issue,step,duration,agent\}}:\n  issue-1,{},{step},[^,]+ s,claude default\n$",
+            regex::escape(&issue)
+        );
+        assert!(regex::Regex::new(&want).unwrap().is_match(&text), "{text}");
+        let same: V = serde_json::from_str(&stdout(&r.run(&["status", "--json"], 0))).unwrap();
+        assert_eq!(same["runs"][0]["check_rounds"], rounds);
+        go_on(&r, &rounds.to_string());
+        evs.push(lines.next().expect("the run ended"));
+        assert!(time_of(&got["last_activity"]) <= time_of(&evs.last().unwrap()["ts"]));
+    }
+    lines.for_each(drop);
+    assert!(run.wait().unwrap().success());
+    let none = stdout(&r.run(&["axi", "status", "--json"], 0));
+    assert_eq!(none, "{\"runs\":[]}\n");
+}
+
+#[test]
+fn test_status_counts_output_that_is_no_event_as_activity() {
+    // Neither the install of the clone nor a line of the agent that is not
+    // JSON makes an event.
+    let quiet = |name: &str| {
+        format!(
+            "{}; echo plain; {}",
+            hold(&format!("{name}1")),
+            hold(&format!("{name}2"))
+        )
+    };
+    let mut r = Repo::new(PROJECT, &config(ATM_YAML, "install", &quiet("clone")));
+    r.set("ATM_TEST_OUT", r.tmp.join("delivered"));
+    let script = r.tmp.join("agent.sh");
+    write(&script, quiet("agent"));
+    r.set("REJECTION_SCRIPT", &script);
+    let run = background_run(&r);
+    for step in ["clone", "agent"] {
+        held(&r, &format!("{step}1"));
+        let before = status(&r);
+        assert_eq!(before["step"], step);
+        assert_eq!(before["check_rounds"], 0);
+        go_on(&r, &format!("{step}1"));
+        held(&r, &format!("{step}2"));
+        within(Duration::from_secs(60), "the line to count", || {
+            time_of(&status(&r)["last_activity"]) > time_of(&before["last_activity"])
+        });
+        assert_eq!(status(&r)["step_started"], before["step_started"]);
+        if step == "clone" {
+            go_on(&r, "clone2");
+        }
+    }
+    r.run(&["stop", "issue-1"], 0);
+    let evs = events(&run.wait_with_output().unwrap());
+    assert!(!evs.iter().any(|e| e["output"] == "plain"), "{evs:?}");
+}
+
+#[test]
+fn test_status_of_a_resumed_turn_tells_when_its_step_started() {
+    let cfg = format!("{ATM_YAML}e2e: test -f reached\n");
+    let mut r = Repo::new(PROJECT, &cfg);
+    r.set("ATM_TEST_OUT", r.tmp.join("delivered"));
+    r.set(
+        "FAKE_AGENT_STREAM",
+        "{\"type\":\"system\",\"subtype\":\"init\",\"session_id\":\"sess-1\"}\n",
+    );
+    r.set("FAKE_AGENT_WORK", FIX_WORK);
+    let evs = r.follow(&[&r.issue(ISSUE)], 1);
+    // The question is an event too, and the run writes nothing after it.
+    let asks = evs.last().unwrap();
+    assert_eq!(asks["state"], "waiting");
+    let got = status(&r);
+    assert!(time_of(&got["last_activity"]) >= time_of(&asks["ts"]));
+    assert_eq!(got["step_started"], started(&evs, "checks"));
+    assert_eq!(got["check_rounds"], 1);
+    answer(&r, "issue-1", "stop", 1);
+    let label = last(&r, "failed");
+    r.set("FAKE_AGENT_WORK", hold("turn"));
+    let run = r
+        .cmd(&["run", "--follow", "--resume", &label])
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    held(&r, "turn");
+    let got = status(&r);
+    r.run(&["stop", s(&got["run"])], 0);
+    let evs = events(&run.wait_with_output().unwrap());
+    assert_eq!(got["step"], "agent turn after e2e");
+    assert_eq!(got["step_started"], started(&evs, "agent"));
+    // The checks of the run it resumes are not its own.
+    assert_eq!(got["check_rounds"], 0);
+}
+
 fn passed_report(r: &Repo) -> V {
     r.follow(&[&r.issue(ISSUE)], 0);
     assert_eq!(r.runs().len(), 1);
