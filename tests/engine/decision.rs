@@ -594,6 +594,106 @@ fn test_a_resumed_run_moves_its_saved_commits_to_the_remote_head() {
         )
     )
 }
+#[test]
+fn test_a_resumed_run_preserves_remote_reverts() {
+    for (history, integrate, named) in [
+        ("rebase", "git rebase FETCH_HEAD", ""),
+        ("merge", "git merge --no-edit FETCH_HEAD", ""),
+        (
+            "merge-edit",
+            "git merge --no-commit FETCH_HEAD && echo own > own.txt && git add own.txt && git commit -qm merge-edit",
+            "own.txt",
+        ),
+        (
+            "merge-resolution",
+            "git merge --no-commit FETCH_HEAD; echo resolved > x.txt; git add x.txt && git commit -qm merge-resolution",
+            "x.txt",
+        ),
+        (
+            "side",
+            "git checkout -qb side FETCH_HEAD && echo own > own.txt && git add own.txt && git commit -qm side && git checkout - && git merge --no-edit side",
+            "own.txt",
+        ),
+        (
+            "octopus",
+            "git branch incoming FETCH_HEAD && git checkout -qb side HEAD^ && echo own > own.txt && git add own.txt && git commit -qm side && git checkout - && git merge --no-edit incoming side",
+            "own.txt",
+        ),
+        (
+            "octopus-ours",
+            "git branch incoming FETCH_HEAD && git checkout -qb side HEAD^ && echo own > own.txt && git add own.txt && git commit -qm side && git checkout - && git merge -s ours --no-edit incoming side",
+            "x.txt",
+        ),
+    ] {
+        let mut r = decision_repo(&config(&[
+            (
+                "typecheck",
+                r#"echo check >> "$ATM_TEST_RUNS"; test ! -f repaired || test -f "$ATM_TEST_LINT_OK" || { echo repair-check-finding; exit 1; }"#,
+            ),
+            (
+                "delivery",
+                &format!(
+                    r#"if test -f repaired; then cat x.txt a.txt repair.txt > "$ATM_TEST_OUT"; exit; fi; echo 1 > "$ATM_TEST_REMOTE/x.txt"; git -C "$ATM_TEST_REMOTE" add x.txt && git -C "$ATM_TEST_REMOTE" commit -qm upstream && git fetch -q "$ATM_TEST_REMOTE" main && {{ {integrate}; }} || exit; echo delivery-finding; exit 1"#,
+                ),
+            ),
+        ]));
+        commit(&r, "x.txt", "0\n");
+        let base = r.git(&["rev-parse", "HEAD"]);
+        let remote = preflight::remote(&r);
+        r.set("ATM_TEST_REMOTE", &remote);
+        let change = if history == "merge-resolution" {
+            "echo ours > x.txt;"
+        } else {
+            ""
+        };
+        r.set(
+            "FAKE_AGENT_WORK",
+            format!("if test -f first-turn; then touch repaired; echo kept > repair.txt; else {FIX_WORK}; {change} touch first-turn; fi"),
+        );
+        let (clone, id) = deliver(&r);
+        assert_eq!(r.report(&id)["units"][0]["base"], base);
+        for action in ["fix", "stop"] {
+            answer(&r, &id, action, 1)
+        }
+        let snapshot = saved(&r, &id);
+        let bundle = r.dir(&id).join("resume/work.bundle");
+        let bytes = fs::read(&bundle).unwrap();
+        let report = r.report(&id);
+        r.git(&["-C", &remote, "revert", "--no-edit", "HEAD"]);
+        let head = r.git(&["-C", &remote, "rev-parse", "HEAD"]);
+        assert_eq!(read(Path::new(&remote).join("x.txt")), "0\n");
+        write(r.tmp.join("lint-ok"), "ready");
+        if named.is_empty() {
+            let ev = followed(&r, &["--resume", &id], 0);
+            let new = resumed_clone(&ev, &clone);
+            assert_eq!(r.last()["outcome"], "passed");
+            assert_eq!(last_report(&r)["units"][0]["base"], head);
+            assert_eq!(read(r.tmp.join("delivered")), "0\nfixed\nkept\n");
+            assert_eq!(read(new.join("x.txt")), "0\n");
+        } else {
+            let checks = read(r.tmp.join("runs"));
+            let clones = count(r.top.join(".atm/clones"));
+            let error = stderr(&r.run(&["run", "--resume", &id], 2));
+            contains(
+                &error,
+                &["preflight: saved work: cannot replay merge", named],
+            );
+            assert_eq!(count(r.top.join(".atm/runs")), 1);
+            assert_eq!(count(r.top.join(".atm/clones")), clones);
+            assert_eq!(read(r.tmp.join("runs")), checks);
+            assert_eq!(saved(&r, &id), snapshot);
+            assert_eq!(fs::read(&bundle).unwrap(), bytes);
+            r.git(&["-C", &remote, "update-ref", "refs/heads/main", &base]);
+            let ev = followed(&r, &["--resume", &id], 0);
+            let new = resumed_clone(&ev, &clone);
+            assert_eq!(read(new.join(named)), read(clone.join(named)));
+            assert_eq!(read(new.join("repair.txt")), "kept\n");
+        }
+        assert_eq!(r.report(&id), report);
+        assert_eq!(calls(&r), 2);
+        no_scratch(&r);
+    }
+}
 fn latest(r: &Repo, id: &str, row: &str, output: &str) {
     let s = saved(r, id);
     assert_eq!(s["failed_row"], row);

@@ -165,8 +165,58 @@ fn pick(root: &Path, dir: &Path, from: &mut V, branch: &str, head: &str, limit: 
         &["fetch", "-q", bundle.to_str().unwrap(), "refs/atm/resume"],
     )?;
     let range = format!("{}..FETCH_HEAD", s(&from["base"]));
-    let commits = call("git", &["rev-list", "--reverse", "--first-parent", &range])?;
+    let commits = call(
+        "git",
+        &[
+            "rev-list",
+            "--reverse",
+            "--first-parent",
+            &range,
+            "--not",
+            head,
+        ],
+    )?;
     for old in commits.lines() {
+        let parents = call("git", &["show", "-s", "--format=%P", old])?;
+        let parents = parents.split_whitespace().collect::<Vec<_>>();
+        let merge = parents.len() > 1;
+        if merge {
+            let files = call(
+                "git",
+                &[
+                    "diff-tree",
+                    "-m",
+                    "--no-commit-id",
+                    "--name-only",
+                    "-r",
+                    "-z",
+                    old,
+                ],
+            )?;
+            let resolved = call(
+                "git",
+                &[
+                    "show",
+                    "--remerge-diff",
+                    "--format=",
+                    "--name-only",
+                    "-z",
+                    old,
+                ],
+            )?;
+            if parents.len() != 2
+                || !resolved.is_empty()
+                || (!files.is_empty()
+                    && call("git", &["merge-base", "--is-ancestor", parents[1], head]).is_err())
+            {
+                return Err(format!(
+                    "cannot replay merge {old} of run {run} without losing work in {}",
+                    format!("{files}{resolved}")
+                        .trim_end_matches('\0')
+                        .replace('\0', ", ")
+                ));
+            }
+        }
         // Delivery checks who made each commit, so its committer stays.
         let who = call(
             "git",
@@ -178,7 +228,11 @@ fn pick(root: &Path, dir: &Path, from: &mut V, branch: &str, head: &str, limit: 
             ],
         )?;
         let mut args = who.lines().collect::<Vec<_>>();
-        args.extend(["git", "cherry-pick", "-m", "1", "--keep-redundant-commits"]);
+        if merge {
+            args.extend(["git", "commit", "--allow-empty", "-C"]);
+        } else {
+            args.extend(["git", "cherry-pick", "--keep-redundant-commits"]);
+        }
         args.push(old);
         if let Err(e) = call("env", &args) {
             let files = call("git", &["diff", "--name-only", "--diff-filter=U", "-z"])?;
