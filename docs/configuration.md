@@ -455,8 +455,6 @@ going. `atm axi` is for programs: it prints TOON, or JSON with `--json`;
 before its first step) and `next_step`. The `axi status` and `axi runs` tables
 have `run`, `issue`, `step`, `duration` and `agent` for `status`, and `run`,
 `issue`, `outcome`, `failed_node`, `duration`, `report`, `agent` and `serve` for `runs`.
-With `--json`, `status` also has [`check_rounds`, `step_started` and
-`last_activity`](how-a-run-flows.md#following-one-run).
 `atm status --json` and `atm runs --json` use the same JSON format as their
 `axi` forms: a `runs` array of objects, empty when no runs match. The
 [report reference](how-a-run-flows.md#the-report) defines the `agent` label,

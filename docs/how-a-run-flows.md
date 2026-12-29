@@ -32,8 +32,6 @@ its checks. Each run going has these three keys, after those of the table:
 | `last_activity` | When the run last wrote an event or a line of output, in UTC. It includes output that makes no event, such as the clone's `install` and every line of the agent. `null` before the first one |
 
 `atm status --json` has them too. Without `--json` neither command prints them.
-The background process keeps them in memory for the runs going; they are not in
-`report.json` or `.atm/runs.jsonl`.
 
 ## Before the run
 
