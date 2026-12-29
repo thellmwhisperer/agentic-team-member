@@ -498,73 +498,6 @@ pub fn doctor_config(root: &Path) -> (Value, Result<(), String>) {
     });
     (c, result)
 }
-// The two defaults files beside the binary, and the `--set` that names their keys.
-struct Defaults {
-    path: String,
-    installed: Value,
-    shipped: Value,
-}
-impl Defaults {
-    fn merge(c: &mut Value) -> Result<Self, String> {
-        let label = share_dir()?
-            .join("harness-defaults.yaml")
-            .display()
-            .to_string();
-        let bytes = share("harness-defaults.yaml")?;
-        let shipped = Layer::new(&label, bytes.as_bytes())?;
-        shipped.merge(c, "Policy")?;
-        let (path, installed) = installed(c)?;
-        command_error(c, &path)?;
-        Ok(Self {
-            path,
-            installed,
-            shipped: shipped.data,
-        })
-    }
-    fn overrides(&self, c: &mut Value, flags: &Value) -> Result<(), String> {
-        for setting in flags["set"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(Value::as_str)
-        {
-            let (key, value) = setting.split_once('=').unwrap_or((setting, ""));
-            let find = |v| key.split('.').try_fold(v, |a: &Value, k| a.get(k));
-            if find(&self.installed).is_none() && find(&self.shipped).is_none() {
-                return Err(format!("--set {key}: {} has no key {key}", self.path));
-            }
-            let name = format!("--set {setting}");
-            // The value is a document of its own, so it cannot add keys beside the one named.
-            let mut layer = Layer::new(&name, value.as_bytes())?;
-            if find(c).is_some_and(Value::is_object)
-                && layer.data.as_object().is_none_or(|v| v.is_empty())
-            {
-                return Err(format!(
-                    "--set {key}: {key} is an area of {}: set one of its keys",
-                    self.path
-                ));
-            }
-            layer.data = key.rsplit('.').fold(layer.data, |v, k| json!({(k): v}));
-            if layer.data["delivery"].get("command").is_some() {
-                return Err(format!(
-                    "--set {key}: delivery.command is a project key: put it in .atm.yaml"
-                ));
-            }
-            layer.merge(c, "installedPolicy")?;
-        }
-        Ok(())
-    }
-}
-/// The `limits.helper_timeout` of the commands that run before the project's
-/// configuration is known: the installed one, or the launch's `--set`.
-pub fn launch_timeout(flags: &Value) -> Result<u64, String> {
-    let mut c = builtin();
-    let base = Defaults::merge(&mut c)?;
-    base.overrides(&mut c, flags)?;
-    c["limits"]["helper_timeout"]
-        .as_u64()
-        .ok_or_else(|| format!("{}: limits.helper_timeout must be nonnegative", base.path))
-}
 fn load_into(
     c: &mut Value,
     root: &Path,
@@ -572,7 +505,15 @@ fn load_into(
     source: Option<&[u8]>,
     flags: &Value,
 ) -> Result<(), String> {
-    let base = Defaults::merge(c)?;
+    let label = share_dir()?
+        .join("harness-defaults.yaml")
+        .display()
+        .to_string();
+    let bytes = share("harness-defaults.yaml")?;
+    let shipped = Layer::new(&label, bytes.as_bytes())?;
+    shipped.merge(c, "Policy")?;
+    let (defaults, installed) = installed(c)?;
+    command_error(c, &defaults)?;
     let (machine_file, m) = machine(c).inspect_err(|_| c["harness"] = json!(""))?;
     for k in ["install", "test", "e2e", "compile", "typecheck", "lint"] {
         c[k] = json!("")
@@ -607,7 +548,35 @@ fn load_into(
     };
     let layer = Layer::new(path, b)?;
     layer.merge(c, kind)?;
-    base.overrides(c, flags)?;
+    for setting in flags["set"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+    {
+        let (key, value) = setting.split_once('=').unwrap_or((setting, ""));
+        let find = |v| key.split('.').try_fold(v, |a: &Value, k| a.get(k));
+        if find(&installed).is_none() && find(&shipped.data).is_none() {
+            return Err(format!("--set {key}: {defaults} has no key {key}"));
+        }
+        let name = format!("--set {setting}");
+        // The value is a document of its own, so it cannot add keys beside the one named.
+        let mut layer = Layer::new(&name, value.as_bytes())?;
+        if find(c).is_some_and(Value::is_object)
+            && layer.data.as_object().is_none_or(|v| v.is_empty())
+        {
+            return Err(format!(
+                "--set {key}: {key} is an area of {defaults}: set one of its keys"
+            ));
+        }
+        layer.data = key.rsplit('.').fold(layer.data, |v, k| json!({(k): v}));
+        if layer.data["delivery"].get("command").is_some() {
+            return Err(format!(
+                "--set {key}: delivery.command is a project key: put it in .atm.yaml"
+            ));
+        }
+        layer.merge(c, "installedPolicy")?;
+    }
     validate_limits(path, &c["limits"])?;
     validate_decisions(path, &c["decisions"])?;
     let missing: Vec<_> = REQUIRED

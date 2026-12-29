@@ -456,16 +456,15 @@ fn test_preflight() {
 }
 #[test]
 fn test_preflight_ends_a_git_that_never_answers() {
-    for (op, installed, args) in [
-        ("ls-remote", "2s", vec![]),
-        ("fetch", "2s", vec![]),
-        ("fetch", "2s", vec!["--base-ref", "main"]),
-        ("fetch", "1h", vec!["--set", "limits.helper_timeout=2s"]),
+    for (op, args) in [
+        ("ls-remote", vec![]),
+        ("fetch", vec![]),
+        ("fetch", vec!["--base-ref", "main"]),
     ] {
         let mut r = Repo::new("local", ATM_YAML);
         write(
             r.tmp.join("prefix/share/atm/defaults.yaml"),
-            format!("limits:\n  helper_timeout: {installed}\n"),
+            "limits:\n  helper_timeout: 2s\n",
         );
         remote(&r);
         let pids = r.tmp.join("pids");
@@ -527,13 +526,4 @@ exec git-upload-pack "$@""#,
         }
         assert!(!r.top.join(".atm").exists());
     }
-    let r = Repo::new("local", ATM_YAML);
-    let defaults = r.tmp.join("prefix/share/atm/defaults.yaml");
-    write(&defaults, "limits:\n  helper_timeout: -1s\n");
-    stopped(
-        &r,
-        &[],
-        "config",
-        "defaults.yaml: limits.helper_timeout must be nonnegative",
-    );
 }

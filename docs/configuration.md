@@ -537,8 +537,7 @@ loaded. Durations in the JSON report are in nanoseconds.
 | `plan_depends_heading` | `Depends on` | The issue's level-two Markdown heading for dependencies |
 
 Preflight's `git ls-remote` and `git fetch` run before ATM knows the
-project's `.atm.yaml`, so their `helper_timeout` is the installed one, or the
-one of [`--set`](#one-key-for-one-run). They run without a terminal: git and
+project's `.atm.yaml`, so their `helper_timeout` is the installed one. They run without a terminal: git and
 ssh cannot ask there for a password, a passphrase or a new host key.
 
 Use durations such as `250ms`, `30s` or `10m`. A value of `0s`

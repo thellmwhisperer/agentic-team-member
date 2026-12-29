@@ -54,7 +54,7 @@ pub fn base(root: &Path, refname: &str) -> Res<Option<String>> {
 }
 fn load(root: &Path, flags: &mut V, from: &V) -> Res<(String, V)> {
     // These commands ask the remote, which can fail to answer.
-    let limit = config::launch_timeout(flags)?;
+    let limit = helper_timeout(&json!({"limits": config::installed_limits()?}));
     let remote = |args: &[&str]| checks::helper(root, "git", args, limit);
     let mut branch = s(&flags["base-ref"]).to_string();
     if !from.is_null() {
