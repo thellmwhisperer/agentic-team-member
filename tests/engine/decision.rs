@@ -427,9 +427,172 @@ fn test_resume_reads_config_at_saved_base() {
     assert_eq!(r.last()["outcome"], "passed");
     assert_eq!(
         read(r.dir(&label(&r)).join("delivery-output.txt")).trim(),
-        "saved-delivery"
+        "current-delivery"
     );
-    assert_eq!(read(compiled).trim(), "saved\nsaved")
+    assert_eq!(read(compiled).trim(), "saved")
+}
+fn push(r: &Repo, remote: &str, files: &[(&str, &str)]) -> String {
+    for (name, data) in files {
+        write(Path::new(remote).join(name), data)
+    }
+    r.git(&["-C", remote, "add", "-A"]);
+    r.git(&["-C", remote, "commit", "-qm", "moved"]);
+    r.git(&["-C", remote, "rev-parse", "HEAD"])
+}
+fn count(p: PathBuf) -> usize {
+    fs::read_dir(p).unwrap().count()
+}
+fn no_scratch(r: &Repo) {
+    for entry in fs::read_dir(&r.tmp).unwrap() {
+        let name = entry.unwrap().file_name().into_string().unwrap();
+        assert!(!name.starts_with("atm-resume-"), "{name} was left behind")
+    }
+}
+#[test]
+fn test_a_resumed_run_starts_from_the_remote_head() {
+    let moved = || {
+        let mut r = decision_repo(&config(&[
+            (
+                "typecheck",
+                r#"echo x >> "$ATM_TEST_RUNS"; test -f uno.txt || { echo failed-check-finding; exit 1; }; cat uno.txt a.txt > "$ATM_TEST_LINT_OK""#,
+            ),
+            ("delivery", r#"git rev-parse HEAD^ > "$ATM_TEST_OUT""#),
+        ]));
+        r.set("FAKE_AGENT_WORK", FIX_WORK);
+        let old = r.git(&["rev-parse", "HEAD"]);
+        let remote = preflight::remote(&r);
+        let (_, id) = ask(&r);
+        answer(&r, &id, "stop", 1);
+        assert_eq!(r.report(&id)["units"][0]["base"], old);
+        (r, remote, id)
+    };
+    let passes = |r: &Repo, id: &str, head: &str| {
+        followed(r, &["--resume", id], 0);
+        assert_eq!(r.last()["outcome"], "passed");
+        assert_eq!(read(r.tmp.join("lint-ok")), "one\nfixed\n");
+        let rep = last_report(r);
+        assert_eq!(list(&rep["units"]).len(), 1);
+        assert_eq!(rep["units"][0]["base"], head);
+        assert_eq!(rep["units"][0]["resumed_from"], id);
+        assert_eq!(read(r.tmp.join("delivered")).trim(), head);
+        assert_eq!(calls(r), 1);
+        no_scratch(r)
+    };
+
+    // The base branch got a commit in another file.
+    let (r, remote, id) = moved();
+    let head = push(&r, &remote, &[("uno.txt", "one\n")]);
+    passes(&r, &id, &head);
+
+    // That commit changes the same lines as the saved work.
+    for (files, named) in [
+        (&[("a.txt", "other\n")][..], "a.txt"),
+        (
+            &[("a.txt", "other\n"), ("a_test.sh", "true\n")],
+            "a.txt, a_test.sh",
+        ),
+    ] {
+        let (r, remote, id) = moved();
+        let head = push(&r, &remote, files);
+        let report = r.report(&id);
+        let clones = count(r.top.join(".atm/clones"));
+        let o = r.run(&["run", "--resume", &id], 2);
+        assert_eq!(
+            stderr(&o).lines().last().unwrap(),
+            format!(
+                "atm: preflight: saved work: the work of run {id} conflicts with {head}, the head of main, in {named}"
+            )
+        );
+        assert_eq!(count(r.top.join(".atm/runs")), 1);
+        assert_eq!(count(r.top.join(".atm/clones")), clones);
+        assert_eq!(calls(&r), 1);
+        assert_eq!(read(r.tmp.join("runs")), "x\n");
+        assert_eq!(r.report(&id), report);
+        no_scratch(&r);
+        // The first run can still be resumed, once the branch takes the change back.
+        let head = push(
+            &r,
+            &remote,
+            &[
+                ("a.txt", "broken\n"),
+                ("a_test.sh", "test -f a.txt\n"),
+                ("uno.txt", "one\n"),
+            ],
+        );
+        passes(&r, &id, &head)
+    }
+
+    // Git can fail with no conflict: its own reason is the one to show.
+    let (r, remote, id) = moved();
+    push(&r, &remote, &[("uno.txt", "one\n")]);
+    let settings = r.home.join(".gitconfig");
+    write(
+        &settings,
+        read(&settings) + "[commit]\n\tgpgSign = true\n[gpg]\n\tprogram = false\n",
+    );
+    let err = stderr(&r.run(&["run", "--resume", &id], 2));
+    contains(
+        &err,
+        &["atm: preflight: saved work: env ", "gpg failed to sign"],
+    );
+    excludes(&err, &["conflicts"]);
+    assert_eq!(count(r.top.join(".atm/runs")), 1);
+    no_scratch(&r)
+}
+#[test]
+fn test_a_resumed_run_moves_its_saved_commits_to_the_remote_head() {
+    // Delivery leaves a merge by another committer on top of ATM's two commits.
+    let mut r = decision_repo(
+        &(config(&[("typecheck", "test ! -f repaired || test -f uno.txt"), (
+            "delivery",
+            r#"if test -f uno.txt; then git log --first-parent --format="%cn %s" > "$ATM_TEST_OUT"; git rev-parse HEAD~4 >> "$ATM_TEST_OUT"; exit; fi; side=$(git commit-tree "HEAD^{tree}" -p HEAD~2 -m side) && git reset -q --soft "$(GIT_COMMITTER_NAME=bot git commit-tree "HEAD^{tree}" -p HEAD -p "$side" -m delivery-commit)" || exit; echo delivery-finding; exit 1"#,
+        )])
+        .replace(r#""**/*_test.sh""#, r#""**/*_test.sh", "**/*_test.go""#)),
+    );
+    commit(
+        &r,
+        "b_test.go",
+        "package b\nfunc TestA(t *testing.T) {}\nfunc TestB(t *testing.T) {}\n",
+    );
+    r.set(
+        "FAKE_AGENT_WORK",
+        format!("if test -f first-turn; then touch repaired; else {FIX_WORK}; echo '// more' >> b_test.go; touch first-turn; fi"),
+    );
+    // The cut takes a test away, which Checks allows only by the cut's commit.
+    r.set(
+        "FAKE_PONYTAIL_WORK",
+        "sed '/TestB/d' b_test.go > b; mv b b_test.go",
+    );
+    r.set(
+        "FAKE_PONYTAIL_REPORT",
+        r#"{"findings": [{"file": "b_test.go", "family": "speculative_feature", "finding": "cut TestB", "issue_sentence": ""}], "summary": "s"}"#,
+    );
+    let remote = preflight::remote(&r);
+    let (_, id) = deliver(&r);
+    // Only a turn after the delivery saves the commits.
+    for a in ["fix", "stop"] {
+        answer(&r, &id, a, 1)
+    }
+    assert_eq!(list(&saved(&r, &id)["cuts"]).len(), 1);
+    let head = push(&r, &remote, &[("uno.txt", "one\n")]);
+    followed(
+        &r,
+        &[
+            "--set",
+            r#"delivery.allowed_authors=["repository", "bot <atm@example.com>"]"#,
+            "--resume",
+            &id,
+        ],
+        0,
+    );
+    assert_eq!(r.last()["outcome"], "passed");
+    assert_eq!(last_report(&r)["units"][0]["base"], head);
+    assert_eq!(
+        read(r.tmp.join("delivered")),
+        format!(
+            "atm chore: Retry on timeout\nbot delivery-commit\natm ponytail: 1 cuts\natm chore: Retry on timeout\natm moved\natm b_test.go\natm init\n{head}\n"
+        )
+    )
 }
 fn latest(r: &Repo, id: &str, row: &str, output: &str) {
     let s = saved(r, id);

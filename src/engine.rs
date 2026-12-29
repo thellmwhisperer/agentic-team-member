@@ -483,9 +483,14 @@ impl Run<'_> {
             .join(".atm/runs")
             .join(s(&p["run"]))
             .join("resume/work.bundle");
+        // Preflight leaves in the repository the work it put on a new base.
+        let (source, work) = match p["work"].as_str() {
+            Some(work) => (&self.root, work),
+            None => (&bundle, "refs/atm/resume"),
+        };
         git(
             &self.clone,
-            &["fetch", "-q", bundle.to_str().unwrap(), "refs/atm/resume"],
+            &["fetch", "-q", source.to_str().unwrap(), work],
         )?;
         git(
             &self.clone,

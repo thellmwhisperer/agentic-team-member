@@ -72,7 +72,7 @@ list fails `preflight: config`.
 | `agent_tail_lines` | `20` | The last lines of a failed agent's output kept as its `tail` in `report.json` |
 | `restore_ignored_files` | `true` | With `false`, Checks leaves ignored files as the agent left them: it neither removes the ones it made nor restores the ones it changed |
 | `coverage_env` | `e2e` | When `test` and `e2e` get a fresh `GOCOVERDIR`: `e2e`, when `e2e` is declared; `always`; or `never` |
-| `preflight` | `[base_green, worker_files, delivery, compile]` | The [pre-run checks](how-a-run-flows.md#before-the-run) that run in the declared order after `config`, which always runs first because it reads this key. Installed texts and `--system-prompt` are read whatever it says |
+| `preflight` | `[base_green, worker_files, delivery, compile]` | The [pre-run checks](how-a-run-flows.md#before-the-run) that run in the declared order after `config`, which always runs first because it reads this key, and `saved work`. Installed texts and `--system-prompt` are read whatever it says |
 | `base_green_workflows` | `[]` | The workflows `base green` judges; `[]` judges every one |
 
 ### Harness policy
@@ -588,9 +588,12 @@ and `work.bundle` stay as they are. Retired fields in a first unit's
 
 `atm run --resume <label>` starts a new run of the same issue under its own
 label. It uses the saved original issue for its brief; it never
-re-reads the live issue. It reads `.atm.yaml` from the saved base commit,
-the same commit it clones, so a config committed to the base ref since does
-not count, and puts the work back.
+re-reads the live issue. Like any run, it starts from the last commit of its
+base ref on `origin`: it reads `.atm.yaml` from that commit, clones it and puts
+the work back on it. When the base ref has moved since and the work conflicts
+with it, `atm run --resume` fails before cloning, naming the files, and
+`<label>` can still be resumed; see
+[Before the run](how-a-run-flows.md#before-the-run).
 Its Agent row reads `resumed from <label>`, also as `resumed_from` on its unit
 in `report.json`. If the failed row was `e2e` and the saved harness can resume
 the saved session, ATM gives that agent exactly one turn in the restored
