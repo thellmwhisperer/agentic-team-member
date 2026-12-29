@@ -29,7 +29,7 @@ run to the background process. The first check that fails stops the launch
 with exit 2, `atm: preflight: <check>: <why>` on standard error, no clone, no
 run directory and no agent. `atm run --help` lists them. `config` runs first;
 [`checks.preflight`](configuration.md#check-rules) lists the others in run order. ATM fetches the
-run's [base branch](configuration.md#atmyaml) from `origin` itself, stops if fetching fails, and resolves
+run's [base branch](configuration.md#atmyaml) from `origin` itself, stops if fetching fails or passes [its limit](#time-limits), and resolves
 `origin/<base-ref>` once. Configuration, CI and a fresh clone use that commit.
 On resume, configuration and the clone use the saved base commit instead.
 
@@ -450,7 +450,7 @@ ATM runs on Linux and macOS, and on Windows through WSL.
 | What | Limit |
 |------|-------|
 | Reading a GitHub issue | 60 s |
-| Each helper command, including the clone step's `install` and preflight's `compile` | `limits.helper_timeout` |
+| Each helper command, including the clone step's `install` and preflight's `compile`, `git ls-remote` and `git fetch` | `limits.helper_timeout` |
 | Each checks command (`install`, `test`, `e2e`, `typecheck`, `lint`) | `limits.checks_timeout` |
 | Each agent call, the slop detector's included | `limits.agent_timeout`; stopped when [hung](#hung-agents) |
 | The delivery command | `limits.delivery_timeout` |

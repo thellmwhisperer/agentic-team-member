@@ -523,7 +523,7 @@ loaded. Durations in the JSON report are in nanoseconds.
 | Key | Default | Applies to |
 |-----|---------|------------|
 | `hang` | `10m` | Silence and inactivity before ATM treats an agent as hung |
-| `helper_timeout` | `10m` | Each helper command, including install and preflight compile |
+| `helper_timeout` | `10m` | Each helper command, including install, preflight compile and preflight's `git ls-remote` and `git fetch` |
 | `checks_timeout` | `0s` | Each configured check command |
 | `delivery_timeout` | `0s` | The delivery command |
 | `agent_timeout` | `0s` | Each agent call, including calls that are active |
@@ -535,6 +535,11 @@ loaded. Durations in the JSON report are in nanoseconds.
 | `plan_poll` | `1m` | How often `atm axi plan --follow` reads the plan |
 | `plan_remind` | `30m` | How often plan follow repeats an unchanged status that needs attention |
 | `plan_depends_heading` | `Depends on` | The issue's level-two Markdown heading for dependencies |
+
+Preflight's `git ls-remote` and `git fetch` run before ATM knows the
+project's `.atm.yaml`, so their `helper_timeout` is the installed one, or the
+one of [`--set`](#one-key-for-one-run). They run without a terminal: git and
+ssh cannot ask there for a password, a passphrase or a new host key.
 
 Use durations such as `250ms`, `30s` or `10m`. A value of `0s`
 disables a command timeout, the hang detector or plan reminders. For
