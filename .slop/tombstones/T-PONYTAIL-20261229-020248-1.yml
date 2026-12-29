@@ -1,0 +1,18 @@
+schema: 1
+id: T-PONYTAIL-20261229-020248-1
+status: accepted
+category: alien_code
+title: "Quitada la frase que repetía las tres claves con un enlace; la sustituye la tabla de docs/how-a-run-flows.md, el único documento que pide el issue"
+created_at: 2026-12-29
+incident:
+  pattern: "Quitada la frase que repetía las tres claves con un enlace; la sustituye la tabla de docs/how-a-run-flows.md, el único documento que pide el issue"
+  what_went_wrong: "A coding agent wrote it and the ponytail pass cut it before delivery."
+  root_cause: "The coding agent wrote more than the issue needed."
+  rule_established: "Cut by the ponytail pass; it does not come back."
+  evidence:
+    - family: speculative_feature
+      example: "Quitada la frase que repetía las tres claves con un enlace; la sustituye la tabla de docs/how-a-run-flows.md, el único documento que pide el issue\nissue_sentence: `docs/how-a-run-flows.md` says what the three keys are."
+      artifact: "docs/configuration.md"
+match:
+  family: speculative_feature
+  artifact: "docs/configuration.md"

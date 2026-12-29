@@ -291,6 +291,8 @@ pub struct Data {
     pub published: bool,
     pub out: V,
     pub frames: Vec<V>,
+    pub check_rounds: u64,
+    step_started: V,
     answer: Option<(String, String)>,
     allowed: Vec<String>,
 }
@@ -306,6 +308,8 @@ impl Live {
                 published: !active(&out),
                 out,
                 frames: vec![],
+                check_rounds: 0,
+                step_started: V::Null,
                 answer: None,
                 allowed: vec![],
             }),
@@ -316,7 +320,17 @@ impl Live {
     pub fn out(&self) -> V {
         self.data.lock().unwrap().out.clone()
     }
+    // What a listing says of the run: its record, and what only memory holds.
+    fn status(&self) -> V {
+        let d = self.data.lock().unwrap();
+        let mut out = d.out.clone();
+        out["check_rounds"] = json!(d.check_rounds);
+        out["step_started"] = d.step_started.clone();
+        out["last_activity"] = json!(*self.control.last_activity.lock().unwrap());
+        out
+    }
     pub fn frame(&self, f: V) {
+        self.control.touch();
         self.data.lock().unwrap().frames.push(f);
         self.changed.notify_all()
     }
@@ -475,6 +489,9 @@ impl Server {
             }
         } else if plain.is_empty() {
             d.out["step"] = json!(step);
+            if state == "started" {
+                d.step_started = ev["ts"].clone()
+            }
             if ev["agent"].is_object() {
                 d.out["agent"] = ev["agent"].clone()
             }
@@ -494,6 +511,7 @@ impl Server {
                 plain += &format!(": {why}")
             }
         }
+        job.control.touch();
         d.frames.push(json!({"line":plain,"event":ev}));
         d.published = false;
         drop(d);
@@ -620,7 +638,7 @@ impl Server {
         }
         let st = self.state.lock().unwrap();
         if cmd == "runs" {
-            let jobs = st.jobs.iter().map(|r| r.out()).collect::<Vec<_>>();
+            let jobs = st.jobs.iter().map(|r| r.status()).collect::<Vec<_>>();
             return send(c, json!({"runs":jobs}));
         }
         let job = st

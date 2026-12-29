@@ -22,6 +22,17 @@ failure, 4 for delivery failure, and 2 for other failures. Launch errors go
 to standard error. Interrupting the stream exits 1 and leaves the run going;
 `atm attach <run>` shows it again. No monitoring process or heartbeat is required.
 
+`atm axi status --json` tells from outside whether a run advances or repeats
+its checks. Each run going has these three keys, after those of the table:
+
+| Key | Holds |
+|-----|-------|
+| `check_rounds` | How many times the checks have started in this run, in any step: Checks, its repeats, and each round of the slop detector that starts them. A resumed run counts from `0` |
+| `step_started` | When the step the run is in started, in UTC. `null` before the first step |
+| `last_activity` | When the run last wrote an event or a line of output, in UTC. It includes output that makes no event, such as the clone's `install` and every line of the agent. `null` before the first one |
+
+`atm status --json` has them too. Without `--json` neither command prints them.
+
 ## Before the run
 
 `atm run`, `--resume` too, checks what the run stands on before it hands the

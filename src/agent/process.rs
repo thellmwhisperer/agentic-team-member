@@ -262,6 +262,8 @@ fn go_duration(d: Duration) -> String {
 #[derive(Default)]
 pub struct Control {
     pub stop: AtomicBool,
+    /// When the run last wrote an event or a line of output, shown or not.
+    pub last_activity: Mutex<Option<String>>,
     active: Mutex<Option<(String, Sender<Event>)>>,
 }
 pub(super) struct Steer {
@@ -270,6 +272,9 @@ pub(super) struct Steer {
     pub done: Sender<Result<(), String>>,
 }
 impl Control {
+    pub fn touch(&self) {
+        *self.last_activity.lock().unwrap() = Some(crate::now())
+    }
     pub fn steer(&self, label: &str, message: &str) -> Result<(), String> {
         let (done, rx) = mpsc::channel();
         {
@@ -537,6 +542,7 @@ pub(super) fn execute(
             match rx.recv_timeout(Duration::from_millis(10)) {
                 Ok(Event::Bytes(side, bytes)) => {
                     quiet = Instant::now();
+                    control.touch();
                     output.chunk(side, &bytes, &mut stream, call, live)?;
                 }
                 Ok(Event::End(side)) => {

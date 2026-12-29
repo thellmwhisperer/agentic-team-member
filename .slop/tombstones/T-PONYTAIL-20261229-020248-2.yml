@@ -1,0 +1,18 @@
+schema: 1
+id: T-PONYTAIL-20261229-020248-2
+status: accepted
+category: alien_code
+title: "Quitada la frase sobre dónde guarda las claves el proceso de fondo y en qué ficheros no están; es un detalle interno y no la sustituye nada"
+created_at: 2026-12-29
+incident:
+  pattern: "Quitada la frase sobre dónde guarda las claves el proceso de fondo y en qué ficheros no están; es un detalle interno y no la sustituye nada"
+  what_went_wrong: "A coding agent wrote it and the ponytail pass cut it before delivery."
+  root_cause: "The coding agent wrote more than the issue needed."
+  rule_established: "Cut by the ponytail pass; it does not come back."
+  evidence:
+    - family: speculative_feature
+      example: "Quitada la frase sobre dónde guarda las claves el proceso de fondo y en qué ficheros no están; es un detalle interno y no la sustituye nada"
+      artifact: "docs/how-a-run-flows.md"
+match:
+  family: speculative_feature
+  artifact: "docs/how-a-run-flows.md"

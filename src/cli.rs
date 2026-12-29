@@ -646,6 +646,11 @@ pub(crate) fn listing(name: &str, as_json: bool, runs: Vec<V>) -> String {
                 _ => json!(s(&o[k])),
             }
         }
+        if going {
+            for k in ["check_rounds", "step_started", "last_activity"] {
+                obj[k] = o[k].clone()
+            }
+        }
         rows.push(obj);
         let how = if going {
             step

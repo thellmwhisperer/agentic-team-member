@@ -504,7 +504,9 @@ impl Run<'_> {
                 let text = String::from_utf8_lossy(&buf);
                 all += &text;
                 let msg = text.trim_end_matches(['\n', '\r']);
-                if self.step != 1 {
+                if self.step == 1 {
+                    self.job.control.touch()
+                } else {
                     self.live(json!({"output":msg,"check":name}))
                 }
                 if self.step == 6 {
@@ -554,6 +556,7 @@ impl Run<'_> {
         res.map_err(|e| format!("{name}: {e}"))
     }
     pub fn checks(&mut self, ev: &mut V, reproof: bool) -> Res {
+        self.job.data.lock().unwrap().check_rounds += 1;
         let cfg = &self.cfg;
         let rules = &cfg["checks"];
         let mut cover = vec![];
