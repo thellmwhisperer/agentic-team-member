@@ -454,3 +454,76 @@ fn test_preflight() {
     fetched();
     shell_words();
 }
+#[test]
+fn test_preflight_ends_a_git_that_never_answers() {
+    for (op, args) in [
+        ("ls-remote", vec![]),
+        ("fetch", vec![]),
+        ("fetch", vec!["--base-ref", "main"]),
+    ] {
+        let mut r = Repo::new("local", ATM_YAML);
+        write(
+            r.tmp.join("prefix/share/atm/defaults.yaml"),
+            "limits:\n  helper_timeout: 2s\n",
+        );
+        remote(&r);
+        let pids = r.tmp.join("pids");
+        r.set("ATM_TEST_PIDS", &pids);
+        r.set("ATM_TEST_HANG", op);
+        r.set("ATM_TEST_GIT", r.tools.join("answering-git"));
+        fs::rename(r.tools.join("git"), r.tools.join("answering-git")).unwrap();
+        r.script(
+            "git",
+            r#"if [ "$1" = "$ATM_TEST_HANG" ]; then echo $$ >> "$ATM_TEST_PIDS"; fi
+ATM_TEST_OP=$1 exec "$ATM_TEST_GIT" "$@""#,
+        );
+        // The remote's side of the real git: it takes the call and says nothing.
+        let silent = r.script(
+            "silent-remote",
+            r#"if [ "$ATM_TEST_OP" = "$ATM_TEST_HANG" ]; then
+    echo $$ >> "$ATM_TEST_PIDS"
+    exec tail -f /dev/null
+fi
+exec git-upload-pack "$@""#,
+        );
+        r.git(&[
+            "config",
+            "remote.origin.uploadpack",
+            silent.to_str().unwrap(),
+        ]);
+        let issue = r.issue(ISSUE);
+        let child = r
+            .cmd(&[&["run"][..], &args, &[&issue]].concat())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let waiter = thread::spawn(move || tx.send(child.wait_with_output().unwrap()));
+        let out = rx.recv_timeout(Duration::from_secs(20));
+        let left = read(&pids)
+            .lines()
+            .map(|l| l.parse::<i32>().unwrap())
+            .collect::<Vec<_>>();
+        if out.is_err() {
+            for pid in &left {
+                unsafe { libc::kill(*pid, libc::SIGKILL) };
+            }
+        }
+        waiter.join().unwrap().unwrap();
+        assert_eq!(left.len(), 2, "git {op} and its remote: {left:?}");
+        let out = out.unwrap_or_else(|_| panic!("atm run waits without end for git {op}"));
+        assert_eq!(out.status.code(), Some(2), "{}", stderr(&out));
+        contains(
+            &stderr(&out),
+            &[
+                &format!("atm: preflight: config: git {op} "),
+                "timed out after 2.0 s (limits.helper_timeout)",
+            ],
+        );
+        for pid in left {
+            until("git to die", || unsafe { libc::kill(pid, 0) != 0 });
+        }
+        assert!(!r.top.join(".atm").exists());
+    }
+}

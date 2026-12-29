@@ -53,17 +53,17 @@ pub fn base(root: &Path, refname: &str) -> Res<Option<String>> {
     }
 }
 fn load(root: &Path, flags: &mut V, from: &V) -> Res<(String, V)> {
+    // These commands ask the remote, which can fail to answer.
+    let limit = helper_timeout(&json!({"limits": config::installed_limits()?}));
+    let remote = |args: &[&str]| checks::helper(root, "git", args, limit);
     let mut branch = s(&flags["base-ref"]).to_string();
     if !from.is_null() {
         branch = s(&from["base_ref"]).into()
     }
     if branch.is_empty() && from.is_null() {
-        let remote = git(root, &["ls-remote", "--", "origin", "HEAD"])?;
-        if let Some(id) = remote.lines().find_map(|l| l.strip_suffix("\tHEAD")) {
-            git(
-                root,
-                &["fetch", "-q", "origin", "--no-write-fetch-head", id],
-            )?;
+        let heads = remote(&["ls-remote", "--", "origin", "HEAD"])?;
+        if let Some(id) = heads.lines().find_map(|l| l.strip_suffix("\tHEAD")) {
+            remote(&["fetch", "-q", "origin", "--no-write-fetch-head", id])?;
             branch = config::base_ref(
                 "origin/HEAD:.atm.yaml",
                 base(root, id)?.unwrap_or_default().as_bytes(),
@@ -74,15 +74,12 @@ fn load(root: &Path, flags: &mut V, from: &V) -> Res<(String, V)> {
         }
     }
     flags["base-ref"] = json!(branch);
-    git(
-        root,
-        &[
-            "fetch",
-            "-q",
-            "origin",
-            &format!("+refs/heads/{branch}:refs/remotes/origin/{branch}"),
-        ],
-    )?;
+    remote(&[
+        "fetch",
+        "-q",
+        "origin",
+        &format!("+refs/heads/{branch}:refs/remotes/origin/{branch}"),
+    ])?;
     let sha = git(
         root,
         &[
