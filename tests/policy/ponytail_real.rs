@@ -785,7 +785,7 @@ fn test_status_of_a_resumed_turn_tells_when_its_step_started() {
     r.run(&["stop", s(&got["run"])], 0);
     let evs = events(&run.wait_with_output().unwrap());
     assert_eq!(got["step"], "agent turn after e2e");
-    assert_eq!(got["step_started"], started(&evs, "agent"));
+    assert_eq!(got["step_started"], started(&evs, "agent turn after e2e"));
     // The checks of the run it resumes are not its own.
     assert_eq!(got["check_rounds"], 0);
 }

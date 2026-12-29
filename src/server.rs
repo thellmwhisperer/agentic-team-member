@@ -489,8 +489,7 @@ impl Server {
             }
         } else if plain.is_empty() {
             d.out["step"] = json!(step);
-            // An agent turn after a resume has its own name, inside its step.
-            if state == "started" && engine::STEPS.contains(&step) {
+            if state == "started" {
                 d.step_started = ev["ts"].clone()
             }
             if ev["agent"].is_object() {

@@ -28,7 +28,7 @@ its checks. Each run going has these three keys, after those of the table:
 | Key | Holds |
 |-----|-------|
 | `check_rounds` | How many times the checks have started in this run, in any step: Checks, its repeats, and each round of the slop detector that starts them. A resumed run counts from `0` |
-| `step_started` | When the step the run is in started, in UTC. An agent turn after a resume is part of the Agent step. `null` before the first step |
+| `step_started` | When the step the run is in started, in UTC. `null` before the first step |
 | `last_activity` | When the run last wrote an event or a line of output, in UTC. It includes output that makes no event, such as the clone's `install` and every line of the agent. `null` before the first one |
 
 `atm status --json` has them too. Without `--json` neither command prints them.
