@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.40.0](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.39.6...v1.40.0) (2026-12-29)
+
+
+### Features
+
+* **cli:** report check rounds, step start and last activity in atm axi status --json ([#884](https://github.com/thellmwhisperer/agentic-team-member/issues/884)) ([f329346](https://github.com/thellmwhisperer/agentic-team-member/commit/f329346fc8aab9a695829d26273fbf8581971e47))
+
+
+### Bug Fixes
+
+* **preflight:** end git ls-remote and fetch at limits.helper_timeout ([#885](https://github.com/thellmwhisperer/agentic-team-member/issues/885)) ([069d611](https://github.com/thellmwhisperer/agentic-team-member/commit/069d61114ff2a1783c0282461f93ec9a32a54aa0))
+
 ## [1.39.6](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.39.5...v1.39.6) (2026-12-29)
 
 
