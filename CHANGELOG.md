@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.39.6](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.39.5...v1.39.6) (2026-12-29)
+
+
+### Bug Fixes
+
+* synchronize remote-tracking branches in run clones ([#882](https://github.com/thellmwhisperer/agentic-team-member/issues/882)) ([069f6e3](https://github.com/thellmwhisperer/agentic-team-member/commit/069f6e3dfa6ffc96da03d4f787a04b07f06c6c49))
+
 ## [1.39.5](https://github.com/thellmwhisperer/agentic-team-member/compare/v1.39.4...v1.39.5) (2026-12-28)
 
 
