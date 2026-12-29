@@ -38,19 +38,29 @@ its checks. Each run going has these three keys, after those of the table:
 `atm run`, `--resume` too, checks what the run stands on before it hands the
 run to the background process. The first check that fails stops the launch
 with exit 2, `atm: preflight: <check>: <why>` on standard error, no clone, no
-run directory and no agent. `atm run --help` lists them. `config` runs first;
+run directory and no agent. `atm run --help` lists them. `config` runs first, then `saved work`;
 [`checks.preflight`](configuration.md#check-rules) lists the others in run order. ATM fetches the
 run's [base branch](configuration.md#atmyaml) from `origin` itself, stops if fetching fails or passes [its limit](#time-limits), and resolves
-`origin/<base-ref>` once. Configuration, CI and a fresh clone use that commit.
-On resume, configuration and the clone use the saved base commit instead.
+`origin/<base-ref>` once. Configuration, CI and the clone use that commit, on resume too.
 
 | Check | Passes when |
 |-------|-------------|
-| `config` | `.atm.yaml` as the base ref has it, or the run's recorded base commit on resume, is complete. The run uses that file, never the working tree's; a working tree's `.atm.yaml` that differs gets one warning line. A base ref without `.atm.yaml` uses the machine's [`repository_overrides`](configuration.md#configatmconfigyaml) entry instead. Each [`--set`](configuration.md#one-key-for-one-run) override is valid |
+| `config` | `.atm.yaml` as the base ref has it, is complete. The run uses that file, never the working tree's; a working tree's `.atm.yaml` that differs gets one warning line. A base ref without `.atm.yaml` uses the machine's [`repository_overrides`](configuration.md#configatmconfigyaml) entry instead. Each [`--set`](configuration.md#one-key-for-one-run) override is valid |
+| `saved work` | Only on resume, and only when the resolved base commit differs from the saved base: the saved work can be replayed on it under the rules below. Conflicts name the files; an unsupported merge names its commit and any affected files. Either failure leaves the saved run as it was, available to resume again |
 | `base green` | The latest completed CI run of each workflow on the base ref's head, or of each one [`checks.base_green_workflows`](configuration.md#check-rules) names, passed or was skipped, as one `gh run list --commit` call says. No completed run, or a `gh` that does not answer, fails. A repository whose origin is not on GitHub skips it with one line saying so |
-| `worker files` | `--settings` and `--skill` accept either a separate value or `=<value>`. Absolute paths are readable on disk; relative paths exist in the resolved base commit, or the run's recorded base commit on resume, relative to the clone root. Only `--settings` values starting with `{` are inline JSON. A [`--system-prompt`](configuration.md#layers) file is readable and no harness of the run is hermes or antigravity. Each [text override](configuration.md#text-overrides) file is readable and names a text the run sends. Every [installed text](configuration.md#installed-texts) a run reads is readable |
+| `worker files` | `--settings` and `--skill` accept either a separate value or `=<value>`. Absolute paths are readable on disk; relative paths exist in the resolved base commit, relative to the clone root. Only `--settings` values starting with `{` are inline JSON. A [`--system-prompt`](configuration.md#layers) file is readable and no harness of the run is hermes or antigravity. Each [text override](configuration.md#text-overrides) file is readable and names a text the run sends. Every [installed text](configuration.md#installed-texts) a run reads is readable |
 | `delivery` | Unless the run uses `atm run --skip delivery`, the first word of `delivery` is a command `sh` finds, as `command -v` says: on `PATH`, or one of `sh`'s own, as `if` or `cd`. An empty `delivery` passes |
-| `compile` | The optional `compile` command of `.atm.yaml` exits 0 when `sh` runs it, on this machine, in a scratch copy of the resolved base commit, or the run's recorded base commit on resume, that is removed after. Its output, on either stream, is the reason it fails. No key or an empty one passes |
+| `compile` | The optional `compile` command of `.atm.yaml` exits 0 when `sh` runs it, on this machine, in a scratch copy of the resolved base commit that is removed after. Its output, on either stream, is the reason it fails. No key or an empty one passes |
+
+When the base moves, `saved work` replays the saved first-parent history,
+including the snapshot of uncommitted work, in order in a scratch clone that
+is removed afterwards. Commits already in the new base's history are excluded.
+Ordinary commits use `git cherry-pick`. A merge is retained as an empty commit
+only if it has two parents, no merge-specific edits or conflict resolutions,
+and either its tree matches both parents or its second parent is already in
+the new base's history. Otherwise ATM refuses it with `cannot replay merge`.
+This avoids replaying remote changes that the base branch has since reverted.
+If the base has not moved, ATM restores the saved work without replaying it.
 
 ## The steps
 
@@ -61,7 +71,7 @@ Delivery failure waits for the launcher's answer; see [Checks](#checks).
 | Step | Does | Failure condition |
 |------|------|--------------------|
 | Issue | Reads the issue file or GitHub issue | The issue cannot be read or has no title or body |
-| Clone | Clones the repository at the commit checked by preflight, or the saved base commit on resume into `.atm/clones/`, runs `install` | The ref, the clone or `install` fails |
+| Clone | Clones the repository at the commit checked by preflight into `.atm/clones/`, runs `install` | The ref, the clone or `install` fails |
 | Contract | Writes `brief.md`, the agent's contract | The brief cannot be written |
 | Agent | Runs the coding agent in the clone on the brief | It fails to complete successfully, times out or writes to a destination disallowed by `sandbox.write_allowed`. A missing or invalid report does not fail it: see [Rejected reports](#rejected-reports) |
 | Checks | Prepares the clone, rejects work with no changes, validates the reported test file, then runs install, test, optional e2e, typecheck and lint; see [Checks](#checks) | Cleanup fails, there are no changes from the base commit, the [lost-test guard](#checks) fails, the reported test file is invalid, a command fails, or HEAD moves |

@@ -88,17 +88,16 @@ fn load(root: &Path, flags: &mut V, from: &V) -> Res<(String, V)> {
             &format!("refs/remotes/origin/{branch}^{{commit}}"),
         ],
     )?;
-    let pin = from["base"].as_str().unwrap_or(&sha);
-    let raw = base(root, pin).map_err(|e| format!("base ref {pin:?}: {e}"))?;
+    let raw = base(root, &sha).map_err(|e| format!("base ref {sha:?}: {e}"))?;
     let mut c = config::parse(
         root,
-        &format!("{pin}:.atm.yaml"),
+        &format!("{sha}:.atm.yaml"),
         raw.as_deref().map(str::as_bytes),
         flags,
     )
     .map_err(|e| {
         if raw.is_none() {
-            format!("base ref {pin:?}: {e}")
+            format!("base ref {sha:?}: {e}")
         } else {
             e
         }
@@ -124,11 +123,137 @@ fn load(root: &Path, flags: &mut V, from: &V) -> Res<(String, V)> {
     }
     if fs::read_to_string(root.join(".atm.yaml")).unwrap_or_default() != raw.unwrap_or_default() {
         eprintln!(
-            "preflight: config: warning: the working tree's .atm.yaml differs from {}'s, which the run uses",
-            from["base"].as_str().unwrap_or(&branch)
+            "preflight: config: warning: the working tree's .atm.yaml differs from {branch}'s, which the run uses"
         )
     }
-    Ok((pin.to_owned(), c))
+    Ok((sha, c))
+}
+fn temp(kind: &str) -> Res<PathBuf> {
+    let dir = env::temp_dir().join(format!(
+        "atm-{kind}-{}-{}",
+        std::process::id(),
+        OffsetDateTime::now_utc().unix_timestamp_nanos()
+    ));
+    fs::create_dir(&dir).map_err(err)?;
+    Ok(dir)
+}
+/// Puts the saved work on `head`, in a scratch clone, when the base branch has
+/// moved since. The result stays in the repository, and `from` names it.
+fn replay(root: &Path, from: &mut V, branch: &str, head: &str, limit: u64) -> Res {
+    if from.is_null() || from["base"] == head {
+        return Ok(());
+    }
+    let dir = temp("resume")?;
+    let r = pick(root, &dir, from, branch, head, limit);
+    let _ = fs::remove_dir_all(dir);
+    r
+}
+fn pick(root: &Path, dir: &Path, from: &mut V, branch: &str, head: &str, limit: u64) -> Res {
+    let run = s(&from["run"]).to_owned();
+    let bundle = root.join(".atm/runs").join(&run).join("resume/work.bundle");
+    let (top, clone) = (root.to_str().unwrap(), dir.to_str().unwrap());
+    let call = |program: &str, args: &[&str]| {
+        checks::helper(dir, program, args, limit).map(|out| out.trim().to_owned())
+    };
+    call(
+        "git",
+        &["clone", "-q", "--shared", "--no-checkout", top, clone],
+    )?;
+    call("git", &["checkout", "-q", "--detach", head])?;
+    call(
+        "git",
+        &["fetch", "-q", bundle.to_str().unwrap(), "refs/atm/resume"],
+    )?;
+    let range = format!("{}..FETCH_HEAD", s(&from["base"]));
+    let commits = call(
+        "git",
+        &[
+            "rev-list",
+            "--reverse",
+            "--first-parent",
+            &range,
+            "--not",
+            head,
+        ],
+    )?;
+    for old in commits.lines() {
+        let parents = call("git", &["show", "-s", "--format=%P", old])?;
+        let parents = parents.split_whitespace().collect::<Vec<_>>();
+        let merge = parents.len() > 1;
+        if merge {
+            let files = call(
+                "git",
+                &[
+                    "diff-tree",
+                    "-m",
+                    "--no-commit-id",
+                    "--name-only",
+                    "-r",
+                    "-z",
+                    old,
+                ],
+            )?;
+            let resolved = call(
+                "git",
+                &[
+                    "show",
+                    "--remerge-diff",
+                    "--format=",
+                    "--name-only",
+                    "-z",
+                    old,
+                ],
+            )?;
+            if parents.len() != 2
+                || !resolved.is_empty()
+                || (!files.is_empty()
+                    && call("git", &["merge-base", "--is-ancestor", parents[1], head]).is_err())
+            {
+                return Err(format!(
+                    "cannot replay merge {old} of run {run} without losing work in {}",
+                    format!("{files}{resolved}")
+                        .trim_end_matches('\0')
+                        .replace('\0', ", ")
+                ));
+            }
+        }
+        // Delivery checks who made each commit, so its committer stays.
+        let who = call(
+            "git",
+            &[
+                "log",
+                "-1",
+                "--format=GIT_COMMITTER_NAME=%cn%nGIT_COMMITTER_EMAIL=%ce%nGIT_COMMITTER_DATE=%cI",
+                old,
+            ],
+        )?;
+        let mut args = who.lines().collect::<Vec<_>>();
+        if merge {
+            args.extend(["git", "commit", "--allow-empty", "-C"]);
+        } else {
+            args.extend(["git", "cherry-pick", "--keep-redundant-commits"]);
+        }
+        args.push(old);
+        if let Err(e) = call("env", &args) {
+            let files = call("git", &["diff", "--name-only", "--diff-filter=U", "-z"])?;
+            if files.is_empty() {
+                return Err(e);
+            }
+            return Err(format!(
+                "the work of run {run} conflicts with {head}, the head of {branch}, in {}",
+                files.trim_end_matches('\0').replace('\0', ", ")
+            ));
+        }
+        let new = call("git", &["rev-parse", "HEAD"])?;
+        for cut in from["cuts"].as_array_mut().into_iter().flatten() {
+            if cut == old {
+                *cut = json!(new)
+            }
+        }
+        from["work"] = json!(new);
+    }
+    let fetch = ["fetch", "-q", "--no-write-fetch-head", clone, "HEAD"];
+    git(root, &fetch).map(|_| ())
 }
 fn green(root: &Path, c: &V) -> Res {
     let repo = config::github_repo();
@@ -272,12 +397,7 @@ fn compile(root: &Path, sha: &str, c: &V) -> Res {
     if line.trim().is_empty() {
         return Ok(());
     }
-    let dir = env::temp_dir().join(format!(
-        "atm-compile-{}-{}",
-        std::process::id(),
-        OffsetDateTime::now_utc().unix_timestamp_nanos()
-    ));
-    fs::create_dir(&dir).map_err(err)?;
+    let dir = temp("compile")?;
     let limit = helper_timeout(c);
     let r = checks::helper(
         root,
@@ -296,7 +416,7 @@ fn compile(root: &Path, sha: &str, c: &V) -> Res {
     r.map(|_| ())
 }
 pub fn prepare(root: &Path, mut flags: V, mut pos: Vec<String>) -> Res<V> {
-    let from = resume(root, s(&flags["resume"]))?;
+    let mut from = resume(root, s(&flags["resume"]))?;
     if !from.is_null() {
         if !pos.is_empty() {
             return Err(text::lookup("run").unwrap().lines().next().unwrap().into());
@@ -305,6 +425,9 @@ pub fn prepare(root: &Path, mut flags: V, mut pos: Vec<String>) -> Res<V> {
     }
     let (pin, mut c) =
         load(root, &mut flags, &from).map_err(|e| format!("preflight: config: {e}"))?;
+    let branch = s(&flags["base-ref"]);
+    replay(root, &mut from, branch, &pin, helper_timeout(&c))
+        .map_err(|e| format!("preflight: saved work: {e}"))?;
     for k in strings(&c["checks"]["preflight"]) {
         match k {
             "base_green" => green(root, &c),

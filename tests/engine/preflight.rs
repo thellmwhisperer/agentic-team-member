@@ -4,6 +4,18 @@ fn saved(r: &Repo, base: &str, issue: &str, args: &[&str]) {
     let dir = r.dir("failed-1");
     write(dir.join("report.json"), r#"{"resumable":true}"#);
     write(dir.join("resume/resume.json"),json!({"base":base,"base_ref":"main","issue":issue,"unit":1,"harness_args":args,"original":{"Title":"Retry on timeout","Text":ISSUE}}).to_string());
+    let tree = format!("{base}^{{tree}}");
+    let work = r.git(&["commit-tree", &tree, "-p", base, "-m", "saved work"]);
+    let bundle = dir.join("resume/work.bundle").display().to_string();
+    r.git(&["update-ref", "refs/atm/resume", &work]);
+    r.git(&[
+        "bundle",
+        "create",
+        &bundle,
+        "refs/atm/resume",
+        &format!("^{base}"),
+    ]);
+    r.git(&["update-ref", "-d", "refs/atm/resume"]);
 }
 fn refused(r: &Repo, args: &[&str], why: &str, n: usize) {
     let o = r.run(&[&["run"][..], args].concat(), 2);
@@ -35,7 +47,7 @@ fn finished(r: &Repo, args: &[&str]) -> V {
     shutdown(r, server);
     end
 }
-fn remote(r: &Repo) -> String {
+pub fn remote(r: &Repo) -> String {
     let path = r.tmp.join("remote").display().to_string();
     r.git(&["clone", "-q", r.top.to_str().unwrap(), &path]);
     r.git(&["remote", "set-url", "origin", &path]);
@@ -129,12 +141,10 @@ fn test_preflight_refuses_when_tests_do_not_compile() {
             "{ATM_YAML}compile: 'test ! -f broken_test.sh || {{ echo broken_test.sh; exit 1; }}'\n"
         ),
     );
+    let sha = main_sha(&r);
     write(r.top.join("broken_test.sh"), "");
     r.git(&["add", "broken_test.sh"]);
     r.git(&["commit", "-qm", "broken"]);
-    let sha = main_sha(&r);
-    r.git(&["rm", "-q", "broken_test.sh"]);
-    r.git(&["commit", "-qm", "fixed"]);
     saved(&r, &sha, "7", &[]);
     refused(&r, &["--resume", "failed-1"], "preflight: compile:", 1);
     contains(
@@ -305,9 +315,9 @@ fn resources() {
                 &r,
                 &a,
                 if present {
-                    "preflight: delivery:"
-                } else {
                     "preflight: worker files: --skill:"
+                } else {
+                    "preflight: delivery:"
                 },
                 1,
             );
@@ -349,7 +359,7 @@ fn fetched() {
         "resume",
     ] {
         let cfg = config(&[("install", install)]);
-        let mut r = Repo::new("local", if name == "resume" { &cfg } else { ATM_YAML });
+        let mut r = Repo::new("local", ATM_YAML);
         let observed = r.top.join("observed-head");
         r.set("ATM_TEST_OBSERVED_HEAD", &observed);
         let old = main_sha(&r);
@@ -358,7 +368,7 @@ fn fetched() {
         let missing = ATM_YAML.replace("delivery: \"\"\n", "");
         let new = match name {
             "config" => &missing,
-            "custom branch" | "clone and background config" => &cfg,
+            "custom branch" | "clone and background config" | "resume" => &cfg,
             _ => ATM_YAML,
         };
         update(&r, &remote, new, "remote base");
@@ -397,10 +407,7 @@ fn fetched() {
                 let end = finished(&r, &a);
                 assert_eq!(end["failed_node"], "clone");
                 contains(text(&end["reason"]), &["37"]);
-                assert_eq!(
-                    read(observed).trim(),
-                    if name == "resume" { &old } else { &latest }
-                );
+                assert_eq!(read(observed).trim(), latest);
             }
         }
         assert_eq!(main_sha(&r), old);
@@ -446,6 +453,7 @@ fn test_preflight() {
         &r,
         &[
             "\n  config ",
+            "\n  saved work ",
             "\n  base green ",
             "\n  worker files ",
             "\n  delivery ",
